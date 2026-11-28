@@ -55,8 +55,9 @@
     return "right";
   }
 
-  /* توزيع المقاعد: اللاعب المحلي في الأسفل، والباقي حول الطاولة باتجاه عقارب الساعة.
-     في الشاشات الضيقة يصعد الجميع إلى شريط علوي مختصر. */
+  /* توزيع المقاعد كما في طاولة أونو: اللاعب المحلي في الجهة القريبة (الأسفل)،
+     والخصوم على القوس البعيد. خصم واحد يقابلك، وخصمان على اليمين واليسار،
+     وثلاثة على اليسار والأعلى واليمين، ثم يمتلئ الجانبان ويبقى الباقي أعلى. */
   function sidesFor(count, localIndex, wide) {
     const sides = new Array(count);
     if (!count) return sides;
@@ -68,9 +69,10 @@
       return sides;
     }
 
+    /* في وضع المشاهدة لا يوجد مقعد محلي؛ نوزّع الجميع على القوس البعيد. */
     if (localIndex < 0 || localIndex >= count) {
       for (let i = 0; i < count; i++) {
-        sides[i] = sideForAngle(-90 + (360 / count) * i);
+        sides[i] = sideForAngle(180 + (180 * (i + 1)) / (count + 1));
       }
       return sides;
     }
@@ -80,9 +82,16 @@
     for (let i = 0; i < count; i++) {
       if (i !== localIndex) others.push(i);
     }
-    const step = 360 / count;
+
+    /* لاعب على كل جانب عندما يكون الخصوم ثلاثة أو أكثر، ثم اثنان لكل جانب،
+       وهكذا، والباقي يتوزّع على الجهة البعيدة. */
+    const perSide = Math.min(3, Math.floor(others.length / 3));
     others.forEach((index, order) => {
-      sides[index] = sideForAngle(90 + step * (order + 1));
+      if (order < perSide * 2) {
+        sides[index] = order % 2 === 0 ? "left" : "right";
+      } else {
+        sides[index] = "top";
+      }
     });
     return sides;
   }
@@ -156,6 +165,7 @@
       BG.clear(rail);
       groups[side].forEach((node) => rail.appendChild(node));
       rail.hidden = groups[side].length === 0;
+      rail.dataset.count = String(groups[side].length);
       rail.setAttribute("aria-hidden", "true");
     });
 

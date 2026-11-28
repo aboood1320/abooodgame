@@ -1,31 +1,64 @@
 /* ==========================================================================
-   طاولة ألعاب الورق — إطار مشترك ومقاعد أفاتار حول الطاولة
+   طاولة ألعاب الورق — طاولة فيلت بحافة خشبية ومقاعد أفاتار حولها
    ========================================================================== */
 
 .card-table {
   --ct-accent: var(--accent, #d8a85a);
   --ct-seat-color: #4f86f7;
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  padding: 11px;
-  border-radius: 28px;
-  border: 1px solid rgba(246, 242, 232, 0.14);
-  background:
-    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--ct-accent) 10%, transparent), transparent 64%),
-    radial-gradient(60% 80% at 50% 50%, rgba(255, 255, 255, 0.05), transparent 72%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.016) 0 2px, transparent 2px 10px),
-    linear-gradient(160deg, #173b35, #0a211f 78%);
-  box-shadow:
-    0 38px 82px -50px rgba(0, 0, 0, 0.98),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 5px rgba(3, 12, 11, 0.26),
-    inset 0 0 0 6px rgba(246, 242, 232, 0.035);
   box-sizing: border-box;
+  padding: 26px 28px 30px;
+  border-radius: 150px;
+  border-radius: clamp(110px, 26vw, 340px) / clamp(100px, 34vw, 320px);
+  background:
+    repeating-linear-gradient(93deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 6px, rgba(0, 0, 0, 0.07) 6px 7px, transparent 7px 12px),
+    radial-gradient(120% 130% at 26% -20%, rgba(255, 216, 170, 0.4), transparent 48%),
+    linear-gradient(135deg, #7b5330, #4a2d17 36%, #6b4526 64%, #2f1d0e 100%);
+  box-shadow:
+    0 52px 96px -48px rgba(0, 0, 0, 0.98),
+    0 22px 40px -28px rgba(0, 0, 0, 0.9),
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 7px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+/* سطح الفيلت الداخلي */
+.card-table::before {
+  content: "";
+  position: absolute;
+  inset: 22px;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(85% 65% at 50% 26%, rgba(255, 255, 255, 0.09), transparent 58%),
+    radial-gradient(120% 110% at 50% 118%, rgba(0, 0, 0, 0.5), transparent 62%),
+    repeating-linear-gradient(47deg, rgba(255, 255, 255, 0.016) 0 2px, transparent 2px 7px),
+    linear-gradient(158deg, #27634d, #153f34 52%, #0a2822 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 4px rgba(246, 242, 232, 0.035),
+    inset 0 0 110px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* حافة داخلية خفيفة تفصل الخشب عن الفيلت */
+.card-table::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.07),
+    inset 0 0 0 7px rgba(0, 0, 0, 0.16);
 }
 
 .ct-middle {
@@ -33,7 +66,7 @@
   z-index: 1;
   display: flex;
   align-items: stretch;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -55,7 +88,7 @@
   position: relative;
   z-index: 1;
   display: flex;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -65,122 +98,186 @@
 
 .ct-rail-top,
 .ct-rail-bottom {
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  min-height: 84px;
+}
+
+/* المقاعد العلوية تتوزّع على القوس البعيد من الطاولة مثل أونو. */
+.ct-rail-top {
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-inline: 22%;
+}
+
+.ct-rail-top[data-count="1"] {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.ct-rail-bottom {
+  min-height: 108px;
+  align-items: flex-end;
 }
 
 .ct-rail-left,
 .ct-rail-right {
   flex: 0 0 auto;
-  width: 76px;
+  width: 84px;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
 }
 
 /* ------------------------------ مقعد اللاعب ------------------------------ */
 
 .ct-seat {
   --ct-seat-color: #4f86f7;
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  width: 88px;
+  max-width: 88px;
   min-width: 0;
-  max-width: 138px;
-  padding: 4px 9px 4px 5px;
-  border-radius: 999px 14px 14px 999px;
-  border: 1px solid color-mix(in srgb, var(--ct-seat-color) 34%, rgba(246, 242, 232, 0.12));
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--ct-seat-color) 20%, transparent), transparent 64%),
-    rgba(4, 16, 15, 0.78);
-  box-shadow:
-    0 12px 24px -18px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color: #f6f2e8;
   pointer-events: none;
   user-select: none;
 }
 
-.ct-seat.is-you {
-  border-color: color-mix(in srgb, var(--ct-seat-color) 68%, #f6f2e8 8%);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--ct-seat-color) 34%, transparent),
-    0 14px 28px -18px rgba(0, 0, 0, 0.98),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
 .ct-seat.is-cpu {
-  opacity: 0.94;
+  opacity: 0.96;
 }
 
+/* الأفاتار دائري على حافة الطاولة كما في أونو. */
 .ct-seat-avatar {
-  display: inline-grid;
-  flex: 0 0 auto;
+  position: relative;
+  display: grid;
   place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.18), rgba(4, 16, 15, 0.94) 72%);
+  border: 2px solid color-mix(in srgb, var(--ct-seat-color) 70%, #f6f2e8 8%);
+  box-shadow:
+    0 10px 20px -10px rgba(0, 0, 0, 0.98),
+    0 0 0 4px rgba(4, 16, 15, 0.55),
+    0 0 20px -6px color-mix(in srgb, var(--ct-seat-color) 62%, transparent);
 }
 
 .ct-seat-avatar .player-avatar {
-  width: 30px;
-  height: 30px;
-  border-width: 1px;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  box-shadow: none;
 }
 
 .ct-seat-copy {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
+  max-width: 100%;
   line-height: 1.15;
 }
 
 .ct-seat-copy strong {
-  max-width: 90px;
+  max-width: 84px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 242, 232, 0.1);
+  background: rgba(4, 16, 15, 0.78);
+  box-shadow: 0 5px 12px -7px rgba(0, 0, 0, 0.95);
+  color: #f6f2e8;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
 }
 
 .ct-seat-copy small {
+  display: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ct-seat-color) 26%, rgba(4, 16, 15, 0.9));
+  color: color-mix(in srgb, var(--ct-seat-color) 55%, #f6f2e8);
   font-size: 0.5rem;
-  font-weight: 700;
-  color: rgba(246, 242, 232, 0.56);
+  font-weight: 800;
+}
+
+/* مقعد اللاعب المحلي أكبر ومميّز في الجهة القريبة. */
+.ct-seat.is-you .ct-seat-avatar {
+  width: 60px;
+  height: 60px;
+  border-width: 3px;
+  box-shadow:
+    0 14px 26px -12px rgba(0, 0, 0, 0.98),
+    0 0 0 5px rgba(4, 16, 15, 0.6),
+    0 0 30px -4px color-mix(in srgb, var(--ct-seat-color) 72%, transparent);
+}
+
+.ct-seat.is-you .ct-seat-avatar .player-avatar {
+  width: 50px;
+  height: 50px;
+}
+
+.ct-seat.is-you .ct-seat-copy strong {
+  border-color: color-mix(in srgb, var(--ct-seat-color) 52%, transparent);
+  background: color-mix(in srgb, var(--ct-seat-color) 26%, rgba(4, 16, 15, 0.92));
 }
 
 .ct-seat.is-you .ct-seat-copy small {
-  color: color-mix(in srgb, var(--ct-seat-color) 72%, #f6f2e8);
+  display: inline-block;
 }
 
-/* المقاعد الجانبية أكثر رأسية لتوفير المساحة. */
+/* المقاعد الجانبية أصغر قليلًا لتبقى داخل حافة الطاولة. */
 .ct-rail-left .ct-seat,
 .ct-rail-right .ct-seat {
-  flex-direction: column;
-  gap: 3px;
-  max-width: none;
-  padding: 6px 4px;
-  border-radius: 13px;
-  text-align: center;
+  width: 80px;
+  max-width: 80px;
+}
+
+.ct-rail-left .ct-seat-avatar,
+.ct-rail-right .ct-seat-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.ct-rail-left .ct-seat-avatar .player-avatar,
+.ct-rail-right .ct-seat-avatar .player-avatar {
+  width: 36px;
+  height: 36px;
 }
 
 .ct-rail-left .ct-seat-copy strong,
 .ct-rail-right .ct-seat-copy strong {
-  max-width: 66px;
+  max-width: 76px;
   font-size: 0.56rem;
-}
-
-.ct-rail-left .ct-seat-copy small,
-.ct-rail-right .ct-seat-copy small {
-  display: none;
 }
 
 /* ------------------------------ الشاشات الضيقة ------------------------------ */
 
 .card-table.is-compact {
   gap: 6px;
-  padding: 7px;
-  border-radius: 21px;
+  padding: 9px 8px 10px;
+  border-radius: 34px;
+}
+
+.card-table.is-compact::before {
+  inset: 7px;
+}
+
+.card-table.is-compact::after {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 0 0 0 4px rgba(0, 0, 0, 0.16);
 }
 
 .card-table.is-compact .ct-middle {
@@ -189,52 +286,112 @@
 
 .card-table.is-compact .ct-rail-top,
 .card-table.is-compact .ct-rail-bottom {
-  gap: 4px;
+  min-height: 0;
+  gap: 5px;
+}
+
+.card-table.is-compact .ct-rail-top {
+  justify-content: center;
+  padding-inline: 0;
 }
 
 .card-table.is-compact .ct-seat {
-  flex-direction: column;
-  gap: 2px;
-  max-width: 58px;
-  padding: 4px 3px;
-  border-radius: 11px;
-  text-align: center;
+  flex-direction: row;
+  gap: 5px;
+  width: auto;
+  max-width: 96px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 242, 232, 0.1);
+  background: rgba(4, 16, 15, 0.66);
+}
+
+.card-table.is-compact .ct-seat-avatar {
+  width: 30px;
+  height: 30px;
+  border-width: 1px;
+  box-shadow: none;
 }
 
 .card-table.is-compact .ct-seat-avatar .player-avatar {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+}
+
+.card-table.is-compact .ct-seat-copy {
+  align-items: flex-start;
 }
 
 .card-table.is-compact .ct-seat-copy strong {
-  max-width: 52px;
-  font-size: 0.52rem;
+  max-width: 60px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 0.56rem;
 }
 
 .card-table.is-compact .ct-seat-copy small {
-  display: none;
+  display: none !important;
+}
+
+.card-table.is-compact .ct-seat.is-you {
+  border-color: color-mix(in srgb, var(--ct-seat-color) 52%, transparent);
+  background: color-mix(in srgb, var(--ct-seat-color) 18%, rgba(4, 16, 15, 0.8));
+}
+
+.card-table.is-compact .ct-seat.is-you .ct-seat-avatar {
+  width: 32px;
+  height: 32px;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.card-table.is-compact .ct-seat.is-you .ct-seat-avatar .player-avatar {
+  width: 26px;
+  height: 26px;
 }
 
 @media (max-width: 420px) {
   .card-table.is-compact {
     gap: 4px;
-    padding: 5px;
-    border-radius: 17px;
+    padding: 7px 6px 8px;
+    border-radius: 26px;
+  }
+
+  .card-table.is-compact::before {
+    inset: 6px;
   }
 
   .card-table.is-compact .ct-seat {
-    max-width: 46px;
-    padding: 3px 2px;
+    max-width: 80px;
+    gap: 4px;
+    padding: 2px 6px 2px 2px;
+  }
+
+  .card-table.is-compact .ct-seat-avatar {
+    width: 26px;
+    height: 26px;
   }
 
   .card-table.is-compact .ct-seat-avatar .player-avatar {
-    width: 24px;
-    height: 24px;
+    width: 21px;
+    height: 21px;
   }
 
   .card-table.is-compact .ct-seat-copy strong {
-    max-width: 42px;
-    font-size: 0.46rem;
+    max-width: 48px;
+    font-size: 0.5rem;
+  }
+
+  .card-table.is-compact .ct-seat.is-you .ct-seat-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .card-table.is-compact .ct-seat.is-you .ct-seat-avatar .player-avatar {
+    width: 23px;
+    height: 23px;
   }
 }
 
