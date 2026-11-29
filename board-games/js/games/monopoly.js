@@ -2464,9 +2464,54 @@
   /* ------------------------------ الكمبيوتر ------------------------------ */
 
   function cpuReserve(level) {
-    if (level === "easy") return 300;
-    if (level === "hard") return 110;
-    return 180;
+    if (level === "easy") return 250;
+    if (level === "hard") return 150;
+    if (level === "expert") return 120;
+    return 200;
+  }
+
+  /** تقيّم قيمة شراء عقار للكمبيوتر بناءً على إكمال المجموعات، منع المنافسين، ونوع العقار. */
+  function propertyBuyValue(p, idx) {
+    const space = SPACES[idx];
+    if (!space || space.price == null) return 0;
+    const level = AI.level(p.level);
+    let score = 0;
+
+    score += space.price * 0.05;
+
+    if (space.type === "prop" && space.group) {
+      const total = groupSpaces(space.group).length;
+      const mine = groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === p.index).length;
+
+      if (mine === total - 1) score += space.price * 3.5;
+      else if (mine === total - 2) score += space.price * 1.8;
+      else if (mine >= 1) score += space.price * 0.9;
+
+      const blockingRival = activePlayers().some((x) =>
+        x.index !== p.index &&
+        groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === x.index).length === total - 1
+      );
+      if (blockingRival && level !== "easy") score += space.price * 1.2;
+
+      const hotGroups = ["orange", "red", "yellow"];
+      if (hotGroups.indexOf(space.group) >= 0) score += space.price * 0.4;
+    }
+
+    if (space.type === "rail") {
+      const owned = countType(p, "rail");
+      score += owned * 60;
+      if (owned >= 3) score += 120;
+    }
+
+    if (space.type === "utility") {
+      const owned = countType(p, "utility");
+      score += owned * 40;
+      if (owned === 1) score += 30;
+    }
+
+    if (level === "easy") score *= 0.6;
+
+    return score;
   }
 
   function cpuShouldBuy(p, idx) {
@@ -2476,29 +2521,24 @@
     const reserve = cpuReserve(level);
     const after = p.money - space.price;
 
-    if (space.type === "prop" && space.group) {
-      const total = groupSpaces(space.group).length;
-      const mine = groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === p.index).length;
-      if (mine === total - 1) return true;
-      const rival = activePlayers().find((x) =>
-        x.index !== p.index &&
-        groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === x.index).length === total - 1
-      );
-      if (rival && level !== "easy") return after >= Math.min(reserve, 60);
-      /* favor شراء عقار في مجموعة يملك فيها اللاعب عقاراً واحداً على الأقل (بناء 그룹 مستقبلي). */
-      if (mine >= 1 && level !== "easy") return after >= reserve * 0.85;
-    }
+    if (after < reserve) return false;
 
-    if (space.type === "rail" && countType(p, "rail") >= 1 && level !== "easy") {
-      return after >= reserve * 0.55;
-    }
-    if (space.type === "utility" && countType(p, "utility") >= 1 && level === "hard") {
-      return after >= reserve * 0.6;
-    }
-    if (level === "easy") {
-      return after >= 80 && Math.random() > 0.12;
-    }
-    return after >= reserve;
+    const earlyGame = state.round <= 3;
+    if (earlyGame && level === "easy" && after < 150) return false;
+
+    const value = propertyBuyValue(p, idx);
+    if (value <= 0) return false;
+
+    const threshold = level === "easy" ? space.price * 0.9 : level === "normal" ? space.price * 0.5 : space.price * 0.25;
+
+    const critical = (space.type === "prop" && space.group &&
+      groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === p.index).length === groupSpaces(space.group).length - 1) ||
+      activePlayers().some((x) => x.index !== p.index &&
+        groupSpaces(space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === x.index).length === groupSpaces(space.group).length - 1);
+
+    if (critical) return after >= Math.min(reserve, 60);
+
+    return value >= threshold;
   }
 
   function cpuUnmortgageOnce(p) {
