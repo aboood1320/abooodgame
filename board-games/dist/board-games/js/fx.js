@@ -2889,7 +2889,7 @@
        المعروفة، لتعمل حركة FLIP فيها دون تعديل كل لعبة على حدة. */
     /* لا نوسم خانات اللوحة (data-sq/data-space) لأنها ثابتة؛ وسمها يجعل
        اللوحة كلها تتحرك عند أي تحديث. نوسم القطع فقط. */
-    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc";
+    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc,.ll-card,.dm-card,.ws-card,.sw-card,.kt-card,.do-tile,.carc-meeple,.tav-checker";
     const KEY_ATTRS = ["data-piece", "data-pawn", "data-token", "data-card", "data-tile"];
     function autoTag() {
       const counts = new Map();
@@ -2979,20 +2979,21 @@
         el.classList.add("fx-piece-moving");
         let anim;
         if (lite) {
-          /* جهاز ضعيف: انتقالة transform واحدة بلا ظل ولا تتابع */
+          /* جهاز ضعيف: transform فقط، لكن بقوس صغير واضح بدل قفزة خطية */
           anim = animate(el, [
             { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(1)", offset: 0 },
+            { transform: "translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - 7).toFixed(1) + "px) scale(1.06)", offset: 0.5 },
             { transform: "translate(0,0) scale(1)", offset: 1 },
-          ], { duration: 150, easing: "ease-out", fill: "backwards" });
+          ], { duration: 250, easing: "ease-out", fill: "backwards" });
         } else {
           const dir = dx >= 0 ? 1 : -1;
-          const lift = Math.min(32, 9 + distance * 0.06);
-          const duration = Math.round(Math.min(520, 240 + distance * 0.3));
-          const delay = Math.min(i, 12) * 26;
+          const lift = Math.min(42, 14 + distance * 0.08);
+          const duration = Math.round(Math.min(620, 320 + distance * 0.34));
+          const delay = Math.min(i, 12) * 30;
           anim = animate(el, [
             { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
-            { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 6) + "deg) scale(1.09)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 10px rgba(0,0,0,.42))", offset: 0.55 },
-            { transform: "translate(" + (dx * 0.08).toFixed(1) + "px," + (dy * 0.08).toFixed(1) + "px) rotate(0deg) scale(1.045,.96)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
+            { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 9) + "deg) scale(1.14)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 12px rgba(0,0,0,.45))", offset: 0.52 },
+            { transform: "translate(" + (dx * 0.07).toFixed(1) + "px," + (dy * 0.07).toFixed(1) + "px) rotate(0deg) scale(1.08,.92)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
             { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
           ], { duration, delay, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
         }
