@@ -100,6 +100,14 @@
     return state && index >= 0 && state.players[index] ? state.players[index] : null;
   }
 
+  /** مقعد هذا الجهاز حول الطاولة: مقعد الشبكة إن وُجد، وإلا اللاعب الأول.
+      في وضع المشاهدة عبر الشبكة يعيد -1 كي لا ننسب مقعدًا لأحد. */
+  function heroIndex() {
+    if (!isOnline()) return 0;
+    const seat = apiRef && apiRef.net ? apiRef.net.seat : -1;
+    return Number.isInteger(seat) && seat >= 0 ? seat : -1;
+  }
+
   /** هل يحق لهذا الجهاز رؤية يد اللاعب النشط الآن؟ */
   function canSeeActiveHand() {
     return !isOnline() || viewerIndex() === state.current;
@@ -299,7 +307,7 @@
       FX.after(() => {
         const discard = rootRef && rootRef.querySelector(".uno-card.is-discard");
         if (discard) { FX.pop(discard); FX.pulse(discard); }
-        const active = rootRef && rootRef.querySelector(".uno-player.active");
+        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
         if (active) FX.pulse(active);
       }, 30);
     }
@@ -427,7 +435,7 @@
     render();
     if (FX) {
       FX.after(() => {
-        const active = rootRef && rootRef.querySelector(".uno-player.active");
+        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
         if (active) FX.pulse(active);
       }, 30);
     }
@@ -782,10 +790,11 @@
     const pieceAttr = o.piece
       ? ' data-fx-piece="' + U.escape(o.piece) + '" data-fx-enter="' + (o.enter || "pop") + '"'
       : "";
+    const styleAttr = o.style ? ' style="' + o.style + '"' : "";
     const face = cardFace(card);
     const corner = wild ? (card.type === "wild4" ? "+4" : "★") : face;
     return (
-      "<" + tag + ' class="' + classes.join(" ") + '"' + attrs + pieceAttr + ">" +
+      "<" + tag + ' class="' + classes.join(" ") + '"' + attrs + pieceAttr + styleAttr + ">" +
       '<span class="uno-card-corner tl" aria-hidden="true">' + U.escape(corner) + "</span>" +
       '<span class="uno-card-face" aria-hidden="true">' + U.escape(face) + "</span>" +
       '<span class="uno-card-corner br" aria-hidden="true">' + U.escape(corner) + "</span>" +
@@ -799,60 +808,97 @@
       (!isOnline() || viewerIndex() === state.current);
   }
 
-  function tableHTML() {
-    const top = topCard();
-    const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
-    const dirIcon = state.dir > 0 ? "↻" : "↺";
-    const seats = state.players.map((player) => {
-      const active = !state.over && player.index === state.current;
-      const backs = Array.from({ length: Math.min(player.hand.length, 5) }, () => "<i></i>").join("");
-      return '<div class="uno-seat' + (active ? " is-active" : "") + (player.hand.length === 1 ? " is-uno" : "") + '" style="--p:' + player.color + '">' +
-        '<span class="uno-seat-avatar">' + (player.index + 1) + "</span>" +
-        '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong><small>" + player.hand.length + " بطاقة</small></span>" +
-        '<span class="uno-seat-cards" aria-hidden="true">' + backs + "</span>" +
-        (player.hand.length === 1 ? '<b class="uno-seat-uno">أونو!</b>' : "") +
-        "</div>";
-    }).join("");
+  /** موضع المقعد على محيط الطاولة البيضاوي. اللاعب الأول (أو مقعد الشبكة) في الأسفل. */
+  function seatPlacement(index) {
+    const count = state.players.length;
+    const hero = heroIndex();
+    const anchor = hero >= 0 ? hero : 0;
+    const rel = ((index - anchor) % count + count) % count;
+    const angle = 90 + (360 / count) * rel;
+    const rad = angle * Math.PI / 180;
+    return {
+      x: (50 + Math.cos(rad) * 41).toFixed(2),
+      y: (50 + Math.sin(rad) * 40).toFixed(2),
+      delay: Math.round(rel * 55),
+    };
+  }
+
+  function seatHTML(player) {
+    const active = !state.over && player.index === state.current;
+    const heroSeat = heroIndex();
+    const hero = heroSeat >= 0 && player.index === heroSeat;
+    const uno = player.hand.length === 1;
+    const place = seatPlacement(player.index);
+    const backs = Array.from({ length: Math.min(player.hand.length, 4) }, () => "<i></i>").join("");
+    const score = unoOption("matchTo500") ? " · " + (state.scores[player.index] || 0) + " نقطة" : "";
+    const countLabel = player.hand.length + (player.hand.length === 1 ? " بطاقة" : " بطاقات");
+    const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
     return (
-      '<div class="uno-table" style="--uc:' + COLORS[state.color].hex + '">' +
-      '<div class="uno-seats">' + seats + "</div>" +
-      '<div class="uno-pile uno-pile-draw">' +
-      '<span class="uno-pile-label">السحب · <b>' + state.deck.length + "</b></span>" +
-      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب"' + (canDrawNow() ? "" : " disabled") + ">" +
-      '<span class="uno-back-oval" aria-hidden="true"><b>أونو</b></span>' +
-      "</button>" +
-      "</div>" +
-      '<div class="uno-core" aria-hidden="true">' +
-      '<span class="uno-core-glow"><i>' + dirIcon + "</i></span>" +
-      '<span class="uno-core-color"><i class="uno-color-dot is-' + state.color + '"></i>' + U.escape(COLORS[state.color].name) + "</span>" +
-      '<span class="uno-core-dir">' + dirIcon + " " + U.escape(dirLabel) + "</span>" +
-      "</div>" +
-      '<div class="uno-pile uno-pile-discard">' +
-      '<span class="uno-pile-label">المكشوفة</span>' +
-      (top ? cardHTML(top, { discard: true, piece: "uno-top-" + top.id, enter: "deal" }) : "") +
-      "</div>" +
-      "</div>" +
-      '<div class="uno-table-meta">' +
-      '<span class="uno-meta-chip">🂠 ' + state.deck.length + " في السحب</span>" +
-      '<span class="uno-meta-chip">♻️ ' + Math.max(0, state.discard.length - 1) + " قابلة لإعادة الخلط</span>" +
-      '<span class="uno-meta-chip">👥 ' + state.players.length + " لاعبين</span>" +
+      '<div class="uno-seat' + (active ? " is-active" : "") + (hero ? " is-hero" : "") +
+      (player.isCpu ? " is-cpu" : "") + (uno ? " is-uno" : "") +
+      '" style="--p:' + player.color + ';--sx:' + place.x + '%;--sy:' + place.y + '%;--seat-delay:' + place.delay + 'ms"' +
+      ' role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
+      '<span class="uno-seat-avatar-wrap">' +
+      BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
+      '<b class="uno-seat-count" aria-hidden="true">' + player.hand.length + "</b>" +
+      "</span>" +
+      '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
+      "<small>" + (hero ? "أنت · " : "") + U.escape(countLabel) + score + "</small></span>" +
+      (backs ? '<span class="uno-seat-stack" aria-hidden="true">' + backs + "</span>" : "") +
+      (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
+      (active ? '<span class="uno-seat-turn"><i></i>الدور</span>' : "") +
       "</div>"
     );
   }
 
-  function playersHTML() {
-    return state.players.map((player) => {
-      const active = !state.over && player.index === state.current;
-      const uno = player.hand.length === 1;
-      return (
-        '<div class="uno-player' + (active ? " active" : "") + (uno ? " is-uno" : "") + '" style="--p:' + player.color + '">' +
-        BG.playerProfile.playerHTML(player, "uno-player-avatar") +
-        '<div class="uno-player-copy"><strong>' + U.escape(player.name) + "</strong>" +
-        "<small>" + player.hand.length + " بطاقة" + (unoOption("matchTo500") ? " · " + (state.scores[player.index] || 0) + " نقطة" : "") + "</small></div>" +
-        (uno ? '<span class="uno-badge">أونو!</span>' : "") +
-        "</div>"
-      );
-    }).join("");
+  function tableHTML() {
+    const top = topCard();
+    const player = cur();
+    const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
+    const dirIcon = state.dir > 0 ? "↻" : "↺";
+    const dirClass = state.dir > 0 ? "is-cw" : "is-ccw";
+    const playerColor = player ? player.color : PCOLORS[0];
+    const seats = state.players.map(seatHTML).join("");
+    const arrows = Array(4).fill("<i>" + dirIcon + "</i>").join("");
+    const pending = state.pendingDraw > 0
+      ? '<span class="uno-core-pending">عقوبة +' + state.pendingDraw + "</span>"
+      : "";
+    return (
+      '<div class="uno-table ' + dirClass + (state.over ? " is-over" : "") +
+      '" style="--uc:' + COLORS[state.color].hex + ';--pc:' + playerColor + '">' +
+      '<div class="uno-seats" role="list" aria-label="اللاعبون حول الطاولة">' + seats + "</div>" +
+      '<div class="uno-center">' +
+      '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
+      '<div class="uno-core" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
+      '<span class="uno-core-kicker">' +
+      (state.over ? "انتهت المباراة" : state.phase === "roundover" ? "نهاية الجولة" : "دور") +
+      "</span>" +
+      '<strong class="uno-core-name">' +
+      U.escape(state.over ? (state.players[state.winner] || player).name : player.name) +
+      "</strong>" +
+      '<span class="uno-core-meta"><i class="uno-color-dot is-' + state.color + '"></i>' +
+      U.escape(COLORS[state.color].name) + "</span>" +
+      '<span class="uno-core-dir">' + dirIcon + " " + U.escape(dirLabel) + "</span>" +
+      pending +
+      "</div>" +
+      '<div class="uno-piles">' +
+      '<div class="uno-pile uno-pile-draw">' +
+      '<span class="uno-pile-label">السحب <b>' + state.deck.length + "</b></span>" +
+      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب — ' + state.deck.length + ' بطاقة متبقية"' + (canDrawNow() ? "" : " disabled") + ">" +
+      '<span class="uno-back-oval" aria-hidden="true"><b>أونو</b></span>' +
+      '<span class="uno-back-shine" aria-hidden="true"></span>' +
+      "</button>" +
+      "</div>" +
+      '<div class="uno-pile uno-pile-discard">' +
+      '<span class="uno-pile-label">المكشوفة <b>' + state.discard.length + "</b></span>" +
+      '<div class="uno-discard-stack">' +
+      (top ? cardHTML(top, { discard: true, piece: "uno-top-" + top.id, enter: "deal" }) : "") +
+      "</div>" +
+      "</div>" +
+      "</div>" +
+      "</div>" +
+      "</div>"
+    );
   }
 
   function turnHTML() {
@@ -941,17 +987,24 @@
     }
     const cards = sortHand(player.hand);
     const playable = cards.filter((card) => isPlayable(card, player.index)).length;
+    const middle = (cards.length - 1) / 2;
     return (
       '<div class="uno-hand-meta"><span>' + cards.length + " بطاقة</span><b>" + playable + " قابلة للعب</b>" +
       (state.drawnCard ? '<span class="uno-hand-drawn">المسحوبة مميزة بإطار</span>' : "") + "</div>" +
       '<div class="uno-hand">' +
-      cards.map((card) => cardHTML(card, {
-        piece: "uno-hand-" + card.id,
-        enter: "deal",
-        hand: true,
-        blocked: !isPlayable(card, player.index),
-        drawn: card.id === state.drawnCard,
-      })).join("") +
+      cards.map((card, index) => {
+        const offset = middle - index;
+        const rotate = Math.max(-7, Math.min(7, offset * 2.1));
+        const lift = Math.min(8, Math.abs(offset) * 1.4);
+        return cardHTML(card, {
+          piece: "uno-hand-" + card.id,
+          enter: "deal",
+          hand: true,
+          blocked: !isPlayable(card, player.index),
+          drawn: card.id === state.drawnCard,
+          style: "--rot:" + rotate.toFixed(2) + "deg;--lift:" + lift.toFixed(1) + "px;--z:" + (10 + index),
+        });
+      }).join("") +
       "</div>" +
       '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة. البرّية تُلعب دائمًا وتغيّر اللون.</p>'
     );
@@ -962,7 +1015,6 @@
       turnHTML() +
       actionsHTML() +
       '<div class="uno-notice">' + U.escape(state.notice) + "</div>" +
-      '<div class="uno-panel uno-players"><span class="uno-kicker">اللاعبون</span>' + playersHTML() + "</div>" +
       '<div class="uno-panel uno-legend">' +
       '<span class="uno-kicker">كيف تلعب</span>' +
       '<div class="uno-legend-row"><b>🎨</b><span>طابق اللون أو الرقم أو رمز البطاقة. البرّية تُلعب على أي بطاقة.</span></div>' +
@@ -1052,33 +1104,6 @@
     });
   }
 
-  /* زر كبير في منتصف الطاولة عند الحاجة: اسحب إن لم تملك ورقة تُلعب، أنهِ الدور إن سحبت ولم تنفع،
-     والجولة التالية عند انتهاء الجولة. يضغط الزر الأصلي فتبقى كل القواعد كما هي. */
-  function syncCenterPad() {
-    if (!FX || !FX.centerPad || !rootRef || !state) return;
-    const table = rootRef.querySelector(".uno-table");
-    if (!table) return;
-    let spec = null;
-    const player = cur();
-    const mine = !state.over && player && !AI.isCpu(player) && (!isOnline() || viewerIndex() === state.current);
-    if (mine) {
-      const hasPlay = player.hand.some((card) => isPlayable(card, player.index));
-      if (state.phase === "roundover") spec = { key: "next", act: "next-round", icon: "🔄", label: "الجولة التالية" };
-      else if (state.phase === "play" && state.handRevealed && !hasPlay) {
-        spec = { key: "draw" + state.pendingDraw, act: "draw", icon: "🂠", label: state.pendingDraw > 0 ? "اسحب " + state.pendingDraw + " بطاقات" : "اسحب ورقة" };
-      } else if (state.phase === "drawn" && !hasPlay) spec = { key: "pass", act: "pass", icon: "⏭", label: "أنهِ الدور" };
-    }
-    FX.centerPad(table, spec && {
-      key: spec.key,
-      icon: spec.icon,
-      label: spec.label,
-      onClick: () => {
-        const btn = rootRef && rootRef.querySelector('[data-act="' + spec.act + '"]:not(:disabled)');
-        if (btn) btn.click();
-      },
-    });
-  }
-
   function render() {
     if (!rootRef || !state) return;
     const wrap = document.createElement("div");
@@ -1092,7 +1117,7 @@
     board.innerHTML =
       '<div class="board-head">' +
       '<span class="board-head-icon"><svg class="ic" aria-hidden="true"><use href="#g-uno"/></svg></span>' +
-      '<div class="board-head-copy"><span class="board-head-kicker">طاولة سريعة</span><strong>١٠٨ بطاقات · ٤ ألوان</strong></div>' +
+      '<div class="board-head-copy"><span class="board-head-kicker">طاولة أونو</span><strong>مائدة دائرية · ١٠٨ بطاقات · ٤ ألوان</strong></div>' +
       '<span class="board-head-hint">طابق اللون أو الرقم أو الرمز · البرّية تغيّر اللون · أونو عند البطاقة الأخيرة</span>' +
       "</div>" + tableHTML();
     main.appendChild(board);
@@ -1135,7 +1160,6 @@
     rootRef.appendChild(wrap);
     lastSnap = snap;
     runFlights(jobs);
-    syncCenterPad();
     syncCpu();
   }
 
