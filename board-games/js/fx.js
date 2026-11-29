@@ -2878,15 +2878,47 @@
    */
   function observePieces(mount, opts) {
     if (!mount || typeof window.MutationObserver !== "function" || isLite()) return function () {};
-    const o = Object.assign({ skip: false, limit: 260, maxDistance: 1200 }, opts || {});
+    const o = Object.assign({ skip: false, limit: 500, maxDistance: 1200 }, opts || {});
     let previous = new Map();
     let first = true;
     let frame = 0;
     let stopped = false;
 
+    /* كثير من الألعاب لا تضع data-fx-piece على قطعها، فتبقى بلا حركة.
+       نوسم تلقائيًا العناصر ذات المعرّف المستقر (data-*) وبعض فئات القطع
+       المعروفة، لتعمل حركة FLIP فيها دون تعديل كل لعبة على حدة. */
+    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],[data-space],[data-sq],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc";
+    const KEY_ATTRS = ["data-piece", "data-pawn", "data-token", "data-card", "data-tile", "data-space", "data-sq"];
+    function autoTag() {
+      const counts = new Map();
+      mount.querySelectorAll(AUTO_SELECTOR).forEach((el) => {
+        if (el.hasAttribute("data-fx-piece")) return;
+        let key = "";
+        for (const attr of KEY_ATTRS) {
+          const value = el.getAttribute(attr);
+          if (value) { key = attr.slice(5) + "-" + value; break; }
+        }
+        if (!key) {
+          const cls = typeof el.className === "string"
+            ? (el.className.split(/\s+/)[0] || el.tagName.toLowerCase())
+            : el.tagName.toLowerCase();
+          /* اسم القطعة/دورها ثابت عبر إعادة الرسم، فيُفضَّل على ترتيبها في DOM */
+          const label = el.getAttribute("aria-label") || el.getAttribute("title") || "";
+          if (label && label.length <= 40) key = cls + "-" + label;
+          else {
+            const n = counts.get(cls) || 0;
+            counts.set(cls, n + 1);
+            key = cls + "-" + n;
+          }
+        }
+        el.setAttribute("data-fx-piece", "auto-" + key);
+      });
+    }
+
     function run() {
       frame = 0;
       if (stopped || !mount.isConnected) return;
+      autoTag();
       /* الأوراق الجديدة تدخل بتتابع قصير بدل أن تظهر دفعة واحدة */
       let dealIndex = 0;
       const runEnter = (el, kind) => {

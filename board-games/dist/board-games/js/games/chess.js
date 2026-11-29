@@ -2076,19 +2076,24 @@
     const dy = (b.r - a.r) * size;
 
     if (img.animate) {
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const lift = Math.min(32, 8 + dist * 0.07);
+      const dir = dx >= 0 ? 1 : -1;
       const anim = img.animate(
         [
-          { transform: "translate3d(0,0,0) scale(1)" },
-          { transform: "translate3d(" + dx + "px," + dy + "px,0) scale(1.02)" },
+          { transform: "translate3d(0,0,0) rotate(0deg) scale(1)", offset: 0, filter: "drop-shadow(0 0 0 rgba(0,0,0,0))" },
+          { transform: "translate3d(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px,0) rotate(" + dir * 7 + "deg) scale(1.12)", offset: 0.52, filter: "drop-shadow(0 12px 10px rgba(0,0,0,.42))" },
+          { transform: "translate3d(" + (dx * 0.08).toFixed(1) + "px," + (dy * 0.08).toFixed(1) + "px,0) rotate(0deg) scale(1.05,.94)", offset: 0.86, filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))" },
+          { transform: "translate3d(" + dx + "px," + dy + "px,0) rotate(0deg) scale(1)", offset: 1, filter: "drop-shadow(0 0 0 rgba(0,0,0,0))" },
         ],
-        { duration: 185, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both" }
+        { duration: Math.min(340, 210 + dist * 0.12), easing: "cubic-bezier(.25,.8,.3,1)", fill: "both" }
       );
       anim.onfinish = function () {
         if (img.parentNode) img.parentNode.removeChild(img);
       };
       setTimeout(function () {
         if (img.parentNode) img.parentNode.removeChild(img);
-      }, 240);
+      }, 420);
     } else {
       setTimeout(function () {
         if (img.parentNode) img.parentNode.removeChild(img);
