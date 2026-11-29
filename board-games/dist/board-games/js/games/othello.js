@@ -111,6 +111,7 @@
       players: makePlayers(),
       current: 0,
       last: null,
+      fx: null,
       notice: "الدور للأسود — اختر خانة مضيئة لوضع قطعة.",
       over: false,
     };
@@ -128,9 +129,12 @@
       return false;
     }
     const seat = state.current;
+    const flippedFrom = flips.length ? state.board[flips[0]] : null;
     state.board[index] = seat;
     flips.forEach((at) => { state.board[at] = seat; });
     state.last = { index, flips, seat };
+    /* حركة قلب الأقراص تُستهلك في الرسم التالي فقط، فلا تتكرر مع كل تحديث */
+    state.fx = { placed: index, flips: flips.slice(), from: flippedFrom };
     apiRef.log(
       "<strong>" + esc(cur().name) + "</strong> وضع قطعة في " + esc(cellName(index)) + " وقلب " + ar(flips.length) + " قطعة.",
       "accent"
@@ -326,9 +330,21 @@
     const moves = legalMoves(state.board, state.current);
     const moveSet = new Set(moves.map((m) => m.index));
     const can = XG.canAct(apiRef, state, state.current, state.over);
+    const fx = state.fx || null;
+    state.fx = null;
     const cells = state.board.map((cell, index) => {
       const cls = "ot-cell" + (moveSet.has(index) && can ? " is-move" : "") + (state.last && state.last.index === index ? " is-last" : "");
-      const piece = cell == null ? "" : '<span class="ot-piece ' + (cell === 0 ? "black" : "white") + '"></span>';
+      const flipAt = fx && fx.flips ? fx.flips.indexOf(index) : -1;
+      const flipping = flipAt >= 0;
+      const oldSeat = flipping ? fx.from : null;
+      /* مفتاح ثابت لكل خانة: القرص الجديد يدخل مرة واحدة، والقرص المقلوب
+         يبقى في مكانه ويلتف حول نفسه بدل أن يطير من خانة أخرى. */
+      const piece = cell == null ? "" :
+        '<span class="ot-piece ' + (cell === 0 ? "black" : "white") +
+        (flipping ? " is-flipping was-" + (oldSeat === 0 ? "black" : "white") : "") +
+        '" data-fx-piece="ot-' + index + '" data-fx-enter="drop"' +
+        (flipping ? ' style="--ot-delay:' + (flipAt * 26) + 'ms"' : "") +
+        '><span class="ot-disc"></span></span>';
       return '<button type="button" class="' + cls + '" data-ot-cell="' + index + '" ' +
         (cell == null && can && moveSet.has(index) ? "" : "disabled") +
         ' aria-label="خانة ' + cellName(index) + (cell == null ? " فارغة" : cell === 0 ? " سوداء" : " بيضاء") + '">' + piece + "</button>";

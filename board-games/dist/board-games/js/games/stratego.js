@@ -447,7 +447,7 @@
       cells += '<button type="button" class="' + cls + '" data-st-cell="' + at + '" ' +
         (!piece && !moveSet.has(at) ? "disabled" : "") +
         ' aria-label="' + esc(label) + '">' +
-        (piece ? '<span class="st-piece">' + (visible ? rankMark(piece) : "؟") + "</span>" : "") +
+        (piece ? '<span class="st-piece" data-fx-piece="st-' + esc(piece.id) + '" data-fx-enter="pop">' + (visible ? rankMark(piece) : "؟") + "</span>" : "") +
         "</button>";
     }
 

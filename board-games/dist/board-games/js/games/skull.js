@@ -477,16 +477,18 @@
 
   /* ------------------------------ العرض ------------------------------ */
 
-  function discFace(card, extra) {
-    return '<span class="sk-disc ' + (card === "skull" ? "is-skull" : "is-rose") + (extra ? " " + extra : "") + '" aria-label="' +
+  function discFace(card, extra, key) {
+    return '<span class="sk-disc ' + (card === "skull" ? "is-skull" : "is-rose") + (extra ? " " + extra : "") + '"' +
+      (key ? ' data-fx-piece="' + key + '" data-fx-enter="pop"' : "") + ' aria-label="' +
       (card === "skull" ? "جمجمة" : "وردة") + '">' + (card === "skull" ? "💀" : "🌹") + "</span>";
   }
 
-  function discBack(clickable, index) {
+  function discBack(clickable, index, key) {
+    const piece = key ? ' data-fx-piece="' + key + '" data-fx-enter="pop"' : "";
     if (clickable) {
-      return '<button type="button" class="sk-disc is-back is-clickable" data-sk-flip="' + index + '" aria-label="اكشف قرص ' + ar(index + 1) + '">✦</button>';
+      return '<button type="button" class="sk-disc is-back is-clickable"' + piece + ' data-sk-flip="' + index + '" aria-label="اكشف قرص ' + ar(index + 1) + '">✦</button>';
     }
-    return '<span class="sk-disc is-back" aria-label="قرص مخفي">✦</span>';
+    return '<span class="sk-disc is-back"' + piece + ' aria-label="قرص مخفي">✦</span>';
   }
 
   function playerMat(player) {
@@ -499,7 +501,9 @@
       '<span class="sk-score">🌹 ' + ar(player.score) + "</span></div>" +
       '<div class="sk-mat">' +
       (player.placed
-        ? (player.revealed ? discFace(player.placed) : canFlip ? discBack(true, player.index) : discBack(false, player.index))
+        ? (player.revealed
+          ? discFace(player.placed, null, "sk-" + player.index)
+          : canFlip ? discBack(true, player.index, "sk-" + player.index) : discBack(false, player.index, "sk-" + player.index))
         : '<span class="sk-empty-mat">لا قرص</span>') +
       "</div>" +
       '<div class="sk-hand">أقراص اليد: ' + ar(player.discs.length) + " · على الساحة: " + ar(player.placed ? 1 : 0) + "</div>" +

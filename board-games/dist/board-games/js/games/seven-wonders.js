@@ -157,6 +157,12 @@
   let state = null;
   let aiRunner = null;
   let timer = null;
+  let cardSerial = 0;
+
+  function makeCard(spec) {
+    cardSerial += 1;
+    return Object.assign({}, spec, { uid: "sw" + cardSerial });
+  }
 
   function makePlayers() {
     const count = Math.max(2, Math.min(4, (apiRef.players || []).length || 2));
@@ -183,11 +189,11 @@
     const deck = [];
     specs.forEach((spec) => {
       const copies = age === 3 ? 3 : 3;
-      for (let i = 0; i < copies; i++) deck.push(spec);
+      for (let i = 0; i < copies; i++) deck.push(makeCard(spec));
     });
     let pool = U.shuffle(deck);
     const need = players * 7;
-    while (pool.length < need) pool = pool.concat(U.shuffle(deck));
+    while (pool.length < need) pool = pool.concat(U.shuffle(deck).map((card) => makeCard(card)));
     return pool.slice(0, need);
   }
 
@@ -548,7 +554,8 @@
     if (card.coins) icons.push(ar(card.coins) + " عملة");
     if (card.type === "guild") icons.push("نقابة");
     return '<button type="button" class="sw-card ' + TYPE_CLASS[card.type] + (selected ? " is-selected" : "") + (affordable ? "" : " is-locked") +
-      '" data-sw-card="' + index + '" aria-pressed="' + (selected ? "true" : "false") + '">' +
+      '" data-sw-card="' + index + '"' + (card.uid ? ' data-fx-piece="sw-' + esc(card.uid) + '" data-fx-enter="deal"' : "") +
+      ' aria-pressed="' + (selected ? "true" : "false") + '">' +
       '<span class="sw-card-type">' + esc(TYPE_AR[card.type]) + "</span>" +
       '<strong class="sw-card-name">' + esc(card.name) + "</strong>" +
       '<span class="sw-card-meta">' + (icons.length ? icons.join(" · ") : "بلا مكافأة فورية") + "</span>" +

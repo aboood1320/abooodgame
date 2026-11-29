@@ -1477,7 +1477,7 @@
         const title = tile.name + " — " + (tile.sunk ? "غارق" : tile.flooded ? "مغمور" : "آمن") + (tag ? " · " + tag : "");
         const pawns = here.map((player) => {
           const role = roleMeta(player);
-          return '<span class="fi-pawn' + (player.index === state.turn ? " is-current" : "") + '" style="--pc:' + role.color + '" title="' + esc(player.name + " · " + role.name) + '">' + role.icon + "</span>";
+          return '<span class="fi-pawn' + (player.index === state.turn ? " is-current" : "") + '" data-fx-piece="fi-p-' + player.index + '" data-fx-enter="pop" style="--pc:' + role.color + '" title="' + esc(player.name + " · " + role.name) + '">' + role.icon + "</span>";
         }).join("");
         cells.push('<div class="fi-slot"' + place + '>' +
           '<button type="button" class="' + classes.join(" ") + '" data-tile="' + esc(tile.id) + '" style="--tile-a:' + theme[0] + ";--tile-b:" + theme[1] + '" title="' + esc(title) + '"' + (tile.sunk ? " disabled" : "") + ">" +

@@ -988,8 +988,8 @@
       classes.push("is-target");
       if (!pond && !tile) inner = '<span class="tk-target-mark">+</span>';
     }
-    if (state.gardener.q === q && state.gardener.r === r) inner += '<span class="tk-token tk-gardener" aria-label="البستاني">🧑‍🌾</span>';
-    if (state.panda.q === q && state.panda.r === r) inner += '<span class="tk-token tk-panda" aria-label="الباندا">🐼</span>';
+    if (state.gardener.q === q && state.gardener.r === r) inner += '<span class="tk-token tk-gardener" data-fx-piece="tk-gardener" data-fx-enter="pop" aria-label="البستاني">🧑‍🌾</span>';
+    if (state.panda.q === q && state.panda.r === r) inner += '<span class="tk-token tk-panda" data-fx-piece="tk-panda" data-fx-enter="pop" aria-label="الباندا">🐼</span>';
     if (tile && tile.improvement) {
       inner += '<span class="tk-improvement" title="' + esc(IMPROVEMENTS[tile.improvement].name) + '">' + IMPROVEMENTS[tile.improvement].icon + "</span>";
     }

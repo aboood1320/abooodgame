@@ -1746,7 +1746,7 @@
     // تحريك القطع في الألعاب التي لا تدير حركتها بنفسها.
     if (stopPieceObserver) { stopPieceObserver(); stopPieceObserver = null; }
     if (BG.fx && BG.fx.observePieces) {
-      const own = { ludo: 1, snakes: 1, checkers: 1, mancala: 1, monopoly: 1, cluedo: 1 };
+      const own = { ludo: 1, snakes: 1, checkers: 1, mancala: 1, monopoly: 1, cluedo: 1, uno: 1, pandemic: 1 };
       stopPieceObserver = BG.fx.observePieces(gameMount, { skip: !!own[game.id] });
     }
     if (BG.windows) BG.windows.attach(gameMount, game.id);

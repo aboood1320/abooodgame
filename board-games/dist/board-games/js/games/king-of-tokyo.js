@@ -802,7 +802,7 @@
       '<div class="kt-market-grid">' + state.market.map((id, index) => {
         const card = POWERS[id];
         const affordable = can && player.energy >= card.cost;
-        return '<button type="button" class="kt-card ' + (card.instant ? "is-instant" : "") + '" data-kt-buy="' + index + '" ' + (!affordable ? "disabled" : "") + ">" +
+        return '<button type="button" class="kt-card ' + (card.instant ? "is-instant" : "") + '" data-kt-buy="' + index + '" data-fx-piece="kt-' + esc(id) + '" data-fx-enter="deal" ' + (!affordable ? "disabled" : "") + ">" +
           '<span class="kt-card-icon">' + card.icon + "</span>" +
           '<span class="kt-card-name">' + esc(card.name) + "</span>" +
           '<span class="kt-card-cost">⚡ ' + ar(card.cost) + "</span>" +

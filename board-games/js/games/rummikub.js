@@ -551,6 +551,7 @@
     const style = tile.joker ? "" : "style=\"--tc:" + COLORS[tile.color] + "\"";
     const tag = action ? "button" : "span";
     return "<" + tag + (action ? ' type="button"' : "") + ' class="rk-tile ' + color + (selected ? " is-selected" : "") + '" ' + style +
+      ' data-fx-piece="rk-' + tile.id + '" data-fx-enter="pop"' +
       (action ? ' data-rk-tile="' + tile.id + '"' : "") + ">" + label + "</" + tag + ">";
   }
 

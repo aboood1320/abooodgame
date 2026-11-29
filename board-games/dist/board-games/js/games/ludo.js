@@ -40,7 +40,7 @@
   let autoTimer = null;
   let keyHandler = null;
   const tokenEls = new Map();
-  const tokenHop = new Map();
+  const tokenPos = new Map();
 
   /* ------------------------------ المسار ------------------------------ */
 
@@ -600,7 +600,7 @@
 
   function build() {
     tokenEls.clear();
-    tokenHop.clear();
+    tokenPos.clear();
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
       '<div class="cg-top">' +
@@ -727,6 +727,10 @@
           tokenEls.set(item.token.id, el);
         }
         seen.add(item.token.id);
+        const posKey = item.token.pos + "@" + left.toFixed(2) + "," + top.toFixed(2);
+        const prevPos = tokenPos.get(item.token.id);
+        /* نقيس الموقع القديم قبل تغيير left/top، ثم نطير منه إلى الجديد */
+        const before = prevPos && prevPos !== posKey ? el.getBoundingClientRect() : null;
         const mine = isOnline() && item.player.index === localSeat();
         const classes =
           "ld-token p" + item.player.slot + (mine ? " is-mine" : "") +
@@ -737,21 +741,26 @@
         el.setAttribute("data-player", String(item.player.index));
         el.style.left = left.toFixed(2) + "%";
         el.style.top = top.toFixed(2) + "%";
-        /* انتقال left/top يبقى، ومعه قفزة قصيرة تجعل الخطوة محسوسة بدل انزلاق مسطّح */
-        const posKey = item.token.pos + "@" + left.toFixed(1) + "," + top.toFixed(1);
-        const prevPos = tokenHop.get(item.token.id);
-        if (prevPos && prevPos !== posKey && FX && FX.motionEnabled && FX.motionEnabled() && el.animate) {
-          el.animate(
-            [
-              { transform: "translate(-50%,-50%) translateY(0) scale(1)", offset: 0 },
-              { transform: "translate(-50%,-50%) translateY(-9px) scale(1.12)", offset: 0.45 },
-              { transform: "translate(-50%,-50%) translateY(1px) scale(.96)", offset: 0.82 },
-              { transform: "translate(-50%,-50%) translateY(0) scale(1)", offset: 1 },
-            ],
-            { duration: 180, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
-          );
+        tokenPos.set(item.token.id, posKey);
+        if (before && FX && FX.motionEnabled && FX.motionEnabled() && el.animate) {
+          const after = el.getBoundingClientRect();
+          const dx = before.left - after.left;
+          const dy = before.top - after.top;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist > 1) {
+            const lift = Math.min(34, 9 + dist * 0.09);
+            const dir = dx >= 0 ? 1 : -1;
+            el.animate(
+              [
+                { transform: "translate(-50%,-50%) translate(0,0) rotate(0deg) scale(1)", offset: 0 },
+                { transform: "translate(-50%,-50%) translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - lift).toFixed(1) + "px) rotate(" + dir * 10 + "deg) scale(1.14)", offset: 0.5 },
+                { transform: "translate(-50%,-50%) translate(" + (dx * 0.07).toFixed(1) + "px," + (dy * 0.07).toFixed(1) + "px) rotate(0deg) scale(1.05,.93)", offset: 0.86 },
+                { transform: "translate(-50%,-50%) translate(0,0) rotate(0deg) scale(1)", offset: 1 },
+              ],
+              { duration: Math.min(560, 250 + dist * 0.34), easing: "cubic-bezier(.24,.8,.3,1)", fill: "backwards" }
+            );
+          }
         }
-        tokenHop.set(item.token.id, posKey);
         el.style.setProperty("--pc", item.player.color.css);
         el.setAttribute("aria-label", "قطعة " + item.player.name + " " + ar(item.token.index + 1));
       });
@@ -991,7 +1000,7 @@
       state = newState();
       seenRolls = -1;
       tokenEls.clear();
-      tokenHop.clear();
+      tokenPos.clear();
       apiRef.log("بدأت لعبة لودو مع " + ar(state.players.length) + " لاعبين. يحتاج كل لاعب رمي ٦ لإخراج أول قطعة.", "accent");
       update();
       settle();
@@ -1080,7 +1089,7 @@
             rootRef.removeEventListener("focusout", onPointerOut);
           }
           tokenEls.clear();
-          tokenHop.clear();
+          tokenPos.clear();
           seenRolls = -1;
           rootRef = null;
           apiRef = null;

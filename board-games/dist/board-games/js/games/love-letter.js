@@ -846,6 +846,7 @@
     if (o.button) {
       return (
         '<button type="button" class="' + classes.join(" ") + '" data-ll-card="' + esc(card.id) + '"' +
+        ' data-fx-piece="ll-' + esc(card.id) + '" data-fx-enter="deal"' +
         ' style="' + style + '"' + (o.blocked ? " disabled" : "") + ">" +
         '<span class="ll-card-value">' + ar(def.value) + "</span>" +
         '<span class="ll-card-icon">' + def.icon + "</span>" +
@@ -856,7 +857,7 @@
       );
     }
     return (
-      '<span class="' + classes.join(" ") + '" style="' + style + '">' +
+      '<span class="' + classes.join(" ") + '" data-fx-piece="ll-' + esc(card.id) + '" data-fx-enter="flip" style="' + style + '">' +
       '<span class="ll-card-value">' + ar(def.value) + "</span>" +
       '<span class="ll-card-icon">' + def.icon + "</span>" +
       '<span class="ll-card-name">' + esc(def.name) + "</span>" +

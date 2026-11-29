@@ -1043,6 +1043,12 @@
   will-change: transform, filter;
 }
 
+/* حاويات الخانات تقصّ محتواها عادةً؛ نفتحها مؤقتًا كي تُرى القطعة
+   وهي تعبر من خانة إلى أخرى بدل أن تختفي خلف حدود الوجهة. */
+.fx-unclip {
+  overflow: visible !important;
+}
+
 /* لمعة زجاجية خفيفة على الأحجار المستديرة دون تغيير ألوانها. */
 .ck-piece[data-fx-piece]::before,
 .cluedo-pawn[data-fx-piece]::before {

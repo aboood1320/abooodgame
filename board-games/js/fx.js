@@ -2883,15 +2883,30 @@
     let first = true;
     let frame = 0;
     let stopped = false;
+    /* عدّاد مشترك بين دورات الرسم كي لا يُغلق قصّ حاوية ما زالت تحرّك قطعة أخرى */
+    const unclipCounts = new WeakMap();
+    /* موضع القطعة في التخطيط بلا تأثير حركة FLIP الجارية. بلا هذا، أي رسم
+       ثانوي أثناء الطيران (لوحة النتائج مثلًا) يقيس الموضع المتوسّط ويعيد
+       تشغيل الحركة من منتصف المسافة فترتجف القطعة. */
+    const basePositions = new WeakMap();
+    const activeAnims = new WeakMap();
 
     /* كثير من الألعاب لا تضع data-fx-piece على قطعها، فتبقى بلا حركة.
        نوسم تلقائيًا العناصر ذات المعرّف المستقر (data-*) وبعض فئات القطع
        المعروفة، لتعمل حركة FLIP فيها دون تعديل كل لعبة على حدة. */
     /* لا نوسم خانات اللوحة (data-sq/data-space) لأنها ثابتة؛ وسمها يجعل
        اللوحة كلها تتحرك عند أي تحديث. نوسم القطع فقط. */
-    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc,.ll-card,.dm-card,.ws-card,.sw-card,.kt-card,.do-tile,.carc-meeple,.tav-checker";
-    const KEY_ATTRS = ["data-piece", "data-pawn", "data-token", "data-card", "data-tile"];
+    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-card],[data-ll-card],[data-rk-tile],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.rk-tile,.sk-disc,.ll-card,.sw-card,.kt-card";
+    /* مفاتيح مستقرة فقط: معرّف من اللعبة أو تسمية فريدة. لا نستخدم ترتيب DOM
+       ولا فهرس العنصر، لأن إعادة الرسم تغيّر الترتيب فتطير القطع من خانات خاطئة.
+       لا نوسم data-tile: في الجزيرة المحرمة هي خانات اللوحة نفسها لا قطع متحركة. */
+    const KEY_ATTRS = [
+      "data-fx-key", "data-piece", "data-pawn", "data-token", "data-card",
+      "data-ll-card", "data-rk-tile", "data-kt-card",
+      "data-sw-card-id", "data-sk-disc", "data-tk-token",
+    ];
     function autoTag() {
+      const candidates = [];
       const counts = new Map();
       mount.querySelectorAll(AUTO_SELECTOR).forEach((el) => {
         if (el.hasAttribute("data-fx-piece")) return;
@@ -2901,18 +2916,20 @@
           if (value) { key = attr.slice(5) + "-" + value; break; }
         }
         if (!key) {
+          /* اسم القطعة/دورها ثابت عبر إعادة الرسم، لكنه صالح فقط إن كان فريدًا */
+          const label = el.getAttribute("aria-label") || el.getAttribute("title") || "";
+          if (!label || label.length > 48) return;
           const cls = typeof el.className === "string"
             ? (el.className.split(/\s+/)[0] || el.tagName.toLowerCase())
             : el.tagName.toLowerCase();
-          /* اسم القطعة/دورها ثابت عبر إعادة الرسم، فيُفضَّل على ترتيبها في DOM */
-          const label = el.getAttribute("aria-label") || el.getAttribute("title") || "";
-          if (label && label.length <= 40) key = cls + "-" + label;
-          else {
-            const n = counts.get(cls) || 0;
-            counts.set(cls, n + 1);
-            key = cls + "-" + n;
-          }
+          key = cls + "-" + label;
         }
+        counts.set(key, (counts.get(key) || 0) + 1);
+        candidates.push({ el, key });
+      });
+      candidates.forEach(({ el, key }) => {
+        /* مفتاح مكرر = موضعان محتملان؛ نتجاهل الاثنين بدل أن نخمّن */
+        if (counts.get(key) !== 1) return;
         el.setAttribute("data-fx-piece", "auto-" + key);
       });
     }
@@ -2926,20 +2943,56 @@
       let dealIndex = 0;
       const runEnter = (el, kind) => {
         const fn = PIECE_ENTER[kind];
-        if (!fn) return;
-        if (kind === "deal" || kind === "flip") fn(el, { delay: Math.min(dealIndex++, 18) * 45 });
-        else fn(el);
+        if (!fn) return null;
+        return kind === "deal" || kind === "flip"
+          ? fn(el, { delay: Math.min(dealIndex++, 18) * 45 })
+          : fn(el);
       };
-      const entries = [];
-      const next = new Map();
+      /* نتابع حركة الدخول أيضًا كي لا تُقاس القطعة وهي متحوّلة أثناءها */
+      const startEnter = (el, kind, pos) => {
+        if (!kind) return;
+        const anim = runEnter(el, kind);
+        if (!anim) return;
+        activeAnims.set(el, anim);
+        if (pos) basePositions.set(el, pos);
+        const finish = () => {
+          if (activeAnims.get(el) !== anim) return;
+          activeAnims.delete(el);
+          basePositions.delete(el);
+        };
+        anim.finished.then(finish).catch(finish);
+      };
+      /* نقيس المواقع نسبةً إلى جذر اللعبة، فلا يحرّك تغيّر عرض النافذة
+         أو إغلاق نافذة كل القطع ويوهمنا أنها انتقلت. */
+      const anchor = mount.firstElementChild || mount;
+      const base = anchor.getBoundingClientRect();
+      const baseW = base.width || 1;
+      const baseH = base.height || 1;
+      const all = [];
+      const keyCounts = new Map();
       mount.querySelectorAll("[data-fx-piece]").forEach((el) => {
         const key = el.getAttribute("data-fx-piece");
         if (!key) return;
         const rect = el.getBoundingClientRect();
         if (!rect.width && !rect.height) return;
-        next.set(key, rect);
-        entries.push({ el, key, rect });
+        keyCounts.set(key, (keyCounts.get(key) || 0) + 1);
+        const settled = basePositions.get(el);
+        /* نقيس المراكز والأحجام معًا: المركز يسمح بتكبير/تصغير سلس عند انتقال
+           بطاقة من اليد إلى كومة أصغر دون أن تقفز في أول الحركة. */
+        all.push({
+          el, key, rect,
+          pos: settled || {
+            left: (rect.left + rect.width / 2 - base.left) / baseW,
+            top: (rect.top + rect.height / 2 - base.top) / baseH,
+            w: rect.width / baseW,
+            h: rect.height / baseH,
+          },
+        });
       });
+      /* مفتاح مكرر يجعل مطابقة FLIP غامضة، فنستبعده كاملًا */
+      const entries = all.filter(({ key }) => keyCounts.get(key) === 1);
+      const next = new Map();
+      entries.forEach(({ key, pos }) => next.set(key, pos));
       /* الوضع الخفيف يحتفظ بحركة القطع (الأهم للعب) لكن بحركة أبسط وأقل عددًا */
       const canAnimate = !o.skip && motionEnabled() && entries.length <= (lite ? 160 : o.limit);
       if (first) {
@@ -2947,9 +3000,8 @@
         previous = next;
         // أول بناء للواجهة: لا يوجد موقع سابق، لكن ندخل القطع الجديدة بحركة مناسبة.
         if (canAnimate && !lite) {
-          entries.forEach(({ el }) => {
-            const enter = el.getAttribute("data-fx-enter");
-            if (enter) runEnter(el, enter);
+          entries.forEach(({ el, pos }) => {
+            startEnter(el, el.getAttribute("data-fx-enter"), pos);
           });
         }
         return;
@@ -2962,46 +3014,135 @@
          ثم انضغاط خفيف عند الهبوط بدل أن تنزلق خطيًا فوق جيرانها. */
       const moves = [];
       const fresh = [];
-      entries.forEach(({ el, key, rect }) => {
+      const shifted = [];
+      entries.forEach(({ el, key, rect, pos }) => {
         const old = previous.get(key);
         if (!old) {
-          const enter = el.getAttribute("data-fx-enter");
-          if (enter) fresh.push({ el, enter });
+          /* القطعة الجديدة تدخل بحركة خفيفة حتى لو وُسمت تلقائيًا */
+          const enter = el.getAttribute("data-fx-enter") || (key.indexOf("auto-") === 0 ? "pop" : "");
+          if (enter) fresh.push({ el, enter, pos });
           return;
         }
-        const dx = old.left - rect.left;
-        const dy = old.top - rect.top;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        if (distance < 1.5 || distance > o.maxDistance) return;
-        moves.push({ el, dx, dy, distance });
+        const dx = (old.left - pos.left) * baseW;
+        const dy = (old.top - pos.top) * baseH;
+        /* إن تغيّر حجم القطعة (بطاقة من اليد إلى كومة صغيرة) نبدأ بالحجم
+           القديم ثم ننتهي بالحجم الجديد بدل القفز بينهما. */
+        const sx = old.w && pos.w ? Math.min(2.6, Math.max(0.38, old.w / pos.w)) : 1;
+        const sy = old.h && pos.h ? Math.min(2.6, Math.max(0.38, old.h / pos.h)) : 1;
+        const resized = Math.abs(sx - 1) > 0.05 || Math.abs(sy - 1) > 0.05;
+        shifted.push({ el, dx, dy, rect, pos, sx, sy, resized, distance: Math.sqrt(dx * dx + dy * dy) });
       });
-      moves.forEach(({ el, dx, dy, distance }, i) => {
+      /* إن تحرّكت معظم القطع بالمقدار نفسه فهذا تغيّر تخطيط، لا نقلات.
+         نطرح الإزاحة المشتركة كي لا ترتجف اللوحة كلها. */
+      if (shifted.length >= 3) {
+        const median = (values) => {
+          const sorted = values.slice().sort((a, b) => a - b);
+          const mid = Math.floor(sorted.length / 2);
+          return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+        };
+        const mx = median(shifted.map((item) => item.dx));
+        const my = median(shifted.map((item) => item.dy));
+        const close = shifted.filter((item) => Math.hypot(item.dx - mx, item.dy - my) < 3).length;
+        if (Math.hypot(mx, my) > 2 && close >= Math.ceil(shifted.length * 0.6)) {
+          shifted.forEach((item) => {
+            item.dx -= mx;
+            item.dy -= my;
+            item.distance = Math.hypot(item.dx, item.dy);
+          });
+        }
+      }
+      shifted.forEach((item) => {
+        /* عتبة ٦ بكسل تُسقط اهتزاز النصوص وتغيّر عرض الخانات، بينما أي نقلة
+           حقيقية بين خانتين تتجاوزها بكثير. */
+        const minSide = Math.min(item.rect.width, item.rect.height) || 0;
+        const threshold = Math.max(6, minSide * 0.2);
+        if (item.distance < threshold || item.distance > o.maxDistance) return;
+        moves.push(item);
+      });
+      /* بعض اللوحات تقصّ محتوى الخانات (مثل تايلات الجزيرة المحرمة)؛
+         نفتح القصّ مؤقتًا كي تُرى القطعة وهي تعبر بين الخانتين. */
+      const liftClipping = (el) => {
+        const touched = [];
+        let node = el.parentElement;
+        while (node && node !== mount) {
+          const cs = window.getComputedStyle(node);
+          const clips = /^(hidden|clip)$/.test(cs.overflowX) || /^(hidden|clip)$/.test(cs.overflowY);
+          if (clips) {
+            const count = unclipCounts.get(node) || 0;
+            if (!count) node.classList.add("fx-unclip");
+            unclipCounts.set(node, count + 1);
+            touched.push(node);
+          }
+          node = node.parentElement;
+        }
+        return touched;
+      };
+      const releaseClipping = (touched) => {
+        touched.forEach((node) => {
+          const count = (unclipCounts.get(node) || 1) - 1;
+          if (count > 0) unclipCounts.set(node, count);
+          else {
+            unclipCounts.delete(node);
+            node.classList.remove("fx-unclip");
+          }
+        });
+      };
+      moves.forEach(({ el, dx, dy, distance, pos, sx, sy, resized }, i) => {
+        /* لو وصلت نقلة جديدة قبل انتهاء سابقة، نلغي القديمة كي لا تتراكم
+           حركتان على العنصر نفسه. */
+        const prior = activeAnims.get(el);
+        if (prior) {
+          try { prior.cancel(); } catch (err) { /* تجاهل */ }
+        }
         el.classList.add("fx-piece-moving");
+        /* z-index لا يعمل على العناصر الساكنة؛ نرفعها مؤقتًا فوق الجيران */
+        const wasStatic = window.getComputedStyle(el).position === "static";
+        const inlinePosition = el.style.position;
+        if (wasStatic) el.style.position = "relative";
+        const clipped = liftClipping(el);
         let anim;
+        const scale0 = "scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
         if (lite) {
           /* جهاز ضعيف: transform فقط، لكن بقوس صغير واضح بدل قفزة خطية */
+          const midLite = resized
+            ? "scale(" + (sx + (1.06 - sx) * 0.55).toFixed(3) + "," + (sy + (1.06 - sy) * 0.55).toFixed(3) + ")"
+            : "scale(1.06)";
           anim = animate(el, [
-            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(1)", offset: 0 },
-            { transform: "translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - 7).toFixed(1) + "px) scale(1.06)", offset: 0.5 },
+            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) " + scale0, offset: 0 },
+            { transform: "translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - 7).toFixed(1) + "px) " + midLite, offset: 0.5 },
             { transform: "translate(0,0) scale(1)", offset: 1 },
           ], { duration: 250, easing: "ease-out", fill: "backwards" });
         } else {
           const dir = dx >= 0 ? 1 : -1;
           const lift = Math.min(42, 14 + distance * 0.08);
           const duration = Math.round(Math.min(620, 320 + distance * 0.34));
-          const delay = Math.min(i, 12) * 30;
+          const delay = Math.min(i, 8) * 24;
+          const midScale = resized
+            ? "scale(" + (sx + (1.14 - sx) * 0.45).toFixed(3) + "," + (sy + (1.14 - sy) * 0.45).toFixed(3) + ")"
+            : "scale(1.14)";
           anim = animate(el, [
-            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
-            { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 9) + "deg) scale(1.14)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 12px rgba(0,0,0,.45))", offset: 0.52 },
+            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) " + scale0, filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
+            { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 9) + "deg) " + midScale, filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 12px rgba(0,0,0,.45))", offset: 0.52 },
             { transform: "translate(" + (dx * 0.07).toFixed(1) + "px," + (dy * 0.07).toFixed(1) + "px) rotate(0deg) scale(1.08,.92)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
             { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
           ], { duration, delay, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
         }
-        const done = () => el.classList.remove("fx-piece-moving");
-        if (anim) anim.finished.then(done).catch(done);
-        else done();
+        const done = () => {
+          /* الإلغاء لا يملك أن ينظّف حالة حركة أحدث منه */
+          releaseClipping(clipped);
+          if (anim && activeAnims.get(el) !== anim) return;
+          activeAnims.delete(el);
+          basePositions.delete(el);
+          el.classList.remove("fx-piece-moving");
+          if (wasStatic) el.style.position = inlinePosition;
+        };
+        if (anim) {
+          activeAnims.set(el, anim);
+          basePositions.set(el, pos);
+          anim.finished.then(done).catch(done);
+        } else done();
       });
-      if (!lite) fresh.forEach(({ el, enter }) => runEnter(el, enter));
+      if (!lite) fresh.forEach(({ el, enter, pos }) => startEnter(el, enter, pos));
       previous = next;
     }
 
