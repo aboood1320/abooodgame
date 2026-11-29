@@ -250,7 +250,6 @@
         ? Number(currentApi.net.seat)
         : currentApi.players.findIndex((player) => !player.isCpu);
       if (Number.isInteger(index) && index >= 0) updatePlayerProfile(index, detail);
-      if (BG.cardTable) BG.cardTable.render();
     });
     document.addEventListener("bgprefschange", () => {
       if (!isOnlineGame() || !instance) return;
@@ -1211,8 +1210,6 @@
     }
     instance = null;
     if (BG.windows) BG.windows.detach();
-    if (BG.cardTable) BG.cardTable.destroy();
-    document.body.classList.remove("has-card-table");
     if (gameMount) {
       gameMount.hidden = true;
       gameMount = null;
@@ -1681,13 +1678,7 @@
     els.gameLogCard.hidden = false;
 
     gameMount = BG.el("div", { class: "game-mount", hidden: !!opts.skipCreate });
-    if (BG.cardTable && BG.cardTable.enabled(game)) {
-      document.body.classList.add("has-card-table");
-      els.stage.appendChild(BG.cardTable.build(game, gameMount, roster, opts.net || null));
-    } else {
-      document.body.classList.remove("has-card-table");
-      els.stage.appendChild(gameMount);
-    }
+    els.stage.appendChild(gameMount);
     if (BG.fx) BG.fx.screenEnter(gameMount);
     applyGameScale();
 
@@ -1744,7 +1735,6 @@
     };
     api.net = netCtx ? makeNetApi(netCtx) : null;
     currentApi = api;
-    if (BG.cardTable && BG.cardTable.active) BG.cardTable.setRoster(api.players);
 
     if (!opts.skipCreate) {
       if (opts.importState) instanceLog = false;
@@ -1775,11 +1765,6 @@
     const wasActive = BG.online && BG.online.active;
     try {
       instance = game.create(gameMount, currentApi) || null;
-      if (instance && BG.cardTable && BG.cardTable.active && typeof instance.cardCounts === "function") {
-        BG.cardTable.setCountProvider(function () {
-          return instance && typeof instance.cardCounts === "function" ? instance.cardCounts() : null;
-        });
-      }
       if (instance && importState && typeof instance.netLoad === "function") {
         BG.closeDialogs();
         instance.netLoad(importState);
@@ -1952,7 +1937,6 @@
       } else {
         gameMount.classList.remove("is-mono-mobile");
       }
-      if (BG.cardTable) BG.cardTable.syncLayout();
     } catch (e) {}
   }
 
@@ -1963,7 +1947,6 @@
     if (!currentGame || !currentNet) return false;
     if (!state) return false;
     if (currentNet) currentNet.spectate = false;
-    if (BG.cardTable) BG.cardTable.setLocalSeat(currentNet.seat);
     if (gameMount) gameMount.removeAttribute("data-spectate");
     if (!instance) {
       const created = createInstance(currentGame, currentNet, state);
@@ -1987,7 +1970,6 @@
     if (!currentGame || !currentNet) return false;
     if (!state) return false;
     currentNet.spectate = true;
-    if (BG.cardTable) BG.cardTable.setLocalSeat(-1);
     BG.closeDialogs({ keep: "[data-sync-keep]" });
     if (!instance) {
       const created = createInstance(currentGame, currentNet, state);
@@ -2007,7 +1989,6 @@
   function netSetSpectate(on) {
     if (!currentNet) return;
     currentNet.spectate = !!on;
-    if (BG.cardTable) BG.cardTable.setLocalSeat(on ? -1 : currentNet.seat);
     if (gameMount) {
       if (on) gameMount.setAttribute("data-spectate", "1");
       else gameMount.removeAttribute("data-spectate");
@@ -2145,7 +2126,6 @@
       currentApi.net.isHost = !!isHost;
       if (Number.isInteger(seat)) currentApi.net.seat = seat;
     }
-    if (BG.cardTable && Number.isInteger(seat)) BG.cardTable.setLocalSeat(seat);
   }
 
   BG.app = {
