@@ -1,94 +1,237 @@
 /* ==========================================================================
-   طاولة ألعاب الورق — طاولة فيلت بحافة خشبية ومقاعد أفاتار حولها
+   طاولة ألعاب الورق — ساحة حمراء متوهجة ومقاعد بورتريه على طريقة أونو Steam
    ========================================================================== */
 
 .card-table {
   --ct-accent: var(--accent, #d8a85a);
   --ct-seat-color: #4f86f7;
+  --ct-blue-1: #7cc4ff;
+  --ct-blue-2: #2f86ec;
+  --ct-blue-3: #1657b8;
+  --ct-gold-1: #ffe08a;
+  --ct-gold-2: #ffb02e;
+  --ct-gold-3: #e07800;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 26px 28px 30px;
-  border-radius: 150px;
-  border-radius: clamp(110px, 26vw, 340px) / clamp(100px, 34vw, 320px);
+  padding: 8px 14px 12px;
+  border-radius: 34px;
+  border: 1px solid rgba(255, 150, 90, 0.14);
   background:
-    repeating-linear-gradient(93deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 6px, rgba(0, 0, 0, 0.07) 6px 7px, transparent 7px 12px),
-    radial-gradient(120% 130% at 26% -20%, rgba(255, 216, 170, 0.4), transparent 48%),
-    linear-gradient(135deg, #7b5330, #4a2d17 36%, #6b4526 64%, #2f1d0e 100%);
+    radial-gradient(88% 80% at 50% 46%, rgba(255, 152, 62, 0.42) 0%, rgba(255, 92, 24, 0.18) 34%, transparent 66%),
+    radial-gradient(125% 105% at 50% 46%, #b92a05 0%, #8e1602 36%, #5b0801 68%, #2b0300 100%);
   box-shadow:
-    0 52px 96px -48px rgba(0, 0, 0, 0.98),
-    0 22px 40px -28px rgba(0, 0, 0, 0.9),
-    inset 0 2px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -3px 7px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    0 40px 80px -48px rgba(0, 0, 0, 0.98),
+    inset 0 0 0 1px rgba(255, 190, 130, 0.1),
+    inset 0 0 110px 26px rgba(55, 2, 0, 0.52);
+  overflow: hidden;
+  overflow: clip;
 }
 
-/* سطح الفيلت الداخلي */
-.card-table::before {
+/* ------------------------------ الساحة البيضاوية ------------------------------ */
+
+.ct-arena {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* أرضية الساحة: توهج برتقالي في الوسط وحلقات بيضاوية متتابعة. */
+.ct-arena::before {
   content: "";
   position: absolute;
-  inset: 22px;
-  z-index: 0;
-  border-radius: inherit;
+  left: -9%;
+  right: -9%;
+  top: -5%;
+  bottom: -7%;
+  border-radius: 50%;
   background:
-    radial-gradient(85% 65% at 50% 26%, rgba(255, 255, 255, 0.09), transparent 58%),
-    radial-gradient(120% 110% at 50% 118%, rgba(0, 0, 0, 0.5), transparent 62%),
-    repeating-linear-gradient(47deg, rgba(255, 255, 255, 0.016) 0 2px, transparent 2px 7px),
-    linear-gradient(158deg, #27634d, #153f34 52%, #0a2822 100%);
+    radial-gradient(ellipse 46% 46% at 50% 50%, rgba(255, 222, 145, 0.3) 0%, rgba(255, 132, 42, 0.22) 36%, rgba(218, 48, 8, 0.1) 60%, transparent 76%),
+    repeating-radial-gradient(ellipse at center, transparent 0 7.2%, rgba(255, 172, 104, 0.2) 7.2% 7.7%, transparent 7.7% 14.4%);
   box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 4px rgba(246, 242, 232, 0.035),
-    inset 0 0 110px rgba(0, 0, 0, 0.55),
-    inset 0 2px 0 rgba(255, 255, 255, 0.06);
+    0 0 90px 20px rgba(255, 95, 30, 0.32),
+    inset 0 0 100px rgba(255, 110, 40, 0.18);
+  filter: blur(0.2px);
 }
 
-/* حافة داخلية خفيفة تفصل الخشب عن الفيلت */
+/* توهج مركزي دافئ يظهر حول لوحة اللعب. */
+.ct-arena::after {
+  content: "";
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  top: 15%;
+  bottom: 13%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 228, 155, 0.34), rgba(255, 122, 42, 0.2) 46%, transparent 74%);
+  filter: blur(16px);
+}
+
+.ct-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 150, 90, 0.4);
+  box-shadow:
+    0 0 26px rgba(255, 100, 35, 0.35),
+    inset 0 0 26px rgba(255, 100, 35, 0.24);
+}
+
+.ct-ring-1 {
+  left: 2%;
+  right: 2%;
+  top: 5%;
+  bottom: 3%;
+  border-color: rgba(255, 188, 124, 0.55);
+  box-shadow:
+    0 0 36px rgba(255, 120, 40, 0.46),
+    inset 0 0 44px rgba(255, 120, 40, 0.24);
+}
+
+.ct-ring-2 {
+  left: 8%;
+  right: 8%;
+  top: 11%;
+  bottom: 9%;
+  border-color: rgba(255, 158, 96, 0.38);
+}
+
+.ct-ring-3 {
+  left: 15%;
+  right: 15%;
+  top: 18%;
+  bottom: 16%;
+  border-color: rgba(255, 176, 116, 0.3);
+}
+
+/* قوس فاتح أعلى الحلقة الخارجية. */
+.ct-ring-1::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: -2px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 238, 190, 0.9), rgba(255, 210, 130, 0.55), transparent);
+  box-shadow:
+    0 0 22px rgba(255, 210, 130, 0.75),
+    0 0 46px rgba(255, 150, 60, 0.45);
+}
+
+/* أشعة دائرية تظهر في الحلقة الخارجية فقط. */
+.ct-rays {
+  position: absolute;
+  left: 1.5%;
+  right: 1.5%;
+  top: 6%;
+  bottom: 3%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 175, 105, 0.22) 0deg 1.2deg, transparent 1.2deg 7.4deg);
+  -webkit-mask: radial-gradient(ellipse at center, transparent 48%, #000 54%, #000 82%, transparent 87%);
+  mask: radial-gradient(ellipse at center, transparent 48%, #000 54%, #000 82%, transparent 87%);
+  opacity: 0.72;
+}
+
+/* شظايا ضوئية حمراء تطفو حول الساحة. */
+.ct-spark {
+  --r: 0deg;
+  position: absolute;
+  width: 22px;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgba(255, 120, 80, 0.5), transparent);
+  filter: blur(0.4px);
+  opacity: 0.55;
+  transform: rotate(var(--r));
+  animation: ct-float 7s ease-in-out infinite;
+}
+
+.ct-spark-1 { left: 3%; top: 20%; --r: -28deg; animation-delay: -1s; }
+.ct-spark-2 { right: 4%; top: 16%; --r: 22deg; animation-delay: -3s; }
+.ct-spark-3 { left: 7%; bottom: 18%; --r: 18deg; animation-delay: -5s; }
+.ct-spark-4 { right: 6%; bottom: 22%; --r: -20deg; animation-delay: -2s; }
+.ct-spark-5 { left: 30%; top: 5%; width: 14px; height: 6px; --r: 8deg; animation-delay: -4s; }
+.ct-spark-6 { right: 28%; bottom: 5%; width: 16px; height: 7px; --r: -8deg; animation-delay: -6s; }
+
+@keyframes ct-float {
+  0%, 100% { opacity: 0.35; transform: translateY(0) rotate(var(--r)); }
+  50% { opacity: 0.65; transform: translateY(-7px) rotate(var(--r)); }
+}
+
+/* تعتيم الأطراف فوق لوحة اللعب. */
 .card-table::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 2;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.07),
-    inset 0 0 0 7px rgba(0, 0, 0, 0.16);
+  background:
+    radial-gradient(120% 100% at 50% 45%, transparent 50%, rgba(35, 0, 0, 0.18) 80%, rgba(12, 0, 0, 0.48) 100%),
+    linear-gradient(180deg, rgba(255, 100, 45, 0.06), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(255, 170, 120, 0.1);
 }
+
+/* ------------------------------ الهيكل ------------------------------ */
 
 .ct-middle {
   position: relative;
   z-index: 1;
   display: flex;
+  flex: 1 1 auto;
   align-items: stretch;
-  gap: 10px;
-  min-width: 0;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 2.2%;
+  direction: ltr;
 }
 
 .ct-core {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 1080px;
+  margin-inline: auto;
+  border-radius: 18px;
+  direction: rtl;
+}
+
+.ct-core::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgba(255, 168, 108, 0.32),
+    0 0 24px rgba(255, 100, 35, 0.34),
+    0 0 68px 6px rgba(255, 70, 20, 0.24);
 }
 
 .ct-core > .game-mount {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  border-radius: inherit;
 }
 
 /* ------------------------------ حواجز المقاعد ------------------------------ */
 
 .ct-rail {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -96,20 +239,14 @@
   display: none !important;
 }
 
-.ct-rail-top,
-.ct-rail-bottom {
+.ct-rail-top {
   flex: 0 0 auto;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  min-height: 84px;
-}
-
-/* المقاعد العلوية تتوزّع على القوس البعيد من الطاولة مثل أونو. */
-.ct-rail-top {
   align-items: flex-start;
   justify-content: space-between;
-  padding-inline: 22%;
+  min-height: 100px;
+  padding: 2px 8% 0;
+  direction: ltr;
 }
 
 .ct-rail-top[data-count="1"] {
@@ -117,19 +254,75 @@
   padding-inline: 0;
 }
 
+.ct-rail-top[data-count="2"] {
+  justify-content: space-between;
+  padding-inline: 13%;
+}
+
+.ct-rail-top[data-count="3"] {
+  justify-content: space-between;
+  padding-inline: 7%;
+}
+
+/* المقعدان الطرفيان أنزل قليلًا من المقعد الأوسط ليشكّلوا قوسًا بيضاويًا. */
+.ct-rail-top[data-count="2"] .ct-seat {
+  margin-top: 14px;
+}
+
+.ct-rail-top[data-count="3"] .ct-seat:nth-child(1),
+.ct-rail-top[data-count="3"] .ct-seat:nth-child(3) {
+  margin-top: 16px;
+}
+
+.ct-rail-top[data-count="3"] .ct-seat:nth-child(2) {
+  margin-top: 0;
+}
+
 .ct-rail-bottom {
-  min-height: 108px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-start;
+  min-height: 116px;
+  padding: 0 7% 4px;
+  direction: ltr;
+}
+
+.ct-rail-bottom[data-count="2"] {
+  justify-content: space-between;
+  padding-inline: 10%;
+}
+
+.ct-rail-bottom[data-count="3"] {
+  justify-content: space-between;
+  padding-inline: 6%;
 }
 
 .ct-rail-left,
 .ct-rail-right {
   flex: 0 0 auto;
-  width: 84px;
+  width: 88px;
   flex-direction: column;
   align-items: center;
+  gap: 14px;
+  direction: rtl;
+}
+
+/* الممر الأيسر: الخصوم إن وجدوا في الأعلى، واللاعب المحلي ملتصق بالقاع
+   مثل الزاوية السفلية اليسرى في الصورة. */
+.ct-rail-left {
+  justify-content: flex-start;
+  padding: 6px 0 26px;
+}
+
+.ct-rail-left .ct-seat.is-you {
+  position: sticky;
+  bottom: 16px;
+  margin-top: auto;
+}
+
+.ct-rail-right {
   justify-content: center;
-  gap: 12px;
 }
 
 /* ------------------------------ مقعد اللاعب ------------------------------ */
@@ -139,47 +332,33 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 5px;
-  width: 88px;
-  max-width: 88px;
+  width: 100px;
+  max-width: 100px;
   min-width: 0;
+  direction: ltr;
   color: #f6f2e8;
   pointer-events: none;
   user-select: none;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+
+.ct-rail-left .ct-seat,
+.ct-rail-right .ct-seat {
+  width: 88px;
+  max-width: 88px;
 }
 
 .ct-seat.is-cpu {
-  opacity: 0.96;
+  opacity: 0.97;
 }
 
-/* الأفاتار دائري على حافة الطاولة كما في أونو. */
-.ct-seat-avatar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.18), rgba(4, 16, 15, 0.94) 72%);
-  border: 2px solid color-mix(in srgb, var(--ct-seat-color) 70%, #f6f2e8 8%);
-  box-shadow:
-    0 10px 20px -10px rgba(0, 0, 0, 0.98),
-    0 0 0 4px rgba(4, 16, 15, 0.55),
-    0 0 20px -6px color-mix(in srgb, var(--ct-seat-color) 62%, transparent);
-}
-
-.ct-seat-avatar .player-avatar {
-  width: 42px;
-  height: 42px;
-  border: 0;
-  box-shadow: none;
-}
-
+/* شريط الاسم الأزرق فوق الصورة. */
 .ct-seat-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 2px;
   min-width: 0;
   max-width: 100%;
@@ -187,19 +366,29 @@
 }
 
 .ct-seat-copy strong {
-  max-width: 84px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(246, 242, 232, 0.1);
-  background: rgba(4, 16, 15, 0.78);
-  box-shadow: 0 5px 12px -7px rgba(0, 0, 0, 0.95);
-  color: #f6f2e8;
-  font-size: 0.62rem;
+  display: block;
+  min-width: 68px;
+  max-width: 100px;
+  box-sizing: border-box;
+  padding: 3px 9px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: linear-gradient(180deg, var(--ct-blue-1) 0%, var(--ct-blue-2) 48%, var(--ct-blue-3) 100%);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 14px rgba(60, 140, 255, 0.35);
+  color: #fff;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.01em;
+  line-height: 1.35;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
+  direction: rtl;
 }
 
 .ct-seat-copy small {
@@ -212,186 +401,289 @@
   font-weight: 800;
 }
 
-/* مقعد اللاعب المحلي أكبر ومميّز في الجهة القريبة. */
+/* الصورة: إطار مربّع أبيض بحلقة بلون اللاعب، مثل بطاقة البورتريه. */
+.ct-seat-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffffff 0%, #e8edf6 42%, #aeb9cb 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 0 3px color-mix(in srgb, var(--ct-seat-color) 38%, transparent),
+    0 8px 16px -6px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 #fff;
+}
+
+.ct-seat-avatar .player-avatar {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ct-seat-color) 30%, #111a22);
+  box-shadow: none;
+}
+
+.ct-seat-avatar .player-avatar .avatar-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: scale(1.12);
+}
+
+/* شارة عدد البطاقات البيضاء أسفل الصورة. */
+.ct-seat-count {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid #9aa3b2;
+  background: linear-gradient(180deg, #ffffff, #e8ebf1);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 #fff;
+  color: #111;
+  font-size: 0.68rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* اللاعب المحلي: شريط ذهبي وتوهج دافئ في الزاوية السفلية اليسرى. */
+.ct-seat.is-you .ct-seat-copy strong {
+  border-color: rgba(255, 240, 190, 0.72);
+  background: linear-gradient(180deg, var(--ct-gold-1) 0%, var(--ct-gold-2) 48%, var(--ct-gold-3) 100%);
+  box-shadow:
+    0 2px 0 rgba(90, 40, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 22px rgba(255, 160, 30, 0.65);
+  color: #fff8e6;
+  text-shadow: 0 1px 2px rgba(90, 40, 0, 0.7);
+}
+
 .ct-seat.is-you .ct-seat-avatar {
   width: 60px;
   height: 60px;
-  border-width: 3px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fff8df 0%, #ffd166 48%, #d97b00 100%);
   box-shadow:
-    0 14px 26px -12px rgba(0, 0, 0, 0.98),
-    0 0 0 5px rgba(4, 16, 15, 0.6),
-    0 0 30px -4px color-mix(in srgb, var(--ct-seat-color) 72%, transparent);
+    0 0 0 1px rgba(120, 60, 0, 0.35),
+    0 0 0 4px rgba(255, 220, 120, 0.55),
+    0 0 34px 10px rgba(255, 160, 20, 0.65),
+    0 10px 20px -6px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 #fff;
 }
 
-.ct-seat.is-you .ct-seat-avatar .player-avatar {
-  width: 50px;
-  height: 50px;
+.ct-seat.is-you::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  z-index: -1;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 218, 110, 0.72), rgba(255, 135, 15, 0.34) 42%, transparent 72%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: ct-local-glow 2.6s ease-in-out infinite;
 }
 
-.ct-seat.is-you .ct-seat-copy strong {
-  border-color: color-mix(in srgb, var(--ct-seat-color) 52%, transparent);
-  background: color-mix(in srgb, var(--ct-seat-color) 26%, rgba(4, 16, 15, 0.92));
+@keyframes ct-local-glow {
+  0%, 100% { opacity: 0.8; transform: translate(-50%, -50%) scale(0.94); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
 }
 
-.ct-seat.is-you .ct-seat-copy small {
-  display: inline-block;
+/* الدور النشط: توهج أبيض/أزرق للخصوم حتى لا يختلط بالشريط الذهبي
+   الخاص باللاعب المحلي، وتوهج ذهبي أقوى للمحلي. */
+.ct-seat.is-active:not(.is-you) .ct-seat-copy strong {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: linear-gradient(180deg, #9fd4ff 0%, #3d95f2 48%, #1454b4 100%);
+  box-shadow:
+    0 2px 0 rgba(0, 20, 60, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 0 24px rgba(110, 190, 255, 0.8);
 }
 
-/* المقاعد الجانبية أصغر قليلًا لتبقى داخل حافة الطاولة. */
-.ct-rail-left .ct-seat,
-.ct-rail-right .ct-seat {
-  width: 80px;
-  max-width: 80px;
+.ct-seat.is-active:not(.is-you) .ct-seat-avatar {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.95),
+    0 0 0 5px rgba(120, 195, 255, 0.4),
+    0 0 34px 10px rgba(80, 165, 255, 0.65),
+    0 10px 20px -6px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 #fff;
+  animation: ct-active-pulse 1.8s ease-in-out infinite;
 }
 
-.ct-rail-left .ct-seat-avatar,
-.ct-rail-right .ct-seat-avatar {
-  width: 44px;
-  height: 44px;
+.ct-seat.is-active.is-you .ct-seat-avatar {
+  box-shadow:
+    0 0 0 2px rgba(255, 248, 210, 0.95),
+    0 0 0 6px rgba(255, 190, 60, 0.4),
+    0 0 40px 12px rgba(255, 150, 20, 0.75),
+    0 10px 20px -6px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 #fff;
+  animation: ct-active-pulse 1.8s ease-in-out infinite;
 }
 
-.ct-rail-left .ct-seat-avatar .player-avatar,
-.ct-rail-right .ct-seat-avatar .player-avatar {
-  width: 36px;
-  height: 36px;
-}
-
-.ct-rail-left .ct-seat-copy strong,
-.ct-rail-right .ct-seat-copy strong {
-  max-width: 76px;
-  font-size: 0.56rem;
+@keyframes ct-active-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
 }
 
 /* ------------------------------ الشاشات الضيقة ------------------------------ */
 
 .card-table.is-compact {
-  gap: 6px;
-  padding: 9px 8px 10px;
-  border-radius: 34px;
-}
-
-.card-table.is-compact::before {
-  inset: 7px;
-}
-
-.card-table.is-compact::after {
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    inset 0 0 0 4px rgba(0, 0, 0, 0.16);
+  gap: 5px;
+  padding: 8px 7px 9px;
+  border-radius: 18px;
 }
 
 .card-table.is-compact .ct-middle {
-  gap: 6px;
+  gap: 5px;
+  padding: 0;
 }
 
 .card-table.is-compact .ct-rail-top,
 .card-table.is-compact .ct-rail-bottom {
+  flex: 0 0 auto;
   min-height: 0;
+  padding: 0;
   gap: 5px;
 }
 
 .card-table.is-compact .ct-rail-top {
+  flex-wrap: wrap;
   justify-content: center;
-  padding-inline: 0;
+  direction: rtl;
+}
+
+.card-table.is-compact .ct-rail-top .ct-seat {
+  margin-top: 0 !important;
+}
+
+.card-table.is-compact .ct-rail-bottom {
+  justify-content: flex-start;
+  direction: ltr;
 }
 
 .card-table.is-compact .ct-seat {
   flex-direction: row;
+  align-items: center;
   gap: 5px;
   width: auto;
-  max-width: 96px;
-  padding: 3px 8px 3px 3px;
-  border-radius: 999px;
-  border: 1px solid rgba(246, 242, 232, 0.1);
-  background: rgba(4, 16, 15, 0.66);
-}
-
-.card-table.is-compact .ct-seat-avatar {
-  width: 30px;
-  height: 30px;
-  border-width: 1px;
-  box-shadow: none;
-}
-
-.card-table.is-compact .ct-seat-avatar .player-avatar {
-  width: 24px;
-  height: 24px;
+  max-width: 104px;
+  padding: 3px 7px 3px 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 140, 90, 0.22);
+  background: rgba(45, 4, 2, 0.55);
+  filter: none;
 }
 
 .card-table.is-compact .ct-seat-copy {
+  order: 2;
   align-items: flex-start;
 }
 
+.card-table.is-compact .ct-seat-avatar {
+  order: 1;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 0 2px color-mix(in srgb, var(--ct-seat-color) 38%, transparent),
+    0 3px 6px rgba(0, 0, 0, 0.6);
+}
+
+.card-table.is-compact .ct-seat-avatar .player-avatar {
+  border-radius: 6px;
+}
+
 .card-table.is-compact .ct-seat-copy strong {
+  min-width: 0;
   max-width: 60px;
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: 1px 5px;
+  border-radius: 3px;
   box-shadow: none;
-  font-size: 0.56rem;
+  font-size: 0.54rem;
+  text-shadow: none;
 }
 
 .card-table.is-compact .ct-seat-copy small {
   display: none !important;
 }
 
-.card-table.is-compact .ct-seat.is-you {
-  border-color: color-mix(in srgb, var(--ct-seat-color) 52%, transparent);
-  background: color-mix(in srgb, var(--ct-seat-color) 18%, rgba(4, 16, 15, 0.8));
+.card-table.is-compact .ct-seat-count {
+  right: -5px;
+  bottom: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.52rem;
 }
 
 .card-table.is-compact .ct-seat.is-you .ct-seat-avatar {
-  width: 32px;
-  height: 32px;
-  border-width: 2px;
-  box-shadow: none;
+  width: 34px;
+  height: 34px;
+  box-shadow:
+    0 0 0 1px rgba(120, 60, 0, 0.35),
+    0 0 0 3px rgba(255, 214, 110, 0.4),
+    0 0 14px 3px rgba(255, 150, 20, 0.45);
 }
 
-.card-table.is-compact .ct-seat.is-you .ct-seat-avatar .player-avatar {
-  width: 26px;
-  height: 26px;
+.card-table.is-compact .ct-seat.is-you::before {
+  display: none;
+}
+
+.card-table.is-compact .ct-seat.is-active .ct-seat-avatar {
+  animation: none;
 }
 
 @media (max-width: 420px) {
   .card-table.is-compact {
     gap: 4px;
-    padding: 7px 6px 8px;
-    border-radius: 26px;
-  }
-
-  .card-table.is-compact::before {
-    inset: 6px;
+    padding: 6px 5px 7px;
+    border-radius: 15px;
   }
 
   .card-table.is-compact .ct-seat {
-    max-width: 80px;
+    max-width: 92px;
     gap: 4px;
-    padding: 2px 6px 2px 2px;
+    padding: 2px 5px 2px 2px;
   }
 
   .card-table.is-compact .ct-seat-avatar {
-    width: 26px;
-    height: 26px;
-  }
-
-  .card-table.is-compact .ct-seat-avatar .player-avatar {
-    width: 21px;
-    height: 21px;
-  }
-
-  .card-table.is-compact .ct-seat-copy strong {
-    max-width: 48px;
-    font-size: 0.5rem;
-  }
-
-  .card-table.is-compact .ct-seat.is-you .ct-seat-avatar {
     width: 28px;
     height: 28px;
   }
 
-  .card-table.is-compact .ct-seat.is-you .ct-seat-avatar .player-avatar {
-    width: 23px;
-    height: 23px;
+  .card-table.is-compact .ct-seat-copy strong {
+    max-width: 50px;
+    font-size: 0.5rem;
+  }
+
+  .card-table.is-compact .ct-seat-count {
+    min-width: 13px;
+    height: 13px;
+    font-size: 0.48rem;
+  }
+
+  .card-table.is-compact .ct-seat.is-you .ct-seat-avatar {
+    width: 30px;
+    height: 30px;
   }
 }
 
@@ -412,6 +704,8 @@ body.fullscreen-game .card-table,
 body.board-only .card-table {
   height: 100%;
   min-height: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 body.board-only .game-stage > .card-table {
@@ -444,6 +738,44 @@ body.board-only .card-table .ct-core > .game-mount {
   height: auto !important;
 }
 
+/* ------------------------------ المشهد الممتلئ ------------------------------ */
+
+/* عندما تكون لعبة ورقية نشطة تصبح الصفحة كلها ساحة حمراء، مثل الصورة،
+   بدل بقاء الطاولة مستطيلة داخل خلفية داكنة. */
+body.has-card-table {
+  background:
+    radial-gradient(120% 92% at 50% 34%, #b82a05 0%, #941703 36%, #5c0801 70%, #260200 100%);
+  background-attachment: fixed;
+}
+
+body.has-card-table::before {
+  opacity: 0.18;
+}
+
+body.has-card-table .game-stage {
+  position: relative;
+}
+
+body.has-card-table .game-stage::before {
+  content: "";
+  position: absolute;
+  inset: -6% 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 58% 54% at 50% 42%, rgba(255, 130, 45, 0.32), rgba(255, 70, 20, 0.12) 52%, transparent 74%);
+  filter: blur(34px);
+}
+
+body.has-card-table .game-toolbar {
+  background: rgba(48, 7, 3, 0.82);
+  border-color: rgba(255, 145, 85, 0.2);
+}
+
+body.has-card-table .game-stage > .card-table {
+  position: relative;
+  z-index: 1;
+}
+
 /* ------------------------------ حماية شريط الأدوات على 320px ------------------------------ */
 
 /* في الشاشات الضيقة جدًا يصبح زر الرجوع النصي أوسع من المساحة المتاحة بعد
@@ -463,7 +795,12 @@ body.board-only .card-table .ct-core > .game-mount {
 /* ------------------------------ تقليل الحركة ------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
-  .ct-seat {
-    transition: none;
+  .ct-seat,
+  .ct-seat-avatar,
+  .ct-spark,
+  .ct-seat.is-you::before,
+  .ct-seat.is-active .ct-seat-avatar {
+    animation: none !important;
+    transition: none !important;
   }
 }

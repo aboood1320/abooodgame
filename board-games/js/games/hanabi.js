@@ -1259,6 +1259,11 @@
     } catch (err) { console.warn(err); }
 
     return {
+      cardCounts() {
+        return state && Array.isArray(state.players)
+          ? state.players.map((player) => player && Array.isArray(player.hand) ? player.hand.length : Number(player && player.handCount) || 0)
+          : null;
+      },
       netSnapshot() { return state ? BG.netCodec.encode(publicSnapshot()) : null; },
       saveSnapshot() {
         if (!state) return null;

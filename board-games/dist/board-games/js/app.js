@@ -1212,6 +1212,7 @@
     instance = null;
     if (BG.windows) BG.windows.detach();
     if (BG.cardTable) BG.cardTable.destroy();
+    document.body.classList.remove("has-card-table");
     if (gameMount) {
       gameMount.hidden = true;
       gameMount = null;
@@ -1681,8 +1682,10 @@
 
     gameMount = BG.el("div", { class: "game-mount", hidden: !!opts.skipCreate });
     if (BG.cardTable && BG.cardTable.enabled(game)) {
+      document.body.classList.add("has-card-table");
       els.stage.appendChild(BG.cardTable.build(game, gameMount, roster, opts.net || null));
     } else {
+      document.body.classList.remove("has-card-table");
       els.stage.appendChild(gameMount);
     }
     if (BG.fx) BG.fx.screenEnter(gameMount);
@@ -1772,6 +1775,11 @@
     const wasActive = BG.online && BG.online.active;
     try {
       instance = game.create(gameMount, currentApi) || null;
+      if (instance && BG.cardTable && BG.cardTable.active && typeof instance.cardCounts === "function") {
+        BG.cardTable.setCountProvider(function () {
+          return instance && typeof instance.cardCounts === "function" ? instance.cardCounts() : null;
+        });
+      }
       if (instance && importState && typeof instance.netLoad === "function") {
         BG.closeDialogs();
         instance.netLoad(importState);
