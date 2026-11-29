@@ -2546,7 +2546,17 @@
     const cost = (item) => Math.ceil((item.space.price || 0) * 0.55);
     const candidates = ownedList(p)
       .filter((item) => item.rec.mortgaged && p.money >= cost(item) + cpuReserve(level) * 2)
-      .sort((a, b) => cost(a) - cost(b));
+      .sort((a, b) => {
+        // أولوية فك الرهن للعقارات التي تكمل مجموعات أو ذات قيمة إيجار عالية
+        const groupA = a.space.group ? groupSpaces(a.space.group).length : 0;
+        const groupB = b.space.group ? groupSpaces(b.space.group).length : 0;
+        const ownedA = groupSpaces(a.space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === p.index).length;
+        const ownedB = groupSpaces(b.space.group).filter(({ idx: i }) => state.props[i] && state.props[i].owner === p.index).length;
+        const completeA = ownedA === groupA ? 1 : 0;
+        const completeB = ownedB === groupB ? 1 : 0;
+        if (completeB !== completeA) return completeB - completeA;
+        return cost(b) - cost(a); // فك الرهن الأغلى أولاً إذا كانت القيم متشابهة
+      });
     if (!candidates.length) return false;
     unmortgage(candidates[0].idx);
     return true;
@@ -2562,8 +2572,13 @@
       rec && spaceCanBuild(rec, idx) && bankOk(rec) && p.money - (SPACES[idx].house || 0) >= reserve
     );
     if (!candidates.length) return false;
-    // يفضّل إكمال الفنادق ثم المجموعات ذات الإيجار الأعلى، مع بناء متوازن.
+    // أولوية: المجموعات المكتملة، ثم أعلى زيادة في الإيجار، ثم بناء متوازن
     candidates.sort((a, b) => {
+      const groupA = groupSpaces(a.space.group).map((g) => state.props[g.idx]).filter(Boolean);
+      const groupB = groupSpaces(b.space.group).map((g) => state.props[g.idx]).filter(Boolean);
+      const completeA = groupA.every((g) => g && g.owner === p.index) ? 1 : 0;
+      const completeB = groupB.every((g) => g && g.owner === p.index) ? 1 : 0;
+      if (completeB !== completeA) return completeB - completeA;
       if (b.rec.houses !== a.rec.houses) return b.rec.houses - a.rec.houses;
       const gainA = (a.space.rent[a.rec.houses + 1] || 0) - (a.space.rent[a.rec.houses] || 0);
       const gainB = (b.space.rent[b.rec.houses + 1] || 0) - (b.space.rent[b.rec.houses] || 0);
@@ -2602,8 +2617,11 @@
         if (p.inJail) {
           if (p.jailCards > 0) { useJailCard(); return; }
           const level = AI.level(p.level);
-          if (level === "hard" && p.money > 350) { payJail(); return; }
-          if (level !== "easy" && p.money > 600 && p.jailTurns >= 1) { payJail(); return; }
+          // الخبير يدفع فوراً إذا أمكن، الصعب يدفع بعد جولة واحدة، المتوسط بعد جولتين، السهل يحاول الرمي المزدوج
+          if (level === "expert" && p.money >= jailFine()) { payJail(); return; }
+          if (level === "hard" && p.money >= jailFine() + 100 && p.jailTurns >= 1) { payJail(); return; }
+          if (level === "normal" && p.money >= jailFine() + 200 && p.jailTurns >= 2) { payJail(); return; }
+          if (level === "easy" && p.money >= jailFine() * 3 && p.jailTurns >= 3) { payJail(); return; }
         }
         onRoll();
       }, wait);
