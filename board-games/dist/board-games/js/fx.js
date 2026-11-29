@@ -2842,7 +2842,7 @@
         { transform: "translate(22px,-18px) rotate(-7deg) scale(.78)", opacity: 0 },
         { transform: "translate(0,0) rotate(0deg) scale(1.03)", opacity: 1, offset: 0.78 },
         { transform: "translate(0,0) rotate(0deg) scale(1)", opacity: 1 },
-      ], { duration: 300, delay: (opts && opts.delay) || 0, easing: "cubic-bezier(.2,.85,.3,1)" });
+      ], { duration: 300, delay: (opts && opts.delay) || 0, easing: "cubic-bezier(.2,.85,.3,1)", fill: "backwards" });
     },
     /* قلب الورقة عند الكشف: تدور من ظهرها إلى وجهها مع لمسة ارتداد خفيفة */
     flip(el, opts) {
@@ -2850,14 +2850,15 @@
         { transform: "perspective(700px) rotateY(-88deg) scale(.9)", opacity: 0 },
         { transform: "perspective(700px) rotateY(9deg) scale(1.04)", opacity: 1, offset: 0.78 },
         { transform: "perspective(700px) rotateY(0deg) scale(1)", opacity: 1 },
-      ], { duration: 380, delay: (opts && opts.delay) || 0, easing: "cubic-bezier(.2,.85,.3,1)" });
+      ], { duration: 380, delay: (opts && opts.delay) || 0, easing: "cubic-bezier(.2,.85,.3,1)", fill: "backwards" });
     },
-    drop(el) {
+    drop(el, opts) {
       return animate(el, [
         { transform: "translateY(-26px) scale(.86)", opacity: 0 },
-        { transform: "translateY(0) scale(1.06)", opacity: 1, offset: 0.7 },
+        { transform: "translateY(0) scale(1.06)", opacity: 1, offset: 0.68 },
+        { transform: "translateY(-4px) scale(1.015)", opacity: 1, offset: 0.84 },
         { transform: "translateY(0) scale(1)", opacity: 1 },
-      ], { duration: 330, easing: "cubic-bezier(.24,.9,.3,1)" });
+      ], { duration: 360, delay: (opts && opts.delay) || 0, easing: "cubic-bezier(.24,.9,.3,1)", fill: "backwards" });
     },
     rise(el) {
       return animate(el, [
@@ -2877,7 +2878,7 @@
    */
   function observePieces(mount, opts) {
     if (!mount || typeof window.MutationObserver !== "function" || isLite()) return function () {};
-    const o = Object.assign({ skip: false, limit: 260, maxDistance: 760 }, opts || {});
+    const o = Object.assign({ skip: false, limit: 260, maxDistance: 1200 }, opts || {});
     let previous = new Map();
     let first = true;
     let frame = 0;
@@ -2921,26 +2922,40 @@
         previous = next;
         return;
       }
+      /* القطع التي غيّرت مكانها تُحرَّك بتتابع قصير، وبقوس يرفعها عن اللوحة
+         ثم انضغاط خفيف عند الهبوط بدل أن تنزلق خطيًا فوق جيرانها. */
+      const moves = [];
+      const fresh = [];
       entries.forEach(({ el, key, rect }) => {
         const old = previous.get(key);
-        if (old) {
-          const dx = old.left - rect.left;
-          const dy = old.top - rect.top;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-          if (distance < 1.5 || distance > o.maxDistance) return;
-          el.classList.add("fx-piece-moving");
-          const anim = animate(el, [
-            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(1.04)", filter: "drop-shadow(0 9px 12px rgba(0,0,0,.4))" },
-            { transform: "translate(0,0) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))" },
-          ], { duration: Math.round(Math.min(420, 210 + distance * 0.22)), easing: "cubic-bezier(.22,.9,.28,1)" });
-          const done = () => el.classList.remove("fx-piece-moving");
-          if (anim) anim.finished.then(done).catch(done);
-          else done();
+        if (!old) {
+          const enter = el.getAttribute("data-fx-enter");
+          if (enter) fresh.push({ el, enter });
           return;
         }
-        const enter = el.getAttribute("data-fx-enter");
-        if (enter) runEnter(el, enter);
+        const dx = old.left - rect.left;
+        const dy = old.top - rect.top;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < 1.5 || distance > o.maxDistance) return;
+        moves.push({ el, dx, dy, distance });
       });
+      moves.forEach(({ el, dx, dy, distance }, i) => {
+        const dir = dx >= 0 ? 1 : -1;
+        const lift = Math.min(32, 9 + distance * 0.06);
+        const duration = Math.round(Math.min(520, 240 + distance * 0.3));
+        const delay = Math.min(i, 12) * 26;
+        el.classList.add("fx-piece-moving");
+        const anim = animate(el, [
+          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
+          { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 6) + "deg) scale(1.09)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 10px rgba(0,0,0,.42))", offset: 0.55 },
+          { transform: "translate(" + (dx * 0.08).toFixed(1) + "px," + (dy * 0.08).toFixed(1) + "px) rotate(0deg) scale(1.045,.96)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
+          { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
+        ], { duration, delay, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+        const done = () => el.classList.remove("fx-piece-moving");
+        if (anim) anim.finished.then(done).catch(done);
+        else done();
+      });
+      fresh.forEach(({ el, enter }) => runEnter(el, enter));
       previous = next;
     }
 
