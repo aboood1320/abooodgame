@@ -2877,7 +2877,7 @@
    * السابق إلى موقعها الجديد (FLIP)، ونُدخل القطع الجديدة بحركة مناسبة.
    */
   function observePieces(mount, opts) {
-    if (!mount || typeof window.MutationObserver !== "function" || isLite()) return function () {};
+    if (!mount || typeof window.MutationObserver !== "function") return function () {};
     const o = Object.assign({ skip: false, limit: 500, maxDistance: 1200 }, opts || {});
     let previous = new Map();
     let first = true;
@@ -2887,8 +2887,10 @@
     /* كثير من الألعاب لا تضع data-fx-piece على قطعها، فتبقى بلا حركة.
        نوسم تلقائيًا العناصر ذات المعرّف المستقر (data-*) وبعض فئات القطع
        المعروفة، لتعمل حركة FLIP فيها دون تعديل كل لعبة على حدة. */
-    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],[data-space],[data-sq],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc";
-    const KEY_ATTRS = ["data-piece", "data-pawn", "data-token", "data-card", "data-tile", "data-space", "data-sq"];
+    /* لا نوسم خانات اللوحة (data-sq/data-space) لأنها ثابتة؛ وسمها يجعل
+       اللوحة كلها تتحرك عند أي تحديث. نوسم القطع فقط. */
+    const AUTO_SELECTOR = "[data-piece],[data-pawn],[data-token],[data-tile],[data-card],.fi-pawn,.st-piece,.ot-piece,.tk-token,.pan-pawn,.az-tile,.rk-tile,.sk-disc";
+    const KEY_ATTRS = ["data-piece", "data-pawn", "data-token", "data-card", "data-tile"];
     function autoTag() {
       const counts = new Map();
       mount.querySelectorAll(AUTO_SELECTOR).forEach((el) => {
@@ -2918,6 +2920,7 @@
     function run() {
       frame = 0;
       if (stopped || !mount.isConnected) return;
+      const lite = isLite();
       autoTag();
       /* الأوراق الجديدة تدخل بتتابع قصير بدل أن تظهر دفعة واحدة */
       let dealIndex = 0;
@@ -2937,12 +2940,13 @@
         next.set(key, rect);
         entries.push({ el, key, rect });
       });
-      const canAnimate = !o.skip && motionEnabled() && entries.length <= o.limit;
+      /* الوضع الخفيف يحتفظ بحركة القطع (الأهم للعب) لكن بحركة أبسط وأقل عددًا */
+      const canAnimate = !o.skip && motionEnabled() && entries.length <= (lite ? 160 : o.limit);
       if (first) {
         first = false;
         previous = next;
         // أول بناء للواجهة: لا يوجد موقع سابق، لكن ندخل القطع الجديدة بحركة مناسبة.
-        if (canAnimate) {
+        if (canAnimate && !lite) {
           entries.forEach(({ el }) => {
             const enter = el.getAttribute("data-fx-enter");
             if (enter) runEnter(el, enter);
@@ -2972,22 +2976,31 @@
         moves.push({ el, dx, dy, distance });
       });
       moves.forEach(({ el, dx, dy, distance }, i) => {
-        const dir = dx >= 0 ? 1 : -1;
-        const lift = Math.min(32, 9 + distance * 0.06);
-        const duration = Math.round(Math.min(520, 240 + distance * 0.3));
-        const delay = Math.min(i, 12) * 26;
         el.classList.add("fx-piece-moving");
-        const anim = animate(el, [
-          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
-          { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 6) + "deg) scale(1.09)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 10px rgba(0,0,0,.42))", offset: 0.55 },
-          { transform: "translate(" + (dx * 0.08).toFixed(1) + "px," + (dy * 0.08).toFixed(1) + "px) rotate(0deg) scale(1.045,.96)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
-          { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
-        ], { duration, delay, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+        let anim;
+        if (lite) {
+          /* جهاز ضعيف: انتقالة transform واحدة بلا ظل ولا تتابع */
+          anim = animate(el, [
+            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(1)", offset: 0 },
+            { transform: "translate(0,0) scale(1)", offset: 1 },
+          ], { duration: 150, easing: "ease-out", fill: "backwards" });
+        } else {
+          const dir = dx >= 0 ? 1 : -1;
+          const lift = Math.min(32, 9 + distance * 0.06);
+          const duration = Math.round(Math.min(520, 240 + distance * 0.3));
+          const delay = Math.min(i, 12) * 26;
+          anim = animate(el, [
+            { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
+            { transform: "translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - lift).toFixed(1) + "px) rotate(" + (dir * 6) + "deg) scale(1.09)", filter: "drop-shadow(0 " + Math.round(lift * 0.6) + "px 10px rgba(0,0,0,.42))", offset: 0.55 },
+            { transform: "translate(" + (dx * 0.08).toFixed(1) + "px," + (dy * 0.08).toFixed(1) + "px) rotate(0deg) scale(1.045,.96)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
+            { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
+          ], { duration, delay, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+        }
         const done = () => el.classList.remove("fx-piece-moving");
         if (anim) anim.finished.then(done).catch(done);
         else done();
       });
-      fresh.forEach(({ el, enter }) => runEnter(el, enter));
+      if (!lite) fresh.forEach(({ el, enter }) => runEnter(el, enter));
       previous = next;
     }
 
