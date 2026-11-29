@@ -2221,10 +2221,18 @@
           offset: (i + 0.5) / count,
           transform: "translate(" + ax.toFixed(1) + "px," + ay.toFixed(1) + "px) rotate(" + (i % 2 ? -7 : 7) + "deg) scale(1.16)",
         });
+        const last = i === count - 1;
         frames.push({
-          offset: (i + 1) / count,
-          transform: "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) rotate(0deg) scale(1)",
+          offset: last ? (i + 0.88) / count : (i + 1) / count,
+          transform: "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) rotate(0deg) scale(" + (last ? "1.05,.94" : "1") + ")",
         });
+        /* انضغاط خفيف عند الوصول قبل العودة للحجم الطبيعي */
+        if (last) {
+          frames.push({
+            offset: 1,
+            transform: "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) rotate(0deg) scale(1)",
+          });
+        }
         fromRect = toRect;
       }
 

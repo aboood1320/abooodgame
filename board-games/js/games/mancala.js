@@ -524,10 +524,10 @@
       if (!seeds || !FX) return;
       seeds.querySelectorAll(".mc-seed").forEach((dot, index) => {
         FX.animate(dot, [
-          { transform: "scale(.25)", opacity: 0 },
-          { transform: "scale(1.12)", opacity: 1, offset: 0.7 },
-          { transform: "scale(1)", opacity: 1 },
-        ], { duration: 260, delay: Math.min(index * 16, 150), easing: "cubic-bezier(.2,.8,.3,1)" });
+          { transform: "translateY(-9px) scale(.25)", opacity: 0 },
+          { transform: "translateY(1px) scale(1.12)", opacity: 1, offset: 0.7 },
+          { transform: "translateY(0) scale(1)", opacity: 1 },
+        ], { duration: 280, delay: Math.min(index * 18, 160), easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
       });
     });
   }

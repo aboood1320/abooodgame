@@ -40,6 +40,7 @@
   let autoTimer = null;
   let keyHandler = null;
   const tokenEls = new Map();
+  const tokenHop = new Map();
 
   /* ------------------------------ المسار ------------------------------ */
 
@@ -599,6 +600,7 @@
 
   function build() {
     tokenEls.clear();
+    tokenHop.clear();
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
       '<div class="cg-top">' +
@@ -735,6 +737,21 @@
         el.setAttribute("data-player", String(item.player.index));
         el.style.left = left.toFixed(2) + "%";
         el.style.top = top.toFixed(2) + "%";
+        /* انتقال left/top يبقى، ومعه قفزة قصيرة تجعل الخطوة محسوسة بدل انزلاق مسطّح */
+        const posKey = item.token.pos + "@" + left.toFixed(1) + "," + top.toFixed(1);
+        const prevPos = tokenHop.get(item.token.id);
+        if (prevPos && prevPos !== posKey && FX && FX.motionEnabled && FX.motionEnabled() && el.animate) {
+          el.animate(
+            [
+              { transform: "translate(-50%,-50%) translateY(0) scale(1)", offset: 0 },
+              { transform: "translate(-50%,-50%) translateY(-9px) scale(1.12)", offset: 0.45 },
+              { transform: "translate(-50%,-50%) translateY(1px) scale(.96)", offset: 0.82 },
+              { transform: "translate(-50%,-50%) translateY(0) scale(1)", offset: 1 },
+            ],
+            { duration: 180, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
+          );
+        }
+        tokenHop.set(item.token.id, posKey);
         el.style.setProperty("--pc", item.player.color.css);
         el.setAttribute("aria-label", "قطعة " + item.player.name + " " + ar(item.token.index + 1));
       });
@@ -974,6 +991,7 @@
       state = newState();
       seenRolls = -1;
       tokenEls.clear();
+      tokenHop.clear();
       apiRef.log("بدأت لعبة لودو مع " + ar(state.players.length) + " لاعبين. يحتاج كل لاعب رمي ٦ لإخراج أول قطعة.", "accent");
       update();
       settle();
@@ -1062,6 +1080,7 @@
             rootRef.removeEventListener("focusout", onPointerOut);
           }
           tokenEls.clear();
+          tokenHop.clear();
           seenRolls = -1;
           rootRef = null;
           apiRef = null;

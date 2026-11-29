@@ -586,13 +586,18 @@
       const dx = match.left - now.left;
       const dy = match.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      const lift = Math.abs(dx) + Math.abs(dy) > 40;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const far = dist > 40;
+      const hop = far ? Math.min(26, 8 + dist * 0.1) : 6;
+      const dir = dx >= 0 ? 1 : -1;
       el.animate(
         [
-          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(" + (lift ? "1.08" : "1") + ")", filter: "drop-shadow(0 8px 10px rgba(0,0,0,.4))" },
-          { transform: "translate(0,0) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))" },
+          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
+          { transform: "translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - hop).toFixed(1) + "px) rotate(" + dir * 7 + "deg) scale(1.12)", filter: "drop-shadow(0 12px 10px rgba(0,0,0,.42))", offset: 0.52 },
+          { transform: "translate(" + (dx * 0.07).toFixed(1) + "px," + (dy * 0.07).toFixed(1) + "px) rotate(0deg) scale(1.045,.95)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
+          { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
         ],
-        { duration: lift ? 260 : 190, easing: "cubic-bezier(.22,.9,.28,1)" }
+        { duration: far ? Math.min(520, 220 + dist * 0.34) : 180, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
       );
     });
   }

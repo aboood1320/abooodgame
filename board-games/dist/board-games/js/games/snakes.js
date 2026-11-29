@@ -687,14 +687,16 @@
       /* خطوة عادية = قفزة صغيرة؛ صعود السلم أو لدغة الثعبان = انزلاق أطول بقوس أعلى */
       const dist = Math.sqrt(dx * dx + dy * dy);
       const far = dist > 90;
-      const hop = far ? Math.min(38, dist * 0.12) : 7;
+      const hop = far ? Math.min(38, dist * 0.12) : 9;
+      const dir = dx >= 0 ? 1 : -1;
       el.animate(
         [
-          { transform: "translate(-50%,-50%) translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)", offset: 0 },
-          { transform: "translate(-50%,-50%) translate(" + (dx / 2).toFixed(1) + "px," + (dy / 2 - hop).toFixed(1) + "px) scale(1.12)", offset: 0.5 },
-          { transform: "translate(-50%,-50%)", offset: 1 },
+          { transform: "translate(-50%,-50%) translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", offset: 0 },
+          { transform: "translate(-50%,-50%) translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - hop).toFixed(1) + "px) rotate(" + dir * 7 + "deg) scale(1.12)", offset: 0.52 },
+          { transform: "translate(-50%,-50%) translate(" + (dx * 0.06).toFixed(1) + "px," + (dy * 0.06).toFixed(1) + "px) rotate(0deg) scale(1.05,.95)", offset: 0.86 },
+          { transform: "translate(-50%,-50%) rotate(0deg) scale(1)", offset: 1 },
         ],
-        { duration: far ? Math.min(560, 150 + dist * 0.8) : 115, easing: "cubic-bezier(.3,.7,.35,1)" }
+        { duration: far ? Math.min(560, 150 + dist * 0.8) : 130, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
       );
     });
   }
