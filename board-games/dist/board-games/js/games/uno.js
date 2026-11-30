@@ -204,6 +204,14 @@
     return "سحب " + count + " بطاقات";
   }
 
+  /** صياغة عدد البطاقات بصيغة عربية سليمة (مفرد/مثنى/جمع). */
+  function cardCountText(count) {
+    if (count === 0) return "لا بطاقات";
+    if (count === 1) return "بطاقة واحدة";
+    if (count === 2) return "بطاقتان";
+    return count + (count >= 3 && count <= 10 ? " بطاقات" : " بطاقة");
+  }
+
   function setTurnNotice(extra) {
     const player = cur();
     state.notice =
@@ -837,7 +845,7 @@
     const place = seatPlacement(slot, total);
     const backs = Array.from({ length: Math.min(player.hand.length, 4) }, () => "<i></i>").join("");
     const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
-    const countLabel = player.hand.length + (player.hand.length === 1 ? " بطاقة" : " بطاقات");
+    const countLabel = cardCountText(player.hand.length);
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
     return (
       '<div class="uno-seat' + (active ? " is-active" : "") +
@@ -1032,7 +1040,7 @@
     }).join("");
     return (
       '<div class="uno-hand-dock">' +
-      '<div class="uno-hand-meta"><span>' + cards.length + " بطاقة</span>" + status + toggle + "</div>" +
+      '<div class="uno-hand-meta"><span>' + cardCountText(cards.length) + "</span>" + status + toggle + "</div>" +
       '<div class="uno-hand' + size + '" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')">' + cardsHTML + "</div>" +
       '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة · البرّية تلعب دائمًا.</p>' +
       tools +
