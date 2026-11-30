@@ -4,7 +4,7 @@
     "nameAr": "ألعاب الطاولة — نُبلاء",
     "nameEn": "Board Games — Nubala",
     "shortNameAr": "ألعاب الطاولة",
-    "version": "1.2.1",
+    "version": "1.3.0",
     "packageId": "games.nubala.boardgames",
     "category": "Games / Board",
     "contentRating": "3+ / Everyone",
@@ -20,8 +20,8 @@
       "android-twa",
       "ios-webclip"
     ],
-    "taglineAr": "عشرون لعبة عربية — محليًا ومع الأصدقاء حول العالم",
-    "taglineEn": "Twenty Arabic board games — locally and worldwide"
+    "taglineAr": "٤٥ لعبة عربية — كلاسيكيات عائلية ومختارات BGG",
+    "taglineEn": "Forty-five Arabic board games — family classics and BGG picks"
   },
   "web": {
     "startUrl": "./",
@@ -48,8 +48,8 @@
         "file": "assets/screenshots/library-wide.png",
         "size": "1440x950",
         "formFactor": "wide",
-        "captionAr": "مكتبة فاخرة لعشرين لعبة، برسوم مخصصة وعدّاد مباشر",
-        "captionEn": "A luxury library of twenty games with custom art and a live count"
+        "captionAr": "مكتبة فاخرة لخمس وأربعين لعبة، برسوم مخصصة وعدّاد مباشر",
+        "captionEn": "A luxury library of forty-five games with custom art and a live count"
       },
       {
         "file": "assets/screenshots/waraq-wide.png",
@@ -122,43 +122,22 @@
     "websiteConfirmed": false
   },
   "release": {
-    "date": "2026-11-01",
+    "date": "2026-11-05",
     "notesAr": [
-      "تحديث بصري كبير لعشر ألعاب: خريطة تيكيت تو رايد الورقية، قصر كلودو، لوحة لودو العاجية، خريطة وباء، بلاطات كاركاسون، وموارد كاتان.",
-      "إصلاحات تخطيط وعرض للورق وسكرابل ودومينو وأونو، مع مقاعد حول طاولة أونو ولوح سكرابل كلاسيكي.",
-      "تجربة جوال مكتملة حتى ٣٦٠ بكسل: كلودو وأونو وكاركاسون تملأ الشاشة، وخرائط تيكيت تو رايد ووباء وكاتان قابلة للسحب الأفقي.",
-      "دعم prefers-reduced-motion لكل الحركات الجديدة في المسارات والقطع والمقاعد.",
-      "جديد: مكتبة فاخرة بالكامل — صفحة رئيسية دافئة، بطاقات أكبر بترتيب مريح، وعدّاد مباشر للألعاب العشرين.",
-      "رسم SVG مخصص لكل لعبة يعبّر عنها فعليًا: بومة سكرابل، سفينة تيكيت تو رايد، قصر كلودو، وبيادق الشطرنج وغيرها، مع حركات هادئة.",
-      "أزرار سريعة في الواجهة: «استكشف المكتبة» و«لعبة عشوائية»، وتصميم متجاوب من ٣٦٠ بكسل حتى الشاشات العريضة.",
-      "جديد: الشطرنج وكوت بو ستة، مع خيارات كوت بو ستة (٤/٦ لاعبين، هدف ١٠١/٥١، قواعد الجوكر).",
-      "جديد: مشاهدة مباشرة — من ينتظر مقعده يرى اللعبة تُلعب فورًا دون كشف الأيدي السرية.",
-      "أصوات أكثر تنوعًا: طبقات صوتية لكل حدث وتباين أوسع في النبرة والشدة.",
-      "حركة قطع محسّنة في الألعاب العشرين مع مواد ولمعات واقعية للقطع.",
-      "جديد: سبْلندور — اجمع الجواهر واشترِ بطاقات التطوير واستقطب النبلاء للوصول إلى ١٥ نقطة.",
-      "الإصدار الأول: ست عشرة لعبة كاملة مع قواعد عربية مفصّلة.",
-      "لعب جماعي عالمي عبر غرف فورية ورابط دعوة ومطابقة سريعة.",
-      "ثلاثة مستويات ذكاء اصطناعي وخلط بشري/آلي على المقاعد.",
-      "مؤثرات صوتية ورسوم مرخّصة، وحركات سلسة، ودعم تقليل الحركة.",
-      "حفظ تلقائي للمباريات المحلية واستكمالها، وعمل دون اتصال بعد أول زيارة."
+      "أربعون لعبة في مكتبة واحدة: اكتملت كلاسيكيات العائلة ومختارات BGG، مع بطاقة ووصف وقواعد لكل لعبة.",
+      "كلاسيكيات جديدة: ياهتزي، روميكوب، أوتيلو، كونكت فور، ستراتيجو، باتشيزي، سوري!، ومعارك السفن.",
+      "مختارات BGG: عجائب الدنيا السبع، أزول، وينغسبان، دومينيون، تيرافورمنغ مارس، لا شكرًا!، كوب، للبيع!، سكال، ملك طوكيو، كودنيمز، وتاكينوكو.",
+      "قواعد عربية أصلية: مكوّنات ومسارات لعب موثّقة داخل كل لعبة، بأسماء عربية وهوية بصرية خاصة.",
+      "مكتبة موسّعة: ٤٠ مشهد SVG و٤٠ لونًا وبطاقة، مع الحفاظ على التصميم الدافئ نفسه.",
+      "عامل خدمة محدّث: كل ملفات الألعاب الجديدة مخزّنة مسبقًا للعب دون اتصال (bg-shell-v1.3.0-r2)."
     ],
     "notesEn": [
-      "Major visual update for ten games: the paper Ticket to Ride map, Cluedo manor, ivory Ludo board, Pandemic world map, Carcassonne tiles, and Catan resources.",
-      "Layout and display fixes for Waraq, Scrabble, Dominoes, and Uno, with Uno table seating and a classic Scrabble board.",
-      "Complete mobile experience down to 360px: Cluedo, Uno, and Carcassonne fill the screen, while Ticket to Ride, Pandemic, and Catan maps scroll horizontally.",
-      "prefers-reduced-motion support for all new route, piece, and seat animations.",
-      "New: a completely redesigned luxury library — a warm landing page, larger cards, and a live count of all twenty games.",
-      "Custom SVG artwork for every game — the Scrabble owl, the Ticket to Ride ship, the Cluedo manor, the chess pieces, and more — with gentle motion.",
-      "Quick hero actions: “Explore the library” and “Random game”, with a responsive layout from 360px to wide screens.",
-      "New: live spectating — waiting players watch the game as it unfolds, without exposing hidden hands.",
-      "Richer audio: per-event sound layers with wider pitch and intensity variation.",
-      "Enhanced piece motion across all twenty games with realistic materials and gloss.",
-      "New: Splendor — collect gems, buy development cards, and attract nobles to reach 15 points.",
-      "First release: sixteen complete games with detailed Arabic rules.",
-      "Worldwide online rooms with invite links and quick match.",
-      "Three AI levels with mixed human/CPU seats.",
-      "Licensed audio and art, smooth animation, reduced-motion support.",
-      "Local autosave/resume and offline play after the first visit."
+      "Forty games in one library: the family classics and BGG picks are complete, each with a card, description, and full Arabic rules.",
+      "New family classics: Yahtzee, Rummikub, Othello, Connect Four, Stratego, Parcheesi, Sorry!, and Battleship.",
+      "BGG picks: 7 Wonders, Azul, Wingspan, Dominion, Terraforming Mars, No Thanks, Coup, For Sale, Skull, King of Tokyo, Codenames, and Takenoko.",
+      "Original Arabic rules: components and play sequences documented inside every game, with original Arabic names and visual identities.",
+      "Expanded library: 40 original SVG scenes and 40 tones and cards while keeping the same warm design.",
+      "Updated service worker: every new game file is precached for offline play (bg-shell-v1.3.0-r2)."
     ]
   },
   "reviewNotesAr": [

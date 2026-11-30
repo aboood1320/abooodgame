@@ -255,6 +255,7 @@
   }
 
   function advance() {
+    state.awaiting = null;
     state.current = (state.current + 1) % state.players.length;
     state.phase = "play";
     state.busy = false;
@@ -275,6 +276,43 @@
   }
 
   function handleStuck(player) {
+    if (!state || state.over) return;
+    /* لاعب بشري على جهازه (دون أونلاين): لا حجر مطابق — ننتظر ضغطه على زر منتصف الطاولة
+       لسحب حجر من السوق، أو لتمرير الدور إن لم يبق في السوق شيء. */
+    if (!player.isCpu && !isOnline() && humanCanAct(player)) {
+      state.awaiting = state.boneyard.length ? "draw" : "pass";
+      state.notice = state.awaiting === "draw"
+        ? "لا يوجد حجر مطابق — اضغط «اسحب حجرًا» في منتصف الطاولة."
+        : "لا يوجد حجر مطابق ولا حجارة في السوق — اضغط «مرّر الدور» في منتصف الطاولة.";
+      render();
+      updateStatus();
+      return;
+    }
+    autoStuck(player);
+  }
+
+  /* ضغطة اللاعب على زر منتصف الطاولة: نفس مسار السحب/التمرير الذي يسلكه الكمبيوتر */
+  function humanStuckAction(kind) {
+    if (!state || state.over || state.roundOver || state.busy || state.awaiting !== kind) return;
+    const player = cur();
+    if (!player || !humanCanAct(player)) return;
+    state.awaiting = null;
+    autoStuck(player);
+  }
+
+  function syncCenterPad() {
+    if (!FX || !FX.centerPad || !rootRef) return;
+    const host = rootRef.querySelector(".dm-board");
+    let spec = null;
+    if (state && !state.over && !state.roundOver && state.awaiting && !state.busy && cur() && humanCanAct(cur())) {
+      spec = state.awaiting === "draw"
+        ? { key: "draw", icon: "🁣", label: "اسحب حجرًا", onClick: () => humanStuckAction("draw") }
+        : { key: "pass", icon: "⏭", label: "مرّر الدور", onClick: () => humanStuckAction("pass") };
+    }
+    FX.centerPad(host, spec);
+  }
+
+  function autoStuck(player) {
     if (!state || state.over) return;
     if (state.boneyard.length) {
       state.busy = true;
@@ -332,6 +370,7 @@
 
   function endRound(winner) {
     if (!state || state.roundOver) return;
+    state.awaiting = null;
     state.roundOver = true;
     state.phase = "roundEnd";
     state.busy = true;
@@ -470,15 +509,59 @@
       handleStuck(player);
       return;
     }
-    const pick = AI.choose(
+    const ends = state.chain.length ? state.ends : null;
+    const myHand = player.hand || [];
+    const countByNumber = {};
+    for (let n = 0; n <= 6; n++) countByNumber[n] = 0;
+    myHand.forEach((t) => { countByNumber[t.a] += 1; countByNumber[t.b] += 1; });
+    const pick = AI.chooseMulti(
       tiles,
-      (tile) => {
-        let score = tile.a + tile.b;
-        if (tile.a === tile.b) score += 6;
-        if (!state.chain.length) score += 10;
-        if (tile.a === 6 || tile.b === 6) score += 3;
-        return score;
-      },
+      [
+        {
+          weight: 3,
+          scoreFn: (tile) => {
+            /* تخلص من النقاط العالية مبكراً لتقليل خسارتك إن خسرت الجولة. */
+            return tile.a + tile.b;
+          },
+        },
+        {
+          weight: 2.5,
+          scoreFn: (tile) => {
+            /* المزدوجة تمنحك دوراً إضافياً. */
+            return tile.a === tile.b ? 12 : 0;
+          },
+        },
+        {
+          weight: 2,
+          scoreFn: (tile) => {
+            /* حجريّن تنتهيان بنفس الرقم الذي في طرف السلسلة — يتحكم في السلسلة. */
+            let score = 0;
+            if (ends) {
+              if (tile.a === ends[0] || tile.b === ends[0]) score += 8;
+              if (tile.a === ends[1] || tile.b === ends[1]) score += 8;
+            }
+            return score;
+          },
+        },
+        {
+          weight: 1.5,
+          scoreFn: (tile) => {
+            /* أرقام نادرة في يدك — لعبها الآن يقلل خيارات الخصم لاحقاً. */
+            let score = 0;
+            [tile.a, tile.b].forEach((n) => {
+              if (countByNumber[n] <= 2) score += 6;
+            });
+            return score;
+          },
+        },
+        {
+          weight: 1,
+          scoreFn: (tile) => {
+            /* commencer بالحجر الأول: مكافأة لبدء السلسلة. */
+            return !state.chain.length ? 10 : 0;
+          },
+        },
+      ],
       player.level
     );
     state.busy = false;
@@ -501,7 +584,7 @@
       if (isOnline() && player.index === localSeat()) classes.push("mine");
       return (
         '<div class="' + classes.join(" ") + '">' +
-        '<span class="dm-dot-color"></span>' +
+        BG.playerProfile.playerHTML(player, "dm-player-avatar") +
         '<span class="dm-player-copy"><strong>' + esc(player.name) + "</strong>" +
         "<small>" + ar(player.hand.length) + " أحجار · " + ar(handPips(player)) + " نقطة" +
         (player.isCpu ? " · 🤖" : "") + "</small></span>" +
@@ -582,7 +665,7 @@
       '<span class="dm-end is-left">الطرف الأيسر <b>' + (state.ends[0] == null ? "—" : ar(state.ends[0])) + "</b></span>" +
       '<span class="dm-end is-right">الطرف الأيمن <b>' + (state.ends[1] == null ? "—" : ar(state.ends[1])) + "</b></span>" +
       "</div>" +
-      '<p class="dm-rule-line">إذا لم يطابق أي حجر، يُسحب من السوق تلقائيًا. إن لم يوجد مطابق يُمرَّر الدور.</p>' +
+      '<p class="dm-rule-line">إذا لم يطابق أي حجر، اضغط «اسحب حجرًا» في منتصف الطاولة (وتلقائيًا في الأونلاين وللكمبيوتر). إن لم يوجد مطابق يُمرَّر الدور.</p>' +
       "</section>";
 
     const side =
@@ -603,6 +686,7 @@
       '<div class="dm-foot">' + handHTML() + "</div></div>";
 
     if (FX) FX.screenEnter(rootRef.firstElementChild);
+    syncCenterPad();
   }
 
   /* ------------------------------ الأحداث ------------------------------ */

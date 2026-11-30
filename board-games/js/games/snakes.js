@@ -30,7 +30,19 @@
   let state = null;
   let aiRunner = null;
   let moveTimer = null;
+  let specialTimer = null;
   let autoTimer = null;
+  let rollTimer = null;
+  let tumbleTimer = null;
+  let tumbleFaces = [];
+  let bigDie = null;
+  let cancelTumble = null;
+
+  const TUMBLE_MS = 600;
+  const HOLD_MS = 220;
+  const DIE_DOTS = {
+    1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
+  };
 
   function cellCenter(n) {
     const row = Math.floor((n - 1) / 10);
@@ -43,18 +55,25 @@
   /* ------------------------------ الحالة ------------------------------ */
 
   function makePlayers() {
-    return (apiRef.players || []).slice(0, 4).map((player, index) => ({
-      index,
-      name: player.name || "اللاعب " + (index + 1),
-      color: COLORS[index],
-      type: player.type === "cpu" ? "cpu" : "human",
-      level: AI.level(player.level),
-      isCpu: AI.isCpu(player),
-      pos: 0,
-      rolls: 0,
-      ladders: 0,
-      snakes: 0,
-    }));
+    return (apiRef.players || []).slice(0, 4).map((player, index) => {
+      const baseColor = COLORS[index];
+      const profile = BG.playerProfile.normalize(player.profile || BG.playerProfile.defaultFor(index, AI.isCpu(player)));
+      return {
+        index,
+        name: player.name || "اللاعب " + (index + 1),
+        profile,
+        avatar: BG.playerProfile.avatarEmoji(profile.avatar),
+        profileColor: player.profileColor || "",
+        color: player.profileColor ? Object.assign({}, baseColor, { css: player.profileColor }) : baseColor,
+        type: player.type === "cpu" ? "cpu" : "human",
+        level: AI.level(player.level),
+        isCpu: AI.isCpu(player),
+        pos: 0,
+        rolls: 0,
+        ladders: 0,
+        snakes: 0,
+      };
+    });
   }
 
   function newState(options) {
@@ -67,7 +86,7 @@
       rolls: 0,
       exactFinish: opts.exactFinish !== false,
       sixAgain: opts.sixAgain !== false,
-      notice: "ارمِ النرد لتحريك قطعتك من الخانة ١.",
+      notice: "ارمِ النرد لتبدأ السباق من خارج اللوحة.",
       last: null,
       over: false,
       winner: null,
@@ -102,29 +121,155 @@
 
   /* ------------------------------ اللعب ------------------------------ */
 
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function setFace(dieEl, value) {
+    if (!dieEl) return;
+    const on = new Set(DIE_DOTS[value] || []);
+    dieEl.querySelectorAll(".ld-pip").forEach((pip, i) => pip.classList.toggle("is-on", on.has(i)));
+  }
+
+  /* إيقاف أي تدحرج جارٍ وإزالة النرد الكبير من اللوحة */
+  function clearRoll() {
+    clearTimeout(rollTimer);
+    rollTimer = null;
+    clearInterval(tumbleTimer);
+    tumbleTimer = null;
+    if (cancelTumble) {
+      cancelTumble();
+      cancelTumble = null;
+    }
+    if (bigDie && bigDie.parentNode) bigDie.parentNode.removeChild(bigDie);
+    bigDie = null;
+    tumbleFaces = [];
+  }
+
+  /* نرد كبير يسقط فوق اللوحة ويدور وتتبدّل أوجهه، مع تدوير نرد الزر أيضًا */
+  function startTumble() {
+    const board = rootRef && rootRef.querySelector(".sn-board");
+    if (!board) return;
+    const holder = document.createElement("div");
+    holder.className = "sn-bigdie";
+    holder.setAttribute("aria-hidden", "true");
+    holder.innerHTML = dieHTML(1 + Math.floor(Math.random() * 6));
+    board.appendChild(holder);
+    bigDie = holder;
+    const small = rootRef.querySelector(".sn-actions .ld-die");
+    tumbleFaces = [holder.querySelector(".ld-die"), small].filter(Boolean);
+    let last = 0;
+    tumbleTimer = setInterval(() => {
+      let v;
+      do { v = 1 + Math.floor(Math.random() * 6); } while (v === last);
+      last = v;
+      tumbleFaces.forEach((face) => setFace(face, v));
+    }, 70);
+    if (holder.animate) {
+      holder.animate(
+        [
+          { transform: "translate(-50%,-190%) rotate(0deg) scale(0.6)", opacity: 0, offset: 0 },
+          { transform: "translate(-50%,-50%) rotate(260deg) scale(1.15)", opacity: 1, offset: 0.35 },
+          { transform: "translate(-50%,-85%) rotate(430deg) scale(1.05)", opacity: 1, offset: 0.55 },
+          { transform: "translate(-50%,-50%) rotate(610deg) scale(1.1)", opacity: 1, offset: 0.78 },
+          { transform: "translate(-50%,-50%) rotate(720deg) scale(1)", opacity: 1, offset: 1 },
+        ],
+        { duration: TUMBLE_MS, easing: "ease-out", fill: "forwards" }
+      );
+    }
+    if (small && small.animate) {
+      small.animate(
+        [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }],
+        { duration: TUMBLE_MS / 2, iterations: 2 }
+      );
+    }
+  }
+
+  /* استقرار النرد على الرقم النهائي مع نبضة قصيرة */
+  function landTumble(value) {
+    clearInterval(tumbleTimer);
+    tumbleTimer = null;
+    tumbleFaces.forEach((face) => setFace(face, value));
+    if (bigDie && bigDie.animate) {
+      bigDie.animate(
+        [
+          { transform: "translate(-50%,-50%) scale(1.22)" },
+          { transform: "translate(-50%,-50%) scale(1)" },
+        ],
+        { duration: HOLD_MS, easing: "cubic-bezier(.3,.7,.35,1)" }
+      );
+    }
+  }
+
   function roll() {
     if (!state || state.over || state.busy || state.phase !== "roll") return null;
     const player = cur();
     const value = 1 + Math.floor(Math.random() * 6);
+    clearTimeout(autoTimer);
+    autoTimer = null;
     state.dice = value;
     state.rolls += 1;
     player.rolls += 1;
     state.phase = "wait";
     state.busy = true;
+    const quick = reducedMotion();
+    state.notice = quick ? player.name + " رمى " + ar(value) + "…" : player.name + " يرمي النرد…";
+    renderMotion();
+    if (quick) {
+      if (FX) FX.dice(value);
+      afterRoll(player, value);
+      return value;
+    }
+    clearRoll();
+    /* النرد ثلاثي الأبعاد المشترك إن توفّر، وإلا الحركة المحلية القديمة */
+    if (FX && FX.tumble) {
+      cancelTumble = FX.tumble(rootRef && rootRef.querySelector(".sn-board"), value, () => {
+        cancelTumble = null;
+        if (!state || state.over) return;
+        afterRoll(player, value);
+      });
+      return value;
+    }
+    startTumble();
+    rollTimer = setTimeout(() => {
+      if (!state || state.over) return;
+      landTumble(value);
+      rollTimer = setTimeout(() => {
+        rollTimer = null;
+        clearRoll();
+        if (!state || state.over) return;
+        afterRoll(player, value);
+      }, HOLD_MS);
+    }, TUMBLE_MS);
+    return value;
+  }
+
+  /* بعد انتهاء حركة النرد: سجل الرمية ثم تحريك القطعة */
+  function afterRoll(player, value) {
+    if (!state || state.over) return;
     state.notice = player.name + " رمى " + ar(value) + "…";
     if (apiRef) apiRef.log("<strong>" + esc(player.name) + "</strong> رمى النرد: <strong>" + ar(value) + "</strong>.", "accent");
-    if (FX) FX.dice(value);
     renderMotion();
+    const landed = rootRef && rootRef.querySelector(".sn-actions .ld-die");
+    if (landed && landed.animate && !reducedMotion()) {
+      landed.animate(
+        [{ transform: "scale(1.35) rotate(-14deg)" }, { transform: "scale(1) rotate(0deg)" }],
+        { duration: 260, easing: "cubic-bezier(.3,.7,.35,1)" }
+      );
+    }
 
     const target = player.pos + value;
     if (target > 100 && state.exactFinish) {
       state.busy = false;
-      state.phase = "roll";
+      state.phase = "pass";
       state.notice = player.name + " يحتاج رقمًا مضبوطًا للوصول إلى ١٠٠ — بقي في الخانة " + ar(player.pos) + ".";
       if (apiRef) apiRef.log("الرمية تتجاوز ١٠٠ — لا حركة في وضع الوصول المضبوط.", "warn");
       renderMotion();
       clearTimeout(autoTimer);
-      autoTimer = setTimeout(() => endTurn(value === 6 && state.sixAgain), 700);
+      autoTimer = setTimeout(() => {
+        autoTimer = null;
+        endTurn(value === 6 && state.sixAgain);
+      }, 700);
       return value;
     }
 
@@ -137,13 +282,23 @@
   }
 
   function animateSteps(player, target, done) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      player.pos = target;
+      renderMotion();
+      if (FX) FX.sound("place");
+      done();
+      return;
+    }
     const step = () => {
       if (!state || state.over) return;
       if (player.pos < target) {
         player.pos += 1;
         if (FX && player.pos % 2 === 0) FX.sound("step");
         renderMotion();
-        moveTimer = setTimeout(step, 105);
+        moveTimer = setTimeout(() => {
+          moveTimer = null;
+          step();
+        }, 105);
         return;
       }
       if (FX) FX.sound("place");
@@ -184,7 +339,9 @@
       }
       state.busy = true;
       renderMotion();
-      setTimeout(() => {
+      clearTimeout(specialTimer);
+      specialTimer = setTimeout(() => {
+        specialTimer = null;
         if (!state || state.over) return;
         player.pos = jump.to;
         renderMotion();
@@ -205,7 +362,10 @@
     state.busy = false;
     renderMotion();
     clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => endTurn(extra), 520);
+    autoTimer = setTimeout(() => {
+      autoTimer = null;
+      endTurn(extra);
+    }, 520);
   }
 
   function endTurn(extra) {
@@ -213,6 +373,7 @@
     const player = cur();
     state.phase = "roll";
     state.dice = null;
+    state.busy = false;
     if (extra) {
       state.notice = "دور إضافي لـ" + player.name + " بعد رمي ٦.";
       if (apiRef) apiRef.log("دور إضافي لـ<strong>" + esc(player.name) + "</strong> بعد ٦.", "accent");
@@ -234,6 +395,7 @@
     if (player.isCpu && cpuCanAct(player) && state.phase === "roll") {
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => {
+        autoTimer = null;
         if (!state || state.over || state.current !== player.index || state.phase !== "roll") return;
         roll();
       }, AI.delay(player.level));
@@ -243,7 +405,7 @@
   function win(player) {
     if (!state || state.over) return;
     state.over = true;
-    state.winner = player;
+    state.winner = player.index;
     state.phase = "end";
     state.notice = player.name + " وصل إلى الخانة ١٠٠!";
     state.standings = state.players.slice()
@@ -279,6 +441,7 @@
       const c = cellCenter(n);
       const classes = ["sn-cell"];
       if (n % 2 === 0) classes.push("is-alt");
+      if (n === 1) classes.push("is-start");
       if (n === 100) classes.push("is-finish");
       if (LADDERS[n]) classes.push("is-ladder");
       if (SNAKES[n]) classes.push("is-snake");
@@ -291,32 +454,122 @@
     return cells;
   }
 
+  /* ألوان جلود الثعابين: لكل ثعبان لون مختلف يسهّل تمييزه على اللوحة */
+  const SNAKE_SKINS = [
+    { body: "#3faa63", edge: "#16502d", dot: "#d4f5ae" },
+    { body: "#8c5ed3", edge: "#3b2169", dot: "#e6d4ff" },
+    { body: "#e48a2c", edge: "#793c05", dot: "#ffe4b0" },
+    { body: "#2aa4b6", edge: "#0d4852", dot: "#c4f3f8" },
+    { body: "#d4514e", edge: "#6a1513", dot: "#ffd6cf" },
+    { body: "#c8aa2a", edge: "#5a4a08", dot: "#fff4b0" },
+  ];
+
+  const r2 = (n) => String(Math.round(n * 100) / 100);
+
+  function lineSVG(x1, y1, x2, y2, stroke, width) {
+    return '<line x1="' + r2(x1) + '" y1="' + r2(y1) + '" x2="' + r2(x2) + '" y2="' + r2(y2) +
+      '" stroke="' + stroke + '" stroke-width="' + width + '" stroke-linecap="round"/>';
+  }
+
+  /* سلم خشبي: ظل، درجات، عمودان بحافة داكنة ولمعة فاتحة */
+  function ladderSVG(fromCell, toCell) {
+    const a = cellCenter(fromCell);
+    const b = cellCenter(toCell);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const nx = (-dy / len) * 1.5;
+    const ny = (dx / len) * 1.5;
+    const count = Math.max(3, Math.round(len / 4.4));
+    const rungs = [];
+    for (let i = 1; i <= count; i++) {
+      const t = (i - 0.5) / count;
+      const x = a.x + dx * t;
+      const y = a.y + dy * t;
+      rungs.push([x + nx, y + ny, x - nx, y - ny]);
+    }
+    const rails = [
+      [a.x + nx, a.y + ny, b.x + nx, b.y + ny],
+      [a.x - nx, a.y - ny, b.x - nx, b.y - ny],
+    ];
+    const draw = (list, stroke, width, shiftX, shiftY) => list.map((l) =>
+      lineSVG(l[0] + (shiftX || 0), l[1] + (shiftY || 0), l[2] + (shiftX || 0), l[3] + (shiftY || 0), stroke, width)
+    ).join("");
+    return '<g class="sn-ladder">' +
+      '<g transform="translate(0.45 0.65)" opacity="0.3">' + draw(rails, "#000", 1.1) + draw(rungs, "#000", 0.7) + "</g>" +
+      draw(rungs, "#7a4a1a", 0.62) +
+      draw(rungs, "#d9a45c", 0.32) +
+      draw(rails, "#5d3912", 1.05) +
+      draw(rails, "#a86f2e", 0.72) +
+      draw(rails, "#efc98e", 0.2, -0.12, -0.12) +
+      "</g>";
+  }
+
+  /* ثعبان: جسم متعرّج يضيق نحو الذيل، نقاط زخرفية، ورأس بعينين ولسان */
+  function snakeSVG(fromCell, toCell, skin) {
+    const a = cellCenter(fromCell);
+    const b = cellCenter(toCell);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const nx = -dy / len;
+    const ny = dx / len;
+    const waves = Math.max(1, Math.round(len / 15));
+    const amp = Math.min(3.6, 1.4 + len * 0.035);
+    const steps = Math.max(30, Math.round(len * 1.5));
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const off = Math.sin(t * waves * 2 * Math.PI) * amp * Math.pow(Math.sin(Math.PI * t), 0.6);
+      pts.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off, t });
+    }
+    const left = [];
+    const right = [];
+    const shine = [];
+    const mid = [];
+    pts.forEach((p, i) => {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[Math.min(steps, i + 1)];
+      let tx = p1.x - p0.x;
+      let ty = p1.y - p0.y;
+      const tl = Math.sqrt(tx * tx + ty * ty) || 1;
+      tx /= tl;
+      ty /= tl;
+      const hw = 0.22 + 1.05 * Math.pow(1 - p.t, 0.7);
+      left.push([p.x - ty * hw, p.y + tx * hw]);
+      right.push([p.x + ty * hw, p.y - tx * hw]);
+      shine.push([p.x - ty * hw * 0.42, p.y + tx * hw * 0.42]);
+      mid.push([p.x, p.y]);
+    });
+    const path = (list) => list.map((q, i) => (i ? "L" : "M") + r2(q[0]) + " " + r2(q[1])).join("");
+    const outline = path(left.concat(right.slice().reverse())) + "Z";
+    const dots = path(mid.slice(0, Math.floor(steps * 0.86) + 1));
+    const angle = (Math.atan2(pts[0].y - pts[3].y, pts[0].x - pts[3].x) * 180 / Math.PI).toFixed(1);
+    const head =
+      '<g transform="translate(' + r2(a.x) + " " + r2(a.y) + ") rotate(" + angle + ')">' +
+      '<path d="M2.2 0H4.1M4.1 0L4.9-0.6M4.1 0L4.9 0.6" fill="none" stroke="#e23d56" stroke-width="0.24" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<ellipse cx="0.3" cy="0" rx="2.3" ry="1.75" fill="' + skin.body + '" stroke="' + skin.edge + '" stroke-width="0.34"/>' +
+      '<ellipse cx="0.1" cy="-0.55" rx="1.2" ry="0.5" fill="rgba(255,255,255,0.22)"/>' +
+      '<circle cx="1" cy="-0.88" r="0.5" fill="#fff" stroke="' + skin.edge + '" stroke-width="0.12"/>' +
+      '<circle cx="1" cy="0.88" r="0.5" fill="#fff" stroke="' + skin.edge + '" stroke-width="0.12"/>' +
+      '<circle cx="1.15" cy="-0.88" r="0.24" fill="#111"/>' +
+      '<circle cx="1.15" cy="0.88" r="0.24" fill="#111"/>' +
+      "</g>";
+    return '<g class="sn-snake-art">' +
+      '<path d="' + outline + '" transform="translate(0.4 0.6)" fill="rgba(0,0,0,0.3)"/>' +
+      '<path d="' + outline + '" fill="' + skin.body + '" stroke="' + skin.edge + '" stroke-width="0.34" stroke-linejoin="round"/>' +
+      '<path d="' + path(shine) + '" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.32" stroke-linecap="round"/>' +
+      '<path d="' + dots + '" fill="none" stroke="' + skin.dot + '" stroke-width="0.46" stroke-linecap="round" stroke-dasharray="0 1.7" opacity="0.9"/>' +
+      head + "</g>";
+  }
+
   function overlayHTML() {
     let shapes = "";
     Object.keys(LADDERS).forEach((from) => {
-      const a = cellCenter(Number(from));
-      const b = cellCenter(LADDERS[from]);
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      const nx = (-dy / len) * 0.9;
-      const ny = (dx / len) * 0.9;
-      shapes += '<line class="sn-ladder-rail" x1="' + (a.x + nx) + '" y1="' + (a.y + ny) + '" x2="' + (b.x + nx) + '" y2="' + (b.y + ny) + '"/>';
-      shapes += '<line class="sn-ladder-rail" x1="' + (a.x - nx) + '" y1="' + (a.y - ny) + '" x2="' + (b.x - nx) + '" y2="' + (b.y - ny) + '"/>';
-      for (let i = 1; i < 6; i++) {
-        const t = i / 6;
-        const x = a.x + dx * t;
-        const y = a.y + dy * t;
-        shapes += '<line class="sn-ladder-rung" x1="' + (x + nx) + '" y1="' + (y + ny) + '" x2="' + (x - nx) + '" y2="' + (y - ny) + '"/>';
-      }
+      shapes += ladderSVG(Number(from), LADDERS[from]);
     });
-    Object.keys(SNAKES).forEach((from) => {
-      const a = cellCenter(Number(from));
-      const b = cellCenter(SNAKES[from]);
-      const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12;
-      const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12;
-      shapes += '<path class="sn-snake" d="M' + a.x + " " + a.y + " Q" + mx + " " + my + " " + b.x + " " + b.y + '"/>';
-      shapes += '<circle class="sn-snake-head" cx="' + a.x + '" cy="' + a.y + '" r="1.4"/>';
+    Object.keys(SNAKES).forEach((from, index) => {
+      shapes += snakeSVG(Number(from), SNAKES[from], SNAKE_SKINS[index % SNAKE_SKINS.length]);
     });
     return '<svg class="sn-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + shapes + "</svg>";
   }
@@ -335,11 +588,13 @@
       list.forEach((item, i) => {
         const shift = (i - (list.length - 1) / 2) * 3.2;
         items.push(
-          '<button type="button" class="sn-pawn' + (isOnline() && item.player.index === localSeat() ? " is-mine" : "") + '"' +
+          '<span class="sn-pawn' +
+          (item.player.index === state.current && !state.over ? " is-current" : "") +
+          (state.over && state.winner === item.player.index ? " is-winner" : "") +
+          (isOnline() && item.player.index === localSeat() ? " is-mine" : "") + '"' +
           ' data-sn-pawn="' + item.player.index + '"' +
           ' style="left:' + (item.cell.x + shift * 0.75).toFixed(2) + "%;top:" + (item.cell.y + shift * 0.75).toFixed(2) + "%;--pc:" + item.player.color.css + '"' +
-          ' aria-label="قطعة ' + esc(item.player.name) + ' في الخانة ' + ar(item.player.pos) + '">' +
-          '<span></span></button>'
+          ' aria-hidden="true"><span class="sn-avatar">' + U.escape(BG.playerProfile.avatarEmoji(item.player.profile)) + '</span></span>'
         );
       });
     });
@@ -347,25 +602,25 @@
   }
 
   function dieHTML(value) {
-    const dots = {
-      1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
-    }[value] || [];
+    const dots = DIE_DOTS[value] || [];
     const on = new Set(dots);
     let cells = "";
     for (let i = 0; i < 9; i++) cells += '<i class="ld-pip' + (on.has(i) ? " is-on" : "") + '"></i>';
-    return '<span class="ld-die' + (value ? " has-value" : "") + '">' + cells + "</span>";
+    return '<span class="ld-die' + (value ? " has-value" : "") + '" aria-hidden="true">' + cells + "</span>";
   }
 
   function playersHTML() {
     return state.players.map((player) => {
       const classes = ["sn-player", "p" + player.index];
       if (player.index === state.current && !state.over) classes.push("active");
+      if (state.over && state.winner === player.index) classes.push("winner");
       if (player.isCpu) classes.push("cpu");
       return (
-        '<div class="' + classes.join(" ") + '" style="--pc:' + player.color.css + '">' +
-        '<span class="sn-swatch"></span>' +
+        '<div class="' + classes.join(" ") + '" style="--pc:' + player.color.css + '"' +
+          (player.index === state.current && !state.over ? ' aria-current="step"' : "") + '>' +
+        BG.playerProfile.playerHTML(player, "sn-player-avatar") +
         '<span class="sn-player-copy"><strong>' + esc(player.name) + "</strong>" +
-        "<small>الخانة " + ar(player.pos) + " · " + ar(player.rolls) + " رمية" + (player.isCpu ? " · 🤖" : "") + "</small></span>" +
+        "<small>" + (state.over && state.winner === player.index ? "فائز · " : "") + (player.pos === 0 ? "البداية" : "الخانة " + ar(player.pos)) + " · " + ar(player.rolls) + " رمية · 🪜 " + ar(player.ladders) + " · 🐍 " + ar(player.snakes) + (player.isCpu ? " · 🤖" : "") + "</small></span>" +
         '<span class="sn-progress"><i style="width:' + player.pos + '%"></i></span></div>'
       );
     }).join("");
@@ -387,25 +642,25 @@
       "</div></div>";
 
     const board =
-      '<section class="sn-board-wrap">' +
+      '<section class="sn-board-wrap" aria-label="لوحة السلم والثعبان">' +
       '<div class="sn-board-head"><span class="cg-kicker">لوحة المئة</span>' +
       '<span class="cg-count">' + (state.exactFinish ? "وصول مضبوط" : "وصول مباشر") + " · " + (state.sixAgain ? "٦ = دور إضافي" : "٦ عادي") + "</span></div>" +
-      '<div class="sn-board">' + boardHTML() + overlayHTML() + '<div class="sn-pawns">' + tokensHTML() + "</div></div>" +
-      '<p class="sn-rule-line">🪜 سلم يرفعك · 🐍 ثعبان ينزلك · تحتاج رقمًا مضبوطًا للوصول إلى ١٠٠ في وضع الوصول المضبوط.</p>' +
+      '<div class="sn-board" role="img" aria-label="لوحة مرقمة من ١ إلى ١٠٠؛ السلالم تصعد بك والثعابين تعيدك للخلف">' + boardHTML() + overlayHTML() + '<div class="sn-pawns">' + tokensHTML() + "</div></div>" +
+      '<p class="sn-rule-line">تظهر القطع غير المتحركة عند علامة البداية؛ يبدأ احتساب الحركة من الصفر. 🪜 السلم يصعد بك و🐍 الثعبان يعيدك للخلف. ' + (state.exactFinish ? "تحتاج رقمًا مضبوطًا للوصول إلى ١٠٠." : "تجاوز الخانة ١٠٠ مسموح.") + "</p>" +
       "</section>";
 
     const side =
       '<aside class="cg-side">' +
-      '<div class="cg-panel"><div class="cg-side-head"><span class="cg-kicker">اللاعبون</span></div>' +
+      '<div class="cg-panel"><div class="cg-side-head"><span class="cg-kicker">اللاعبون</span><span class="cg-count">' + ar(state.players.length) + " لاعبين</span></div>" +
       '<div class="sn-players">' + playersHTML() + "</div></div>" +
       '<div class="sn-actions">' +
-      '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll' + (canRoll ? "" : " disabled") + ">" +
-      dieHTML(state.dice) + "<span>" + (canRoll ? "ارمِ النرد" : state.busy ? "جارٍ التحريك…" : "بانتظار الدور") + "</span></button>" +
+      '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll aria-label="' + esc(canRoll ? "ارمِ النرد" : state.phase === "pass" ? "يتم تمرير الدور" : state.busy ? "جارٍ التحريك" : "بانتظار دورك") + '"' + (canRoll ? "" : " disabled") + ">" +
+      dieHTML(state.dice) + "<span>" + (canRoll ? "ارمِ النرد" : state.phase === "pass" ? "يتم تمرير الدور…" : state.busy ? "جارٍ التحريك…" : "بانتظار الدور") + "</span></button>" +
       "</div>" +
-      '<div class="sn-notice">' + esc(state.notice) + "</div>" +
-      '<div class="cg-panel sn-legend"><span class="cg-kicker">السلالم والثعابين</span>' +
-      '<p>' + Object.keys(LADDERS).map((n) => ar(n) + "→" + ar(LADDERS[n])).join(" · ") + "</p>" +
-      '<p class="is-snake">' + Object.keys(SNAKES).map((n) => ar(n) + "→" + ar(SNAKES[n])).join(" · ") + "</p></div>" +
+      '<div class="sn-notice" role="status" aria-live="polite" aria-atomic="true">' + esc(state.notice) + "</div>" +
+      '<div class="cg-panel sn-legend"><span class="cg-kicker">مسارات اللوحة</span>' +
+      '<div class="sn-routes"><strong>🪜 السلالم</strong><div class="sn-route-list">' + Object.keys(LADDERS).map((n) => '<span class="sn-route-chip">' + ar(n) + " → " + ar(LADDERS[n]) + "</span>").join("") + "</div></div>" +
+      '<div class="sn-routes is-snake"><strong>🐍 الثعابين</strong><div class="sn-route-list">' + Object.keys(SNAKES).map((n) => '<span class="sn-route-chip">' + ar(n) + " → " + ar(SNAKES[n]) + "</span>").join("") + "</div></div></div>" +
       "</aside>";
 
     rootRef.innerHTML =
@@ -421,6 +676,7 @@
     });
     render();
     if (!before.size || !rootRef.firstElementChild) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     rootRef.querySelectorAll("[data-sn-pawn]").forEach((el) => {
       const old = before.get(el.getAttribute("data-sn-pawn"));
       if (!old || !el.animate) return;
@@ -428,12 +684,19 @@
       const dx = old.left - now.left;
       const dy = old.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      /* خطوة عادية = قفزة صغيرة؛ صعود السلم أو لدغة الثعبان = انزلاق أطول بقوس أعلى */
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const far = dist > 90;
+      const hop = far ? Math.min(38, dist * 0.12) : 9;
+      const dir = dx >= 0 ? 1 : -1;
       el.animate(
         [
-          { transform: "translate(-50%,-50%) translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)" },
-          { transform: "translate(-50%,-50%)" },
+          { transform: "translate(-50%,-50%) translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", offset: 0 },
+          { transform: "translate(-50%,-50%) translate(" + (dx * 0.52).toFixed(1) + "px," + (dy * 0.52 - hop).toFixed(1) + "px) rotate(" + dir * 7 + "deg) scale(1.12)", offset: 0.52 },
+          { transform: "translate(-50%,-50%) translate(" + (dx * 0.06).toFixed(1) + "px," + (dy * 0.06).toFixed(1) + "px) rotate(0deg) scale(1.05,.95)", offset: 0.86 },
+          { transform: "translate(-50%,-50%) rotate(0deg) scale(1)", offset: 1 },
         ],
-        { duration: 150, easing: "cubic-bezier(.2,.8,.3,1)" }
+        { duration: far ? Math.min(560, 150 + dist * 0.8) : 130, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
       );
     });
   }
@@ -486,7 +749,7 @@
         "نرد واحد وقطعة لكل لاعب.",
       ],
       setup: [
-        "يبدأ جميع اللاعبين من خارج اللوحة (الخانة ٠) أو من الخانة ١ حسب اتفاقكم.",
+        "يبدأ جميع اللاعبين من خارج اللوحة (الخانة ٠).",
         "يبدأ اللاعب الأول ثم ينتقل الدور بالترتيب.",
         "يُرمى النرد مرة واحدة في كل دور، وتُحرَّك القطعة بعدد الخانات الظاهر.",
       ],
@@ -497,7 +760,7 @@
         "<strong>الدور الإضافي:</strong> في القاعدة الافتراضية، رمي ٦ يمنحك رميًا إضافيًا.",
         "<strong>الوصول:</strong> في وضع الوصول المضبوط يجب أن تكون الرمية الأخيرة مساوية تمامًا للمسافة المتبقية إلى ١٠٠؛ الرمية الزائدة لا تُحرّك القطعة.",
       ],
-      winning: "أول لاعب يصل إلى الخانة ١٠٠ يفوز. إذا كانت الرمية ستتجاوز ١٠٠ في وضع الوصول المضبوط، تبقى القطعة مكانها ويُمرَّر الدور.",
+      winning: "أول لاعب يصل إلى الخانة ١٠٠ يفوز. إذا تجاوزت الرمية ١٠٠ في وضع الوصول المضبوط، تبقى القطعة في مكانها؛ وإذا كان الدور الإضافي بعد رمية ٦ مفعّلًا، يحتفظ اللاعب بدوره.",
       notes: [
         "السلالم والثعابين موزّعة على اللوحة كما هي مرسومة، وتُطبَّق فور الوصول إلى خانتها.",
         "لا يوجد أسر أو تفاعل مباشر بين اللاعبين؛ اللعبة سباق حظ وتخطيط مسار.",
@@ -510,8 +773,13 @@
       rootRef = root;
       apiRef = api;
       aiRunner = AI.runner();
+      clearRoll();
       clearTimeout(moveTimer);
+      clearTimeout(specialTimer);
       clearTimeout(autoTimer);
+      moveTimer = null;
+      specialTimer = null;
+      autoTimer = null;
       state = newState(api.options || {});
       apiRef.log(
         "بدأت لعبة السلم والثعبان مع " + ar(state.players.length) + " لاعبين. " +
@@ -559,9 +827,15 @@
         netLoad(data) {
           if (!data) return;
           BG.closeDialogs();
+          clearRoll();
           clearTimeout(moveTimer);
+          clearTimeout(specialTimer);
           clearTimeout(autoTimer);
+          moveTimer = null;
+          specialTimer = null;
+          autoTimer = null;
           state = BG.netCodec.decode(data);
+          if (state.winner && typeof state.winner === "object") state.winner = Number(state.winner.index);
           state.players.forEach((player) => {
             player.pos = Number(player.pos) || 0;
           });
@@ -572,6 +846,10 @@
         netOver() { return !!(state && state.over); },
         netResume() {
           if (!state) return;
+          if (state.phase === "pass") {
+            endTurn(state.sixAgain && state.dice === 6);
+            return;
+          }
           state.busy = false;
           if (state.phase === "wait") state.phase = "roll";
           renderMotion();
@@ -580,9 +858,12 @@
         destroy() {
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
+          clearRoll();
           clearTimeout(moveTimer);
+          clearTimeout(specialTimer);
           clearTimeout(autoTimer);
           moveTimer = null;
+          specialTimer = null;
           autoTimer = null;
           if (rootRef) rootRef.removeEventListener("click", onClick);
           rootRef = null;

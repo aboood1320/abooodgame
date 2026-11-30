@@ -83,25 +83,40 @@
 
   function unoOption(key) {
     const opts = (apiRef && apiRef.options) || {};
-    const defaults = { drawUntilPlayable: false, stackDraw: false };
+    const defaults = { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true };
     if (Object.prototype.hasOwnProperty.call(opts, key)) return !!opts[key];
     return !!defaults[key];
   }
 
-  function autoRevealEnabled() {
-    const opts = (apiRef && apiRef.options) || {};
-    return BG.autoRevealEnabled(opts.autoReveal);
-  }
 
-  /** المقعد الذي يجلس عليه هذا الجهاز (أو -1 للمشاهد). */
+  /** المقعد الذي يجلس عليه هذا الجهاز (أو -1 للمشاهد).
+      في اللعب المحلي مع لاعب بشري واحد تبقى يده هي المعروضة دائمًا،
+      وفي اللعب التبادلي (أكثر من بشري) تُعرض يد صاحب الدور. */
   function viewerIndex() {
     if (isOnline()) return Number.isInteger(apiRef.net.seat) ? apiRef.net.seat : -1;
-    return state ? state.current : -1;
+    if (!state) return -1;
+    const humans = state.players.filter((player) => !player.isCpu);
+    if (humans.length === 1) return humans[0].index;
+    return state.current;
   }
 
   function viewerPlayer() {
     const index = viewerIndex();
     return state && index >= 0 && state.players[index] ? state.players[index] : null;
+  }
+
+  /** المقعد البشري الذي تُمثّله اليد السفلية. لا يُرسم له مقعد منفصل.
+      في الشبكة: مقعد اللاعب أو -1 للمشاهد. محليًا: اللاعب البشري الوحيد،
+      أو صاحب الدور في اللعب التبادلي. */
+  function heroIndex() {
+    if (isOnline()) {
+      const seat = apiRef && apiRef.net ? apiRef.net.seat : -1;
+      return Number.isInteger(seat) && seat >= 0 ? seat : -1;
+    }
+    if (!state) return 0;
+    const humans = state.players.filter((player) => !player.isCpu);
+    if (humans.length === 1) return humans[0].index;
+    return state.players[state.current] && !state.players[state.current].isCpu ? state.current : 0;
   }
 
   /** هل يحق لهذا الجهاز رؤية يد اللاعب النشط الآن؟ */
@@ -117,6 +132,12 @@
     const n = state.players.length;
     const offset = (state.dir * (step || 1)) % n;
     return ((state.current + offset) % n + n) % n;
+  }
+
+  function nextFrom(index, step) {
+    const n = state.players.length;
+    const offset = (state.dir * (step || 1)) % n;
+    return ((index + offset) % n + n) % n;
   }
 
   function matches(card) {
@@ -187,7 +208,9 @@
     const player = cur();
     state.notice =
       (extra ? extra + ". " : "") +
-      "دور " + player.name + " — أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.";
+      (state.pendingDraw > 0
+        ? "دور " + player.name + " — عليه سحب " + state.pendingDraw + " بطاقات: كدّس +2/+4 مماثلة أو اسحب العقوبة."
+        : "دور " + player.name + " — العب بطاقة مطابقة أو اسحب بطاقة.");
     if (apiRef) apiRef.setStatus("دور " + AI.statusName(player));
   }
 
@@ -204,6 +227,7 @@
     state.lastCard = actual;
     state.drawnCard = null;
 
+    const previousColor = state.color;
     let color = actual.color;
     if (actual.type === "wild" || actual.type === "wild4") {
       color = COLORS[chosenColor] ? chosenColor : U.pick(COLOR_KEYS);
@@ -231,6 +255,7 @@
     }
 
     let skip = false;
+    let keepPending = false;
     let effect = "";
 
     if (actual.type === "reverse") {
@@ -248,9 +273,29 @@
     } else if (actual.type === "draw2" || actual.type === "wild4") {
       const count = actual.type === "draw2" ? 2 : 4;
       const target = nextIndex(1);
+      if (actual.type === "wild4" && unoOption("challengeWild4") && !unoOption("stackDraw")) {
+        state.challenge = {
+          offender: state.current,
+          target,
+          previousColor,
+        };
+        state.current = target;
+        state.turn += 1;
+        state.phase = "challenge";
+        state.handRevealed = !BG.prefs.hideSecrets || isOnline();
+        state.pendingDraw = 0;
+        state.notice = "لعب " + player.name + " بطاقة +4. على " + state.players[target].name +
+          " أن يتحدى البطاقة أو يقبل سحب أربع بطاقات.";
+        if (apiRef) {
+          apiRef.log("<strong>" + U.escape(player.name) + "</strong> لعب +4. القرار الآن لـ<strong>" +
+            U.escape(state.players[target].name) + "</strong>: تحدٍّ أم سحب؟", "accent");
+        }
+        render();
+        return true;
+      }
       if (unoOption("stackDraw")) {
         state.pendingDraw = (state.pendingDraw || 0) + count;
-        skip = true;
+        keepPending = true;
         effect = state.players[target].name + " " + state.pendingDraw + " بطاقات متراكمة (العقوبة تتزايد)";
       } else {
         const got = drawInto(target, count);
@@ -264,8 +309,8 @@
     state.current = nextIndex(skip ? 2 : 1);
     state.turn += 1;
     state.phase = "play";
-    state.handRevealed = isOnline() && autoRevealEnabled();
-    state.pendingDraw = 0;
+    state.handRevealed = !BG.prefs.hideSecrets || isOnline();
+    if (!keepPending) state.pendingDraw = 0;
     setTurnNotice(effect);
     render();
 
@@ -273,11 +318,55 @@
       FX.after(() => {
         const discard = rootRef && rootRef.querySelector(".uno-card.is-discard");
         if (discard) { FX.pop(discard); FX.pulse(discard); }
-        const active = rootRef && rootRef.querySelector(".uno-player.active");
+        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
         if (active) FX.pulse(active);
       }, 30);
     }
     return true;
+  }
+
+  /** تحدي بطاقة +4: النجاح يعاقب صاحب البطاقة، والفشل يكلّف المتحدّي 6 بطاقات. */
+  function resolveChallenge(accept) {
+    if (!state || state.over || state.phase !== "challenge" || !state.challenge) return;
+    const challenge = state.challenge;
+    const offender = state.players[challenge.offender];
+    const target = state.players[challenge.target];
+    if (!offender || !target) { state.challenge = null; state.phase = "play"; return; }
+    const guilty = offender.hand.some((card) => card.color === challenge.previousColor);
+    state.challenge = null;
+    let effect = "";
+
+    if (!accept) {
+      const got = drawInto(challenge.target, 6);
+      state.current = nextFrom(challenge.target, 1);
+      effect = target.name + " قبل +4 وسحب " + drawPhrase(got) + " (العقوبة الكاملة) وفقد دوره";
+      if (apiRef) apiRef.log("قبل <strong>" + U.escape(target.name) + "</strong> بطاقة +4 وسحب " + got + " بطاقات.", "");
+    } else if (guilty) {
+      const got = drawInto(challenge.offender, 4);
+      state.current = challenge.target;
+      effect = "نجح التحدي — " + offender.name + " كان يملك لونًا مطابقًا، فسحب " + drawPhrase(got) + ". دور " + target.name;
+      if (apiRef) {
+        apiRef.log("🎯 <strong>" + U.escape(target.name) + "</strong> تحدّى +4 بنجاح! كان لدى <strong>" +
+          U.escape(offender.name) + "</strong> لون مطابق، فسحب " + got + " بطاقات.", "good");
+      }
+      if (FX) FX.sound("point");
+    } else {
+      const got = drawInto(challenge.target, 6);
+      state.current = nextFrom(challenge.target, 1);
+      effect = "فشل التحدي — " + target.name + " سحب " + drawPhrase(got) + " وفقد دوره";
+      if (apiRef) {
+        apiRef.log("❌ فشل تحدّي <strong>" + U.escape(target.name) + "</strong> — لم يكن لدى <strong>" +
+          U.escape(offender.name) + "</strong> لون مطابق، فسحب " + got + " بطاقات.", "warn");
+      }
+      if (FX) FX.sound("error");
+    }
+
+    state.phase = "play";
+    state.turn += 1;
+    state.handRevealed = !BG.prefs.hideSecrets || isOnline();
+    state.pendingDraw = 0;
+    setTurnNotice(effect);
+    render();
   }
 
   function drawCard() {
@@ -290,11 +379,10 @@
       state.turn += 1;
       state.phase = "play";
       state.drawnCard = null;
-      state.handRevealed = isOnline() && autoRevealEnabled();
+      state.handRevealed = !BG.prefs.hideSecrets || isOnline();
       setTurnNotice("");
       render();
       if (FX) FX.sound("card");
-      maybeAi();
       return;
     }
     if (!state.handRevealed && !AI.isCpu(cur())) {
@@ -352,13 +440,13 @@
     state.turn += 1;
     state.phase = "play";
     state.drawnCard = null;
-    state.handRevealed = isOnline() && autoRevealEnabled();
+    state.handRevealed = !BG.prefs.hideSecrets || isOnline();
     state.pendingDraw = 0;
     setTurnNotice("");
     render();
     if (FX) {
       FX.after(() => {
-        const active = rootRef && rootRef.querySelector(".uno-player.active");
+        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
         if (active) FX.pulse(active);
       }, 30);
     }
@@ -418,27 +506,115 @@
 
   /* ------------------------------ النهاية ------------------------------ */
 
-  function endGame(winnerIndex) {
-    if (state.over) return;
+  function bestColorFor(hand) {
+    const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
+    (hand || []).forEach((card) => {
+      if (counts[card.color] != null) counts[card.color] += 1;
+    });
+    return COLOR_KEYS.slice().sort((a, b) => counts[b] - counts[a])[0] || "red";
+  }
+
+  /** توزيع جولة جديدة وتطبيق تأثير أول بطاقة مكشوفة وفق القواعد الرسمية. */
+  function newDeal(startIndex) {
+    state.deck = U.shuffle(buildDeck());
+    state.discard = [];
+    state.players.forEach((player) => { player.hand = []; });
+    for (let round = 0; round < 7; round++) {
+      state.players.forEach((player) => { player.hand.push(state.deck.shift()); });
+    }
+
+    let first = null;
+    let guard = state.deck.length;
+    while (guard-- > 0 && state.deck.length) {
+      const card = state.deck.shift();
+      if (card.type === "wild4") {
+        state.deck.push(card);
+        continue;
+      }
+      first = card;
+      state.discard.push(card);
+      break;
+    }
+    if (!first) {
+      first = state.deck.shift();
+      state.discard.push(first);
+    }
+
+    state.dir = 1;
+    state.drawnCard = null;
+    state.pendingDraw = 0;
+    state.challenge = null;
+    state.phase = "play";
+    state.current = startIndex;
+    state.lastCard = first;
+    let effect = "";
+
+    if (first.color === "wild") {
+      state.color = bestColorFor(state.players[startIndex].hand);
+      effect = "أول بطاقة برّية؛ اختير اللون " + COLORS[state.color].name;
+    } else {
+      state.color = first.color;
+    }
+
+    if (first.type === "skip") {
+      state.current = nextFrom(startIndex, 1);
+      effect = "أول بطاقة تخطٍّ؛ خسر " + state.players[startIndex].name + " دوره";
+    } else if (first.type === "reverse") {
+      if (state.players.length === 2) {
+        state.current = nextFrom(startIndex, 1);
+        effect = "أول بطاقة عكس مع لاعبين؛ تعمل كتخطٍّ";
+      } else {
+        state.dir = -1;
+        effect = "أول بطاقة عكس؛ بدأ اللعب بعكس عقارب الساعة";
+      }
+    } else if (first.type === "draw2") {
+      const got = drawInto(startIndex, 2);
+      state.current = nextFrom(startIndex, 1);
+      effect = "أول بطاقة +2؛ سحب " + state.players[startIndex].name + " " + drawPhrase(got) + " وفقد دوره";
+    } else if (first.type === "number") {
+      effect = "أول بطاقة: " + cardLabel(first);
+    }
+
+    state.notice = "دور " + state.players[state.current].name + " — " + effect + ".";
+    return first;
+  }
+
+  function startNextRound() {
+    if (!state || state.over || state.phase !== "roundover") return;
+    const previousWinner = Number.isInteger(state.winner) ? state.winner : 0;
+    state.round += 1;
+    state.roundOver = false;
+    state.winner = null;
+    state.gained = 0;
+    state.roundPoints = 0;
+    state.turn = 1;
+    const start = (previousWinner + 1) % state.players.length;
+    const first = newDeal(start);
+    state.handRevealed = !BG.prefs.hideSecrets || isOnline();
+    if (apiRef) {
+      apiRef.log("بدأت الجولة " + state.round + " — البطاقة المكشوفة: " + U.escape(cardLabel(first)) +
+        ". يبدأ " + U.escape(state.players[start].name) + ".", "accent");
+    }
+    if (FX) FX.sound("shuffle");
+    render();
+  }
+
+  function endMatch(winnerIndex) {
     state.over = true;
     state.phase = "over";
+    state.roundOver = false;
     state.winner = winnerIndex;
     state.handRevealed = false;
-    const winner = winnerIndex != null ? state.players[winnerIndex] : null;
-    let points = 0;
-    state.players.forEach((player) => {
-      if (player.index !== winnerIndex) points += player.hand.reduce((sum, card) => sum + cardPoints(card), 0);
-    });
-    state.gained = points;
+    const winner = state.players[winnerIndex];
+    const ranking = state.players.slice().sort((a, b) => (state.scores[b.index] || 0) - (state.scores[a.index] || 0));
 
     if (winner) {
-      state.notice = "فاز " + winner.name + " — تخلّص من كل بطاقاته وجمع " + points + " نقطة من أيدي الخصوم.";
+      state.notice = "فاز " + winner.name + " بالمباراة — وصل إلى " + state.scores[winnerIndex] + " نقطة.";
       if (apiRef) {
-        apiRef.log("<strong>" + U.escape(winner.name) + "</strong> تخلّص من كل بطاقاته وفاز بالجولة (+" + points + " نقطة).", "good");
+        apiRef.log("🏆 <strong>" + U.escape(winner.name) + "</strong> فاز بالمباراة بعد وصوله إلى " +
+          state.scores[winnerIndex] + " نقطة.", "good");
         apiRef.setStatus("فاز " + winner.name);
       }
-    } else {
-      state.notice = "انتهت الجولة دون فائز.";
     }
 
     render();
@@ -446,23 +622,54 @@
 
     if (apiRef) {
       apiRef.gameOver({
-        icon: "🃏",
-        title: winner ? "فاز " + winner.name + "!" : "انتهت الجولة",
+        icon: "🏆",
+        title: winner ? "فاز " + winner.name + " بالمباراة!" : "انتهت المباراة",
         text: winner
-          ? "أنهى <strong>" + U.escape(winner.name) + "</strong> جميع بطاقاته. مجموع نقاط أيدي الخصوم: <strong>" + points + "</strong> نقطة."
+          ? "وصل <strong>" + U.escape(winner.name) + "</strong> إلى هدف <strong>" +
+            (unoOption("matchTo500") ? "500" : "الجولة الواحدة") + "</strong> نقطة. الترتيب النهائي حسب مجموع النقاط."
           : "لم يتبقَّ لاعب قادر على المتابعة.",
         winner: winner ? winner.name : "لا فائز",
-        standings: state.players.map((player) => {
-          const handPoints = player.hand.reduce((sum, card) => sum + cardPoints(card), 0);
-          return {
-            name: player.name + (player.index === winnerIndex ? " · فائز" : ""),
-            value: player.index === winnerIndex
-              ? "+" + points + " نقطة"
-              : player.hand.length + " بطاقة · " + handPoints + " نقطة",
-          };
-        }),
+        standings: ranking.map((player, place) => ({
+          name: player.name + (player.index === winnerIndex ? " · الفائز" : ""),
+          value: (state.scores[player.index] || 0) + " نقطة · المركز " + (place + 1),
+        })),
       });
     }
+  }
+
+  function endGame(winnerIndex) {
+    if (!state || state.over || state.roundOver) return;
+    const winner = winnerIndex != null ? state.players[winnerIndex] : null;
+    let points = 0;
+    state.players.forEach((player) => {
+      if (player.index !== winnerIndex) points += player.hand.reduce((sum, card) => sum + cardPoints(card), 0);
+    });
+    state.gained = points;
+    state.roundPoints = points;
+    state.winner = winnerIndex;
+    state.handRevealed = false;
+    if (winner) state.scores[winnerIndex] = (state.scores[winnerIndex] || 0) + points;
+
+    const target = unoOption("matchTo500") ? 500 : 0;
+    if (!winner || (target && state.scores[winnerIndex] < target)) {
+      state.roundOver = true;
+      state.phase = "roundover";
+      state.current = Number.isInteger(winnerIndex) ? winnerIndex : state.current;
+      state.notice = winner
+        ? "فاز " + winner.name + " بالجولة (+" + points + " نقطة). مجموعه الآن " +
+          state.scores[winnerIndex] + " نقطة من هدف " + target + "."
+        : "انتهت الجولة دون فائز.";
+      if (apiRef && winner) {
+        apiRef.log("<strong>" + U.escape(winner.name) + "</strong> فاز بالجولة (+" + points +
+          " نقطة). المجموع: " + state.scores[winnerIndex] + "/" + target + ".", "good");
+        apiRef.setStatus("فاز " + winner.name + " بالجولة");
+      }
+      if (FX) FX.after(() => FX.sound("win"), 140);
+      render();
+      return;
+    }
+
+    endMatch(winnerIndex);
   }
 
   /* ------------------------------ الكمبيوتر ------------------------------ */
@@ -490,7 +697,37 @@
   }
 
   function pickCpuCard(seat, choices) {
-    return AI.choose(choices, (card) => cpuCardScore(card, seat), seat.level) || choices[0];
+    const player = cur();
+    const pressure = state.players[nextIndex(1)] && state.players[nextIndex(1)].hand.length === 1;
+    const myColor = cpuColor(player);
+    return AI.chooseMulti(choices, [
+      {
+        weight: 3,
+        scoreFn: (card) => {
+          /* بطاقات الإجبار والتأثير لها أولوية أعلى حين يكون الخصم على بطاقة واحدة. */
+          if (card.type === "wild4") return pressure ? 100 : 22;
+          if (card.type === "wild") return pressure ? 85 : 30;
+          if (card.type === "draw2") return pressure ? 95 : 60;
+          if (card.type === "skip") return pressure ? 90 : 55;
+          if (card.type === "reverse") return pressure ? 75 : 45;
+          return 18 + (card.value || 0);
+        },
+      },
+      {
+        weight: 2,
+        scoreFn: (card) => {
+          /* البطاقات العددية العالية تُلعب أولًا لتقليل النقاط التي قد ت給 الخصم. */
+          return card.type === "number" ? card.value : 0;
+        },
+      },
+      {
+        weight: 1.5,
+        scoreFn: (card) => {
+          /* تفضيل اللون الأكثر في يد الكمبيوتر للحفاظ على خيارات اللعب مستقبلًا. */
+          return card.color === myColor || card.color === "wild" ? 10 : 0;
+        },
+      },
+    ], seat.level) || choices[0];
   }
 
   function syncCpu() {
@@ -501,6 +738,23 @@
     if (!AI.isCpu(seat)) return;
     if (!AI.autoAllowed(apiRef, seat)) return;
     const wait = AI.delay(seat.level, 1.2);
+
+    if (state.phase === "challenge") {
+      aiRunner.later(() => {
+        if (!state || state.over || state.phase !== "challenge") return;
+        const chance = seat.level === "hard" ? 0.68 : seat.level === "easy" ? 0.22 : 0.46;
+        resolveChallenge(Math.random() < chance);
+      }, Math.max(520, wait));
+      return;
+    }
+
+    if (state.phase === "roundover") {
+      aiRunner.later(() => {
+        if (!state || state.over || state.phase !== "roundover") return;
+        startNextRound();
+      }, Math.max(900, wait + 500));
+      return;
+    }
 
     if (state.phase === "play") {
       const choices = seat.hand.filter((card) => isPlayable(card, state.current));
@@ -547,10 +801,11 @@
     const pieceAttr = o.piece
       ? ' data-fx-piece="' + U.escape(o.piece) + '" data-fx-enter="' + (o.enter || "pop") + '"'
       : "";
+    const styleAttr = o.style ? ' style="' + o.style + '"' : "";
     const face = cardFace(card);
     const corner = wild ? (card.type === "wild4" ? "+4" : "★") : face;
     return (
-      "<" + tag + ' class="' + classes.join(" ") + '"' + attrs + pieceAttr + ">" +
+      "<" + tag + ' class="' + classes.join(" ") + '"' + attrs + pieceAttr + styleAttr + ">" +
       '<span class="uno-card-corner tl" aria-hidden="true">' + U.escape(corner) + "</span>" +
       '<span class="uno-card-face" aria-hidden="true">' + U.escape(face) + "</span>" +
       '<span class="uno-card-corner br" aria-hidden="true">' + U.escape(corner) + "</span>" +
@@ -564,219 +819,358 @@
       (!isOnline() || viewerIndex() === state.current);
   }
 
-  function tableHTML() {
-    const top = topCard();
-    const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
-    const dirIcon = state.dir > 0 ? "↻" : "↺";
-    const seats = state.players.map((player) => {
-      const active = !state.over && player.index === state.current;
-      const backs = Array.from({ length: Math.min(player.hand.length, 5) }, () => "<i></i>").join("");
-      return '<div class="uno-seat' + (active ? " is-active" : "") + (player.hand.length === 1 ? " is-uno" : "") + '" style="--p:' + player.color + '">' +
-        '<span class="uno-seat-avatar">' + (player.index + 1) + "</span>" +
-        '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong><small>" + player.hand.length + " بطاقة</small></span>" +
-        '<span class="uno-seat-cards" aria-hidden="true">' + backs + "</span>" +
-        (player.hand.length === 1 ? '<b class="uno-seat-uno">أونو!</b>' : "") +
-        "</div>";
-    }).join("");
+  /** توزيع الخصوم على قوس نصف دائري واسع على الحافة العلوية للطاولة. */
+  function seatPlacement(slot, total) {
+    const spread = total <= 1 ? 0 : 140;
+    const angle = total <= 1 ? 270 : 270 - spread / 2 + (spread * slot) / (total - 1);
+    const rad = angle * Math.PI / 180;
+    return {
+      x: (50 + Math.cos(rad) * 40).toFixed(2),
+      y: (50 + Math.sin(rad) * 40).toFixed(2),
+      delay: Math.round(slot * 55),
+    };
+  }
+
+  function seatHTML(player, slot, total) {
+    const active = !state.over && player.index === state.current;
+    const uno = player.hand.length === 1;
+    const place = seatPlacement(slot, total);
+    const backs = Array.from({ length: Math.min(player.hand.length, 4) }, () => "<i></i>").join("");
+    const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
+    const countLabel = player.hand.length + (player.hand.length === 1 ? " بطاقة" : " بطاقات");
+    const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
     return (
-      '<div class="uno-table" style="--uc:' + COLORS[state.color].hex + '">' +
-      '<div class="uno-seats">' + seats + "</div>" +
-      '<div class="uno-pile uno-pile-draw">' +
-      '<span class="uno-pile-label">السحب · <b>' + state.deck.length + "</b></span>" +
-      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب"' + (canDrawNow() ? "" : " disabled") + ">" +
-      '<span class="uno-back-oval" aria-hidden="true"><b>أونو</b></span>' +
-      "</button>" +
-      "</div>" +
-      '<div class="uno-core" aria-hidden="true">' +
-      '<span class="uno-core-glow"><i>' + dirIcon + "</i></span>" +
-      '<span class="uno-core-color"><i class="uno-color-dot is-' + state.color + '"></i>' + U.escape(COLORS[state.color].name) + "</span>" +
-      '<span class="uno-core-dir">' + dirIcon + " " + U.escape(dirLabel) + "</span>" +
-      "</div>" +
-      '<div class="uno-pile uno-pile-discard">' +
-      '<span class="uno-pile-label">المكشوفة</span>' +
-      (top ? cardHTML(top, { discard: true, piece: "uno-top-" + top.id, enter: "deal" }) : "") +
-      "</div>" +
-      "</div>" +
-      '<div class="uno-table-meta">' +
-      '<span class="uno-meta-chip">🂠 ' + state.deck.length + " في السحب</span>" +
-      '<span class="uno-meta-chip">♻️ ' + Math.max(0, state.discard.length - 1) + " قابلة لإعادة الخلط</span>" +
-      '<span class="uno-meta-chip">👥 ' + state.players.length + " لاعبين</span>" +
+      '<div class="uno-seat' + (active ? " is-active" : "") +
+      (player.isCpu ? " is-cpu" : "") + (uno ? " is-uno" : "") +
+      '" data-seat="' + player.index + '"' +
+      ' style="--p:' + player.color + ';--sx:' + place.x + '%;--sy:' + place.y + '%;--seat-delay:' + place.delay + 'ms"' +
+      ' role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
+      '<span class="uno-seat-avatar-wrap">' +
+      BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
+      "</span>" +
+      '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
+      (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
+      '<span class="uno-seat-cards" aria-hidden="true">' +
+      (backs ? '<span class="uno-seat-stack">' + backs + "</span>" : "") +
+      '<b class="uno-seat-count">' + player.hand.length + "</b>" +
+      "</span>" +
+      (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
       "</div>"
     );
   }
 
-  function playersHTML() {
-    return state.players.map((player) => {
-      const active = !state.over && player.index === state.current;
-      const uno = player.hand.length === 1;
-      return (
-        '<div class="uno-player' + (active ? " active" : "") + (uno ? " is-uno" : "") + '" style="--p:' + player.color + '">' +
-        '<span class="pdot">' + (player.index + 1) + "</span>" +
-        '<div class="uno-player-copy"><strong>' + U.escape(player.name) + "</strong>" +
-        "<small>" + player.hand.length + " بطاقة في اليد</small></div>" +
-        (uno ? '<span class="uno-badge">أونو!</span>' : "") +
-        "</div>"
-      );
-    }).join("");
-  }
-
-  function turnHTML() {
+  function tableHTML() {
+    const top = topCard();
     const player = cur();
-    const drawn = state.drawnCard && canSeeActiveHand() ? cur().hand.find((card) => card.id === state.drawnCard) : null;
-    const drawnPlayable = drawn ? matches(drawn) : false;
+    const hero = heroIndex();
+    const opponents = state.players.filter((item) => item.index !== hero);
+    const total = opponents.length;
+    const seats = opponents.map((item, slot) => seatHTML(item, slot, total)).join("");
+    const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
+    const dirIcon = state.dir > 0 ? "↻" : "↺";
+    const dirClass = state.dir > 0 ? "is-cw" : "is-ccw";
+    const playerColor = player ? player.color : PCOLORS[0];
+    const arrows = Array(4).fill("<i>" + dirIcon + "</i>").join("");
+    const pending = state.pendingDraw > 0
+      ? '<span class="uno-core-pending">عقوبة +' + state.pendingDraw + "</span>"
+      : "";
+    const kicker = state.over
+      ? "انتهت المباراة"
+      : state.phase === "roundover"
+        ? "نهاية الجولة"
+        : state.phase === "challenge"
+          ? "تحدي +4"
+          : "دور";
+    const turnName = state.over ? (state.players[state.winner] || player).name : player.name;
     return (
-      '<div class="uno-panel uno-turn">' +
-      '<span class="uno-kicker">الدور ' + state.turn + " · " + (state.over ? "منتهية" : state.phase === "drawn" ? "بعد السحب" : "اللعب") + "</span>" +
-      "<strong>" + U.escape(state.over ? "انتهت الجولة" : player.name) + "</strong>" +
-      "<small>" + (state.over ? "راجع النتيجة" : player.hand.length + " بطاقة · " + (player.hand.length === 1 ? "على وشك الفوز" : "بانتظار بطاقة مناسبة")) + "</small>" +
-      '<div class="uno-turn-chips">' +
-      '<span class="uno-color-chip is-' + state.color + '"><i class="uno-color-dot"></i>' + U.escape(COLORS[state.color].name) + "</span>" +
-      '<span class="uno-dir-chip">' + (state.dir > 0 ? "↻" : "↺") + " " + (state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة") + "</span>" +
+      '<div class="uno-table ' + dirClass + (state.over ? " is-over" : "") +
+      '" style="--uc:' + COLORS[state.color].hex + ';--pc:' + playerColor + '">' +
+      '<div class="uno-seats" role="list" aria-label="اللاعبون حول الطاولة">' + seats + "</div>" +
+      '<div class="uno-center">' +
+      '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
+      '<div class="uno-turn-badge" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
+      '<span class="uno-core-kicker">' + kicker + "</span>" +
+      '<span class="uno-turn"><strong class="uno-core-name">' + U.escape(turnName) + "</strong></span>" +
+      '<span class="uno-core-meta">' +
+      '<i class="uno-color-dot is-' + state.color + '"></i>' +
+      U.escape(COLORS[state.color].name) +
+      '<span class="uno-core-dir" title="' + U.escape(dirLabel) + '" aria-label="' + U.escape(dirLabel) + '">' + dirIcon + "</span>" +
+      "</span>" +
+      pending +
       "</div>" +
-      (state.phase === "drawn" && !state.over
-        ? canSeeActiveHand()
-          ? '<div class="uno-drawn-hint ' + (drawnPlayable ? "ok" : "wait") + '">' +
-            (drawn ? "البطاقة المسحوبة: " : "") +
-            (drawn ? "<strong>" + U.escape(cardLabel(drawn)) + "</strong>" : "لا توجد بطاقة مسحوبة") +
-            "<small>" + (drawnPlayable ? "قابلة للعب — انقرها في يدك أو أنهِ الدور." : "غير مطابقة — أنهِ الدور.") + "</small></div>"
-          : '<div class="uno-drawn-hint wait"><strong>اللاعب يختار من يده</strong><small>أوراقه مخفية عن المشاهدين.</small></div>'
-        : "") +
+      '<div class="uno-pile uno-pile-draw">' +
+      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب — ' + state.deck.length + ' بطاقة متبقية"' + (canDrawNow() ? "" : " disabled") + ">" +
+      '<span class="uno-back-oval" aria-hidden="true"><b>أونو</b></span>' +
+      '<span class="uno-back-shine" aria-hidden="true"></span>' +
+      "</button>" +
+      '<span class="uno-pile-label">السحب <b>' + state.deck.length + "</b></span>" +
+      "</div>" +
+      '<div class="uno-pile uno-pile-discard">' +
+      '<div class="uno-discard-stack">' +
+      (top ? cardHTML(top, { discard: true, piece: "uno-top-" + top.id, enter: "deal" }) : "") +
+      "</div>" +
+      '<span class="uno-pile-label">المكشوفة <b>' + state.discard.length + "</b></span>" +
+      "</div>" +
+      "</div>" +
       "</div>"
     );
   }
 
   function actionsHTML() {
-    const canDraw = canDrawNow();
-    const canPass = !state.over && state.phase === "drawn";
-    const hint = state.over
-      ? "انتهت الجولة. ابدأ لعبة جديدة من زر «لعبة جديدة»."
-      : !state.handRevealed
-        ? "أظهر يدك أولًا من لوحة «أوراقك» لتتمكن من اللعب أو السحب."
-        : state.phase === "drawn"
-          ? "بعد السحب يمكنك لعب البطاقة المسحوبة فقط، أو إنهاء الدور."
-          : "طابق اللون الحالي أو الرقم أو رمز البطاقة. إن لم تملك بطاقة مناسبة فاسحب واحدة.";
-    return (
-      '<div class="uno-panel uno-actions">' +
-      '<span class="uno-kicker">أوامر الدور</span>' +
-      '<button type="button" class="bg-btn primary" data-act="draw"' + (canDraw ? "" : " disabled") + '><span>🂠 اسحب بطاقة</span></button>' +
-      '<button type="button" class="bg-btn" data-act="pass"' + (canPass ? "" : " disabled") + '><span>⏭ أنهِ الدور</span></button>' +
-      '<p class="uno-hint">' + U.escape(hint) + "</p>" +
-      "</div>"
-    );
+    const local = !isOnline();
+    const canAct = local
+      ? !AI.isCpu(state.players[state.current])
+      : viewerIndex() === state.current;
+    if (state.over) return "";
+    if (state.phase === "challenge" && canAct) {
+      return (
+        '<div class="uno-actions">' +
+        '<button type="button" class="bg-btn small primary" data-act="challenge"><span>🎯 تحدَّ +4</span></button>' +
+        '<button type="button" class="bg-btn small" data-act="accept4"><span>🂠 اقبل واسحب ٤</span></button>' +
+        "</div>"
+      );
+    }
+    if (state.phase === "roundover" && (local || viewerIndex() === state.current)) {
+      return (
+        '<div class="uno-actions">' +
+        '<button type="button" class="bg-btn small primary" data-act="next-round"><span>🔄 الجولة التالية</span></button>' +
+        "</div>"
+      );
+    }
+    if (state.phase === "drawn" && canAct) {
+      return (
+        '<div class="uno-actions">' +
+        '<button type="button" class="bg-btn small" data-act="pass"><span>⏭ أنهِ الدور</span></button>' +
+        "</div>"
+      );
+    }
+    return "";
+  }
+
+  /** متغيرات مروحة اليد: إزاحة أفقية، قوس رأسي، وزاوية دوران لكل بطاقة. */
+  function fanStyle(index, total) {
+    const mid = (total - 1) / 2;
+    const d = index - mid;
+    const step = total > 1 ? Math.min(12, 48 / (total - 1)) : 0;
+    const gap = total > 9 ? 0.5 : total > 7 ? 0.55 : 0.62;
+    const x = d * gap;
+    const y = Math.abs(d) * 0.075;
+    return "--fan-x:calc(var(--cw) * " + x.toFixed(3) + ");" +
+      "--fan-y:calc(var(--cw) * " + y.toFixed(3) + ");" +
+      "--rot:" + (d * step).toFixed(2) + "deg;--z:" + (10 + index);
   }
 
   function handHTML() {
     const player = viewerPlayer();
     if (!player) {
-      return '<p class="uno-empty">أنت مشاهد — لا تُعرض أوراق اللاعبين السرّية على هذا الجهاز.</p>';
+      return (
+        '<div class="uno-hand-dock is-spectator">' +
+        '<p class="uno-empty">👁 وضع المشاهدة — أوراق اللاعبين مخفية.</p>' +
+        "</div>"
+      );
     }
+    const canHide = !!BG.prefs.hideSecrets && !isOnline();
+    const revealed = !!state.handRevealed;
+    const toggle = canHide
+      ? '<button type="button" class="bg-btn small secret-toggle uno-secret-toggle" data-act="toggle-hand" aria-pressed="' +
+        (revealed ? "true" : "false") + '"><span>' + (revealed ? "🙈 إخفاء" : "👁 إظهار") + "</span></button>"
+      : "";
+    const actionRow = actionsHTML();
+    const tools = actionRow ? '<div class="uno-hand-tools">' + actionRow + "</div>" : "";
+
+    if (!revealed) {
+      const veils = Math.max(3, Math.min(player.hand.length || 3, 6));
+      const maxDrop = ((veils - 1) / 2) * 0.075;
+      const veil = Array.from({ length: veils }, (_, index) =>
+        '<span class="uno-card uno-card-back is-hand-veil" style="' + fanStyle(index, veils) + '"></span>'
+      ).join("");
+      return (
+        '<div class="uno-hand-dock is-veiled">' +
+        '<div class="uno-hand-meta"><span>' + U.escape(player.name) + "</span><b>يدك مخفية</b>" + toggle + "</div>" +
+        '<div class="uno-hand uno-hand-veiled" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')" aria-hidden="true">' + veil + "</div>" +
+        '<p class="uno-hand-hint">أظهر يدك لتتمكن من اللعب أو السحب.</p>' +
+        tools +
+        "</div>"
+      );
+    }
+
     if (!player.hand.length) {
-      return '<p class="uno-empty">لا بطاقات في يدك — انتهت الجولة.</p>';
+      return (
+        '<div class="uno-hand-dock">' +
+        '<div class="uno-hand-meta"><b>لا بطاقات في يدك</b>' + toggle + "</div>" +
+        tools +
+        "</div>"
+      );
     }
+
     const cards = sortHand(player.hand);
+    const active = player.index === state.current && !state.over;
     const playable = cards.filter((card) => isPlayable(card, player.index)).length;
-    return (
-      '<div class="uno-hand-meta"><span>' + cards.length + " بطاقة</span><b>" + playable + " قابلة للعب</b>" +
-      (state.drawnCard ? '<span class="uno-hand-drawn">المسحوبة مميزة بإطار</span>' : "") + "</div>" +
-      '<div class="uno-hand">' +
-      cards.map((card) => cardHTML(card, {
+    const size = cards.length > 9 ? " is-crowded" : cards.length > 7 ? " is-tight" : "";
+    const maxDrop = ((cards.length - 1) / 2) * 0.075;
+    const drawn = state.drawnCard && canSeeActiveHand() ? cards.find((card) => card.id === state.drawnCard) : null;
+    const status = state.over
+      ? '<span class="uno-hand-drawn">انتهت المباراة</span>'
+      : active
+        ? state.phase === "challenge"
+          ? '<span class="uno-hand-drawn">اختر التحدي أو القبول</span>'
+          : state.phase === "drawn"
+            ? '<span class="uno-hand-drawn">' +
+              (drawn ? U.escape(cardLabel(drawn)) + (matches(drawn) ? " · قابلة للعب" : " · غير مطابقة") : "بعد السحب") +
+              "</span>"
+            : "<b>" + playable + " قابلة للعب</b>"
+        : '<span class="uno-hand-drawn">' + (AI.isCpu(state.players[state.current]) ? "دور الكمبيوتر" : "بانتظار دورك") + "</span>";
+    const cardsHTML = cards.map((card, index) => {
+      return cardHTML(card, {
         piece: "uno-hand-" + card.id,
         enter: "deal",
         hand: true,
         blocked: !isPlayable(card, player.index),
         drawn: card.id === state.drawnCard,
-      })).join("") +
-      "</div>" +
-      '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة. البرّية تُلعب دائمًا وتغيّر اللون.</p>'
-    );
-  }
-
-  function sideHTML() {
+        style: fanStyle(index, cards.length),
+      });
+    }).join("");
     return (
-      turnHTML() +
-      actionsHTML() +
-      '<div class="uno-notice">' + U.escape(state.notice) + "</div>" +
-      '<div class="uno-panel uno-players"><span class="uno-kicker">اللاعبون</span>' + playersHTML() + "</div>" +
-      '<div class="uno-panel uno-legend">' +
-      '<span class="uno-kicker">كيف تلعب</span>' +
-      '<div class="uno-legend-row"><b>🎨</b><span>طابق اللون أو الرقم أو رمز البطاقة. البرّية تُلعب على أي بطاقة.</span></div>' +
-      '<div class="uno-legend-row"><b>⊘</b><span>تخطٍّ يمنع اللاعب التالي، وعكس يقلب اتجاه اللعب.</span></div>' +
-      '<div class="uno-legend-row"><b>+2</b><span>البطاقات العقابية تُنقل الدور بعد أن يسحب الخصم بطاقاته.</span></div>' +
-      '<div class="uno-legend-row"><b>🗣</b><span>عند بقاء بطاقة واحدة يُعلن «أونو!» تلقائيًا. أول من يفرغ يفوز.</span></div>' +
+      '<div class="uno-hand-dock">' +
+      '<div class="uno-hand-meta"><span>' + cards.length + " بطاقة</span>" + status + toggle + "</div>" +
+      '<div class="uno-hand' + size + '" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')">' + cardsHTML + "</div>" +
+      '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة · البرّية تلعب دائمًا.</p>' +
+      tools +
       "</div>"
     );
   }
 
+  /* ------------------------------ حركة الأوراق ------------------------------ */
+
+  /* لقطة من الحالة عند آخر رسم، ونقارنها بالحالة الجديدة: إن تغيّرت الورقة العليا طارت ورقة من مصدرها،
+     وإن زاد عدد أوراق لاعب طارت أوراق من كومة السحب. هذا يعمل للاعب والكمبيوتر والأونلاين
+     دون أن يؤخّر شيئًا من منطق اللعبة. */
+  let lastSnap = null;
+
+  function fxSnapshot() {
+    const viewer = viewerPlayer();
+    const top = topCard();
+    return {
+      round: state.round,
+      top: top ? top.id : null,
+      counts: state.players.map((player) => player.hand.length),
+      mine: viewer ? viewer.hand.map((card) => card.id) : [],
+      mineIndex: viewer ? viewer.index : -1,
+    };
+  }
+
+  /* تُستدعى قبل استبدال الـ DOM القديم حتى يمكن التقاط ورقة اللاعب من يده */
+  function planFlights(snap) {
+    const jobs = [];
+    if (!FX || !FX.cardFlight || !FX.motionEnabled() || !rootRef) return jobs;
+    const prev = lastSnap;
+    if (!prev || prev.round !== snap.round) {
+      if (state.turn <= 1) jobs.push({ kind: "deal" });
+      return jobs;
+    }
+    let who = -1;
+    if (snap.top && snap.top !== prev.top) {
+      snap.counts.forEach((count, i) => { if (count < prev.counts[i]) who = i; });
+      if (who >= 0) {
+        const fromHand = who === snap.mineIndex && prev.mineIndex === who
+          ? rootRef.querySelector('[data-card="' + snap.top + '"]')
+          : null;
+        const seat = rootRef.querySelector('[data-seat="' + who + '"]');
+        if (fromHand) jobs.push({ kind: "play", flight: FX.cardFlight(fromHand), face: "source" });
+        else if (seat) jobs.push({ kind: "play", flight: FX.cardFlight(seat, { center: true }), face: "target" });
+      }
+    }
+    snap.counts.forEach((count, i) => {
+      const gained = count - prev.counts[i] + (i === who ? 1 : 0);
+      if (gained <= 0) return;
+      const ids = i === snap.mineIndex && prev.mineIndex === i
+        ? snap.mine.filter((id) => prev.mine.indexOf(id) < 0)
+        : [];
+      jobs.push({ kind: "draw", player: i, count: Math.min(gained, 5), ids });
+    });
+    return jobs;
+  }
+
+  /* تُستدعى بعد بناء الـ DOM الجديد لتطير الأوراق إلى مواضعها النهائية */
+  function runFlights(jobs) {
+    if (!jobs.length || !rootRef) return;
+    const deck = rootRef.querySelector(".uno-card-back");
+    const seats = Array.prototype.slice.call(rootRef.querySelectorAll(".uno-seat"));
+    const hand = rootRef.querySelector(".uno-hand");
+    jobs.forEach((job) => {
+      if (job.kind === "deal") {
+        if (!deck) return;
+        const targets = seats.concat(hand ? [hand] : []);
+        if (!targets.length) return;
+        const rounds = Math.min(3, Math.max(1, Math.ceil(12 / targets.length)));
+        for (let r = 0; r < rounds; r++) {
+          targets.forEach((target, i) => {
+            FX.cardFlight(deck).land(target, { mode: "point", delay: (r * targets.length + i) * 75, duration: 420 });
+          });
+        }
+      } else if (job.kind === "play") {
+        const discard = rootRef.querySelector(".uno-card.is-discard");
+        if (discard) job.flight.land(discard, { face: job.face, onDone: () => { if (FX.pop) FX.pop(discard); } });
+      } else if (job.kind === "draw" && deck) {
+        for (let k = 0; k < job.count; k++) {
+          const own = job.ids[k] ? rootRef.querySelector('[data-card="' + job.ids[k] + '"]') : null;
+          const target = own || rootRef.querySelector('[data-seat="' + job.player + '"]') || hand;
+          if (!target) continue;
+          FX.cardFlight(deck).land(target, own ? { delay: k * 110 } : { mode: "point", delay: k * 110 });
+        }
+      }
+    });
+  }
+
   function render() {
     if (!rootRef || !state) return;
-    const wrap = document.createElement("div");
-    wrap.className = "uno-layout";
-
-    const main = document.createElement("div");
-    main.className = "uno-main";
-
-    const board = document.createElement("div");
-    board.className = "uno-board-wrap";
-    board.innerHTML =
-      '<div class="board-head">' +
-      '<span class="board-head-icon"><svg class="ic" aria-hidden="true"><use href="#g-uno"/></svg></span>' +
-      '<div class="board-head-copy"><span class="board-head-kicker">طاولة سريعة</span><strong>١٠٨ بطاقات · ٤ ألوان</strong></div>' +
-      '<span class="board-head-hint">طابق اللون أو الرقم أو الرمز · البرّية تغيّر اللون · أونو عند البطاقة الأخيرة</span>' +
-      "</div>" + tableHTML();
-    main.appendChild(board);
-
-    const player = viewerPlayer() || cur();
-    if (viewerPlayer()) {
-      const secret = BG.secretPanel({
-        title: "🃏 أوراق " + player.name,
-        owner: player.name,
-        hint: "يدك سرّية. أظهرها فقط في دورك، ثم أخفها قبل تمرير الجهاز.",
-        open: state.handRevealed,
-        autoKey: isOnline() ? "uno:" + viewerIndex() + ":" + state.current : "",
-        onToggle(visible) {
-          state.handRevealed = visible;
-          render();
-        },
-        render() {
-          return handHTML();
-        },
-      });
-      main.appendChild(secret.el);
-    } else {
-      const watch = document.createElement("div");
-      watch.className = "uno-panel uno-watch";
-      watch.innerHTML =
-        '<span class="uno-kicker">👁 وضع المشاهدة</span>' +
-        '<p class="uno-hand-hint">تتابع الطاولة مباشرة. تبقى أوراق كل اللاعبين مخفية، ويُفتح مقعدك عند دورك.</p>';
-      main.appendChild(watch);
-    }
-
-    const side = document.createElement("aside");
-    side.className = "uno-side";
-    side.innerHTML = sideHTML();
-
-    wrap.appendChild(main);
-    wrap.appendChild(side);
+    const player = cur();
+    const stage = document.createElement("div");
+    stage.className = "uno-stage" + (state.over ? " is-over" : "");
+    stage.style.setProperty("--uc", COLORS[state.color].hex);
+    stage.style.setProperty("--pc", player ? player.color : PCOLORS[0]);
+    stage.innerHTML =
+      '<p class="uno-notice" role="status" aria-live="polite">' + U.escape(state.notice) + "</p>" +
+      tableHTML() +
+      handHTML();
+    const snap = fxSnapshot();
+    const jobs = planFlights(snap);
     rootRef.innerHTML = "";
-    rootRef.appendChild(wrap);
+    rootRef.appendChild(stage);
+    lastSnap = snap;
+    runFlights(jobs);
     syncCpu();
   }
 
   /* ------------------------------ الأحداث ------------------------------ */
 
+  function toggleHand() {
+    if (!state) return;
+    state.handRevealed = !state.handRevealed;
+    if (FX) FX.sound(state.handRevealed ? "card" : "pass");
+    render();
+  }
+
   function handleClick(event) {
-    if (state && !state.over && AI.isCpu(cur())) return;
+    const action = event.target.closest("[data-act]");
+    const act = action ? action.getAttribute("data-act") : "";
+    if (act === "toggle-hand") {
+      toggleHand();
+      return;
+    }
+    if (state && !state.over && state.phase !== "roundover" && AI.isCpu(cur())) return;
     if (isOnline() && viewerIndex() !== state.current) return;
     const card = event.target.closest("[data-card]");
     if (card) {
       handleCard(card.getAttribute("data-card"));
       return;
     }
-    const action = event.target.closest("[data-act]");
     if (!action) return;
-    const act = action.getAttribute("data-act");
     if (act === "draw") drawCard();
     else if (act === "pass") passTurn();
+    else if (act === "challenge") resolveChallenge(true);
+    else if (act === "accept4") resolveChallenge(false);
+    else if (act === "next-round") startNextRound();
   }
 
   /* ------------------------------ التسجيل ------------------------------ */
@@ -798,27 +1192,20 @@
 
     options: {
       hint: "خيارات قوانين إضافية. يمكن تخصيصها قبل بدء المباراة.",
-      defaults: { autoReveal: null, drawUntilPlayable: false, stackDraw: false },
+      defaults: { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true },
       fields: [
-        {
-          key: "autoReveal",
-          label: "المعلومات السرية (لعب جماعي)",
-          type: "seg",
-          choices: [
-            { value: null, label: "حسب الإعدادات" },
-            { value: true, label: "إظهار تلقائي" },
-            { value: false, label: "إخفاء تلقائي" },
-          ],
-          hint: "«حسب الإعدادات» يتبع خيار المعلومات السرية في نافذة الإعدادات الرئيسية. الإظهار التلقائي يفتح يدك عند دورك مع زر للإخفاء.",
-        },
-        { key: "drawUntilPlayable", label: "سحب حتى الحصول على بطاقة قابلة للعب", type: "toggle", hint: "سحب بطاقات حتى الحصول على بطاقة قابلة للعب." },
-        { key: "stackDraw", label: "تكديس +2/+4", type: "toggle", hint: "السماح بتكديس +2 على +2 و+4 على +4." },
+        { key: "matchTo500", label: "مباراة كاملة حتى 500 نقطة", type: "toggle", hint: "جولات متتالية حتى يبلغ أحد اللاعبين 500 نقطة، كما في القواعد الرسمية." },
+        { key: "challengeWild4", label: "السماح بتحدي بطاقة +4", type: "toggle", hint: "المستهدف يقرر التحدي أو القبول؛ النجاح يعاقب صاحب البطاقة." },
+        { key: "drawUntilPlayable", label: "سحب حتى الحصول على بطاقة قابلة للعب", type: "toggle", hint: "قاعدة منزلية: السحب يستمر حتى تظهر بطاقة قابلة للعب." },
+        { key: "stackDraw", label: "تكديس +2/+4", type: "toggle", hint: "قاعدة منزلية: السماح بتكديس +2 على +2 و+4 على +4." },
       ],
       summary(options) {
-        const parts = [BG.autoRevealLabel(options.autoReveal)];
+        const parts = [];
+        if (options.matchTo500 !== false) parts.push("حتى 500 نقطة");
+        if (options.challengeWild4 !== false) parts.push("تحدي +4");
         if (options.drawUntilPlayable) parts.push("سحب متكرر");
         if (options.stackDraw) parts.push("تكديس +2/+4");
-        return parts.join(", ");
+        return parts.join(", ") || "القواعد القياسية";
       },
     },
     rules: {
@@ -832,7 +1219,7 @@
       ],
       setup: [
         "تُخلط البطاقات الـ108 جيدًا وتُوزع ٧ بطاقات لكل لاعب، وتبقى البطاقات الأخرى في كومة السحب.",
-        "تُكشف البطاقة العليا لتكون أول بطاقة مكشوفة، ويصبح لونها هو اللون الحالي. في النسخة الرقمية تُدار البطاقات غير الرقمية إلى أسفل الكومة حتى تظهر بطاقة رقم نظيفة.",
+        "تُكشف البطاقة العليا لتكون أول بطاقة مكشوفة. تُطبَّق بطاقات الحركة في البداية وفق القواعد الرسمية: +2 يسحبها اللاعب الأول ويُتخطّى، والتخطي يتخطّاه، والعكس يقلب الاتجاه، والبرّية يختار لها اللاعب الأول لونًا. بطاقة +4 الأولى تعود إلى الكومة وتُسحب بدلها بطاقة أخرى.",
         "يبدأ اللاعب الأول وفق ترتيب اللاعبين، ويكون اتجاه اللعب في البداية مع عقارب الساعة.",
         "لا يرى أي لاعب بطاقات الآخرين. كل لاعب يظهر يده فقط عند دوره ثم يخفيها.",
       ],
@@ -841,19 +1228,19 @@
         "<strong>البطاقات الرقمية:</strong> من ٠ إلى ٩. يمكن لعب الرقم نفسه بلون مختلف ما دام مطابقًا للرقم المكشوف، أو أي رقم من اللون الحالي.",
         "<strong>تخطٍّ (⊘):</strong> يخسر اللاعب التالي دوره كاملًا. مع لاعبين اثنين يعود الدور إليك مباشرة.",
         "<strong>عكس (⇄):</strong> يقلب اتجاه اللعب. مع لاعبين اثنين يعمل كتخطٍّ، فيلعب صاحب البطاقة مرة أخرى.",
-        "<strong>+2:</strong> يسحب اللاعب التالي بطاقتين ويخسر دوره. لا تُراكم بطاقات +2 فوق بعضها في هذه النسخة.",
+        "<strong>+2:</strong> يسحب اللاعب التالي بطاقتين ويخسر دوره. لا تُراكم بطاقات +2 فوق بعضها في القواعد الرسمية (التكديس قاعدة منزلية اختيارية).",
         "<strong>برّية (★):</strong> تُلعب على أي بطاقة، ويختار لاعبها اللون الجديد من الألوان الأربعة. لا يمكن ردّها ببطاقة عادية.",
-        "<strong>برّية +4:</strong> تُلعب على أي بطاقة، ويختار لاعبها اللون الجديد، ثم يسحب اللاعب التالي أربع بطاقات ويخسر دوره. لا يوجد تحدي قانوني للبطاقة في النسخة الرقمية.",
+        "<strong>برّية +4:</strong> تُلعب على أي بطاقة، ويختار لاعبها اللون الجديد. يحق للاعب التالي أن يتحدى: إن كان صاحب البطاقة يملك لونًا مطابقًا للون السابق يسحب هو ٤ بطاقات، وإن فشل التحدي يسحب المتحدّي ٦ بطاقات (٤ + عقوبة ٢) ويخسر دوره. القبول يعني سحب ٤ بطاقات فقط وخسارة الدور.",
         "<strong>السحب:</strong> إن لم تملك بطاقة مطابقة، اسحب بطاقة واحدة. إن كانت قابلة للعب يمكنك لعبها فورًا، وإلا فأنهِ دورك. لا يُسمح بسحب أكثر من بطاقة في الدور نفسه.",
         "<strong>أونو:</strong> عند بقاء بطاقة واحدة في يدك يجب أن تعلن «أونو!». في النسخة الرقمية يُعلن ذلك تلقائيًا ويظهر تنبيه للجميع.",
         "<strong>نفاد كومة السحب:</strong> تُخلط البطاقات المكشوفة ما عدا البطاقة العليا لتشكيل كومة سحب جديدة، ثم يستمر اللعب.",
       ],
-      winning: "يفوز أول لاعب يتخلّص من كل بطاقاته. تُحسب نقاط الجولة للفائز من أيدي الخصوم: البطاقات الرقمية بقيمتها، وبطاقات تخطٍّ وعكس و+2 بعشرين نقطة لكل بطاقة، والبرّية والبرّية +4 بخمسين نقطة. النسخة الحالية تلعب جولة واحدة وتعلن النقاط في نهاية الجولة.",
+      winning: "يفوز أول لاعب يتخلّص من كل بطاقاته في الجولة. تُحسب نقاط الجولة للفائز من أيدي الخصوم: البطاقات الرقمية بقيمتها، وبطاقات تخطٍّ وعكس و+2 بعشرين نقطة لكل بطاقة، والبرّية والبرّية +4 بخمسين نقطة. تُلعب جولات متتالية حتى يبلغ أحد اللاعبين 500 نقطة (أو حتى نهاية الجولة الواحدة إذا عُطّل الخيار).",
       notes: [
-        "النسخة الرقمية تلعب جولة واحدة، وتُظهر مجموع نقاط أيدي الخصوم للفائز بدل الاستمرار حتى هدف نقاط محدد.",
-        "لا تُراكم بطاقات +2 أو +4: كل بطاقة عقابية تُطبّق على اللاعب التالي فقط.",
-        "بطاقة +4 لا تخضع لقاعدة التحدي؛ يمكن لعبها حتى لو كان لدى اللاعب لون مطابق.",
-        "أول بطاقة مكشوفة تكون رقمًا دائمًا لتبسيط البداية، بدل تطبيق تأثير البطاقات الخاصة في أول دور.",
+        "الهدف الرسمي 500 نقطة عبر جولات متتالية؛ الفائز بالجولة يبدأ الجولة التالية من الجهة التالية له.",
+        "لا تُراكم بطاقات +2 أو +4 افتراضيًا: كل بطاقة عقابية تُطبّق على اللاعب التالي فقط. التكديس قاعدة منزلية اختيارية.",
+        "بطاقة +4 قابلة للتحدي افتراضيًا: يتحقق التحدي من وجود لون مطابق في يد صاحب البطاقة وقت لعبها.",
+        "أول بطاقة مكشوفة تُطبَّق قواعدها الرسمية، بما فيها +2 والتخطي والعكس والبرّية، وتُعاد +4 إلى الكومة.",
         "إعلان «أونو» تلقائي عند بقاء بطاقة واحدة؛ لا توجد عقوبة نسيان في اللعب المحلي.",
         "يد اللاعب الحالي مخفية حتى يضغط «إظهار»، وتُخفى تلقائيًا عند انتقال الدور.",
       ],
@@ -870,23 +1257,27 @@
         type: player.type === "cpu" ? "cpu" : "human",
         level: AI.level(player.level),
         isCpu: AI.isCpu(player),
-        color: PCOLORS[index % PCOLORS.length],
+        color: player.profileColor || PCOLORS[index % PCOLORS.length],
         hand: [],
       }));
 
-      const deck = U.shuffle(buildDeck());
       state = {
         players,
-        deck,
+        deck: [],
         discard: [],
         current: 0,
         dir: 1,
         turn: 1,
+        round: 1,
+        roundOver: false,
+        roundPoints: 0,
+        scores: players.map(() => 0),
         color: "red",
         phase: "play",
         drawnCard: null,
-        handRevealed: isOnline() && autoRevealEnabled(),
+        handRevealed: !BG.prefs.hideSecrets || isOnline(),
         pendingDraw: 0,
+        challenge: null,
         lastCard: null,
         notice: "",
         over: false,
@@ -894,29 +1285,12 @@
         gained: 0,
       };
 
-      for (let round = 0; round < 7; round++) {
-        players.forEach((player) => { player.hand.push(state.deck.shift()); });
-      }
-
-      let guard = state.deck.length;
-      while (guard-- > 0 && state.deck.length) {
-        const card = state.deck.shift();
-        if (card.type === "number") {
-          state.discard.push(card);
-          state.color = card.color;
-          break;
-        }
-        state.deck.push(card);
-      }
-      if (!state.discard.length) {
-        const card = state.deck.shift();
-        state.discard.push(card);
-        state.color = card.color === "wild" ? "red" : card.color;
-      }
-
-      state.notice = "دور " + players[0].name + " — أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.";
+      lastSnap = null;
+      const firstCard = newDeal(0);
+      state.notice = "دور " + players[state.current].name + " — " +
+        (state.handRevealed ? "العب بطاقة مطابقة أو اسحب بطاقة." : "أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.");
       apiRef.log(
-        "بدأت أونو — " + players.length + " لاعبين، ٧ بطاقات لكل لاعب. البطاقة المكشوفة: " + U.escape(cardLabel(topCard())) + ".",
+        "بدأت أونو — " + players.length + " لاعبين، ٧ بطاقات لكل لاعب. البطاقة المكشوفة: " + U.escape(cardLabel(firstCard || topCard())) + ".",
         "accent"
       );
       if (FX) FX.sound("shuffle");
@@ -926,7 +1300,7 @@
         window.__bgDebug = {
           get state() { return state; },
           get players() { return state.players; },
-          render, playCard, drawCard, passTurn, endGame, setTurnNotice,
+          render, playCard, drawCard, passTurn, endGame, startNextRound, resolveChallenge, newDeal, setTurnNotice,
           topCard, buildDeck, cardLabel, cardPoints, matches, sortHand,
           isPlayable: (cardId) => {
             const card = cur().hand.find((item) => item.id === cardId);
@@ -946,11 +1320,15 @@
           if (!data) return;
           BG.closeDialogs();
           state = BG.netCodec.decode(data);
-          state.handRevealed = isOnline() && autoRevealEnabled();
-          state.pendingDraw = 0;
+          state.handRevealed = !BG.prefs.hideSecrets || isOnline();
+          state.pendingDraw = Number(state.pendingDraw) || 0;
+          state.challenge = state.challenge || null;
+          state.round = state.round || 1;
+          state.roundOver = !!state.roundOver;
           state.players.forEach((player) => {
             player.hand = Array.isArray(player.hand) ? player.hand : [];
           });
+          state.scores = Array.isArray(state.scores) ? state.scores : state.players.map(() => 0);
           state.deck = Array.isArray(state.deck) ? state.deck : [];
           state.discard = Array.isArray(state.discard) ? state.discard : [];
           render();
@@ -963,11 +1341,12 @@
         },
         netResume() {
           if (!state) return;
-          state.handRevealed = isOnline() && autoRevealEnabled();
-          state.pendingDraw = 0;
+          state.handRevealed = !BG.prefs.hideSecrets || isOnline();
           render();
         },
         destroy() {
+          if (FX && FX.cancelFlights) FX.cancelFlights();
+          lastSnap = null;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
           if (rootRef) rootRef.removeEventListener("click", handleClick);

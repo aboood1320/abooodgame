@@ -216,15 +216,20 @@
     return { dialog, close, promise, body, foot };
   };
 
-  BG.confirm = function (title, body, yesLabel, noLabel) {
-    return BG.openDialog({
+  BG.confirm = function (title, body, yesLabel, noLabel, options) {
+    const opts = options || {};
+    const dlg = BG.openDialog({
       title,
       body: typeof body === "string" ? "<p>" + body + "</p>" : body,
       actions: [
         { label: noLabel || "إلغاء", value: "no" },
         { label: yesLabel || "تأكيد", value: "yes", primary: true },
       ],
-    }).promise.then((value) => value === "yes");
+      className: opts.className || "",
+    });
+    // حوارات الشبكة يجب ألا تختفي عند وصول لقطة جديدة قبل أن يجيب اللاعب.
+    if (opts.keep) dlg.dialog.setAttribute("data-sync-keep", "1");
+    return dlg.promise.then((value) => value === "yes");
   };
 
   BG.alert = function (title, body, label) {
@@ -321,7 +326,8 @@
   });
 
   /**
-   * لوحة معلومات مخفية تلقائيًا. لا تضع المحتوى في الصفحة إلا بعد الضغط على «إظهار».
+   * لوحة معلومات سرّية. عند تفعيل «إخفاء المعلومات السرية» من الإعدادات الرئيسية
+   * تظهر أزرار إظهار/إخفاء. وعند تعطيله تُعرض المعلومات مباشرة بلا أي زر إخفاء.
    * @param {{title:string, hint?:string, owner?:string, render:Function, open?:boolean, autoKey?:string}} opts
    */
   BG.secretPanel = function (opts) {
@@ -332,7 +338,12 @@
         BG.el("strong", { class: "secret-title", text: opts.title || "معلوماتك السرّية" }),
         BG.el("span", { class: "secret-owner", text: opts.owner || "" }),
       ]),
-      BG.el("button", { type: "button", class: "bg-btn small", text: "👁 إظهار" }),
+      BG.el("button", {
+        type: "button",
+        class: "bg-btn small secret-toggle",
+        text: "👁 إظهار",
+        "aria-expanded": "false",
+      }),
     ]);
     const body = BG.el("div", { class: "secret-body", "aria-live": "polite" });
     const hint = BG.el("p", { class: "secret-hint", text: opts.hint || "المحتوى مخفي. تأكد أن الجهاز أمام صاحبه فقط ثم اضغط «إظهار»." });
@@ -349,13 +360,18 @@
     }
 
     function setVisible(next, silent) {
-      const changed = visible !== !!next;
-      visible = !!next;
+      const canHide = BG.prefs.hideSecrets;
+      const target = canHide ? !!next : true;
+      const changed = visible !== target;
+      visible = target;
       panel.classList.toggle("revealed", visible);
+      panel.classList.toggle("open", visible);
+      panel.classList.toggle("is-static", !canHide);
+      btn.hidden = !canHide;
       btn.textContent = visible ? "🙈 إخفاء" : "👁 إظهار";
       btn.setAttribute("aria-pressed", visible ? "true" : "false");
-      hint.hidden = visible;
-      panel.classList.toggle("open", visible);
+      btn.setAttribute("aria-expanded", visible ? "true" : "false");
+      hint.hidden = visible || !canHide;
       if (visible) render();
       else body.innerHTML = "";
       if (changed && autoKey && !silent) {
@@ -366,8 +382,22 @@
       if (changed && !silent && typeof opts.onToggle === "function") opts.onToggle(visible);
     }
 
+    function onPrefsChange() {
+      if (!panel.isConnected) {
+        document.removeEventListener("bgprefschange", onPrefsChange);
+        return;
+      }
+      // عند تفعيل الإخفاء نبدأ مخفيين، وعند تعطيله نعرض المحتوى مباشرة.
+      if (BG.prefs.hideSecrets) setVisible(false, true);
+      else setVisible(true, true);
+    }
+
     btn.addEventListener("click", () => setVisible(!visible));
-    setVisible(Boolean(opts.open) && (!autoKey || !autoDismissed.has(autoKey)), true);
+    document.addEventListener("bgprefschange", onPrefsChange);
+    setVisible(
+      !BG.prefs.hideSecrets || (Boolean(opts.open) && (!autoKey || !autoDismissed.has(autoKey))),
+      true
+    );
 
     return {
       el: panel,
@@ -377,7 +407,8 @@
       isVisible() { return visible; },
       setOwner(name) {
         head.querySelector(".secret-owner").textContent = name || "";
-        setVisible(false, true);
+        if (BG.prefs.hideSecrets) setVisible(false, true);
+        else render();
       },
       setTitle(title) {
         head.querySelector(".secret-title").textContent = title;
@@ -499,8 +530,10 @@
     },
   });
 
-  BG.closeDialogs = function () {
+  BG.closeDialogs = function (opts) {
+    const keep = opts && typeof opts === "object" ? String(opts.keep || "") : "";
     document.querySelectorAll("dialog[open]").forEach((dialog) => {
+      if (keep && dialog.matches(keep)) return;
       try { dialog.close(""); } catch (err) { /* ignore */ }
       try { dialog.remove(); } catch (err) { /* ignore */ }
     });
@@ -522,37 +555,230 @@
     },
   };
 
+  /* ------------------------------ ملف اللاعب ------------------------------ */
+
+  const PLAYER_PROFILE_KEY = "player-profile.v1";
+  const PLAYER_NAME_MAX = 18;
+  const PLAYER_PROFILE_DEFAULTS = { avatar: "human", color: "#4f86f7", name: "" };
+  const PLAYER_AVATARS = (BG.avatarArt && Array.isArray(BG.avatarArt.list) && BG.avatarArt.list.length)
+    ? BG.avatarArt.list
+    : [
+      { id: "human", name: "إنسان", emoji: "🧑", tint: "#5f8ed6", group: "faces" },
+      { id: "cat", name: "قطة", emoji: "🐱", tint: "#e8a15a", group: "animals" },
+      { id: "dog", name: "كلب", emoji: "🐶", tint: "#d9a568", group: "animals" },
+      { id: "car", name: "سيارة", emoji: "🚗", tint: "#6fb2de", group: "world" },
+      { id: "alien", name: "فضائي", emoji: "👽", tint: "#7fd6a4", group: "world" },
+      { id: "rabbit", name: "أرنب", emoji: "🐰", tint: "#f0e8df", group: "animals" },
+      { id: "fox", name: "ثعلب", emoji: "🦊", tint: "#e88445", group: "animals" },
+      { id: "robot", name: "روبوت", emoji: "🤖", tint: "#75b8c9", group: "world" },
+      { id: "dinosaur", name: "ديناصور", emoji: "🦖", tint: "#73c283", group: "animals" },
+      { id: "rocket", name: "مركبة فضائية", emoji: "🚀", tint: "#7d9fe0", group: "world" },
+      { id: "panda", name: "باندا", emoji: "🐼", tint: "#a8b6c2", group: "animals" },
+      { id: "unicorn", name: "وحيد القرن", emoji: "🦄", tint: "#cbb6ea", group: "animals" },
+    ];
+  const PLAYER_COLORS = [
+    { name: "أزرق", value: "#4f86f7" },
+    { name: "مرجاني", value: "#e76f51" },
+    { name: "فيروزي", value: "#2a9d8f" },
+    { name: "ذهبي", value: "#e9c46a" },
+    { name: "بنفسجي", value: "#9b5de5" },
+    { name: "وردي", value: "#f15bb5" },
+    { name: "أخضر", value: "#70a288" },
+    { name: "برتقالي", value: "#f77f00" },
+    { name: "رمادي مزرق", value: "#577590" },
+    { name: "أحمر", value: "#ef476f" },
+    { name: "سماوي", value: "#00b4d8" },
+    { name: "بني", value: "#8d6e63" },
+  ];
+  const PLAYER_AVATAR_GROUPS = [
+    { id: "all", name: "الكل" },
+    { id: "faces", name: "وجوه" },
+    { id: "animals", name: "حيوانات" },
+    { id: "world", name: "عوالم" },
+  ];
+  const AVATAR_GROUP_BY_ID = {
+    human: "faces", astronaut: "faces", wizard: "faces", pirate: "faces", ninja: "faces",
+    king: "faces", knight: "faces", ghost: "faces", vampire: "faces", zombie: "faces",
+    mermaid: "faces", superhero: "faces", snowman: "faces", genie: "faces", elf: "faces",
+    cat: "animals", dog: "animals", fox: "animals", panda: "animals", rabbit: "animals",
+    dinosaur: "animals", unicorn: "animals", penguin: "animals", lion: "animals", tiger: "animals",
+    koala: "animals", bear: "animals", owl: "animals", frog: "animals", dragon: "animals",
+    horse: "animals", sheep: "animals", monkey: "animals", chicken: "animals", fish: "animals",
+    octopus: "animals",
+    robot: "world", alien: "world", car: "world", rocket: "world",
+  };
+
+  function cleanPlayerProfileName(value) {
+    return String(value == null ? "" : value)
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, PLAYER_NAME_MAX);
+  }
+
+  function normalizeHexColor(value) {
+    let color = String(value == null ? "" : value).trim().toLowerCase();
+    if (/^#[0-9a-f]{3}$/.test(color)) {
+      color = "#" + color.slice(1).split("").map((part) => part + part).join("");
+    }
+    return /^#[0-9a-f]{6}$/.test(color) ? color : "";
+  }
+
+  function normalizePlayerProfile(value, fallback) {
+    const source = value && typeof value === "object" ? value : {};
+    const safeFallback = fallback && typeof fallback === "object" ? fallback : {};
+    const avatar = PLAYER_AVATARS.some((item) => item.id === source.avatar)
+      ? source.avatar
+      : PLAYER_AVATARS.some((item) => item.id === safeFallback.avatar) ? safeFallback.avatar : PLAYER_PROFILE_DEFAULTS.avatar;
+    const sourceColor = normalizeHexColor(source.color);
+    const fallbackColor = normalizeHexColor(safeFallback.color);
+    const color = sourceColor || fallbackColor || PLAYER_PROFILE_DEFAULTS.color;
+    const name = cleanPlayerProfileName(source.name) || cleanPlayerProfileName(safeFallback.name);
+    return { avatar, color, name };
+  }
+
+  const playerProfile = (BG.playerProfile = {
+    avatars: PLAYER_AVATARS,
+    avatarInitial: BG.avatarArt && BG.avatarArt.initial ? BG.avatarArt.initial : PLAYER_AVATARS.length,
+    colors: PLAYER_COLORS,
+    groups: PLAYER_AVATAR_GROUPS,
+    nameMax: PLAYER_NAME_MAX,
+    defaults: Object.assign({}, PLAYER_PROFILE_DEFAULTS),
+    roster: [],
+    normalize: normalizePlayerProfile,
+    cleanName: cleanPlayerProfileName,
+    normalizeColor: normalizeHexColor,
+    avatarGroup(value) {
+      const id = value && typeof value === "object" ? value.avatar : value;
+      const avatar = PLAYER_AVATARS.find((item) => item.id === id);
+      return (avatar && avatar.group) || AVATAR_GROUP_BY_ID[id] || "faces";
+    },
+    avatarTint(value) {
+      const id = value && typeof value === "object" ? value.avatar : value;
+      const avatar = PLAYER_AVATARS.find((item) => item.id === id);
+      return avatar && normalizeHexColor(avatar.tint) ? avatar.tint : PLAYER_PROFILE_DEFAULTS.color;
+    },
+    colorName(value) {
+      const color = normalizeHexColor(value) || PLAYER_PROFILE_DEFAULTS.color;
+      const found = PLAYER_COLORS.find((item) => item.value === color);
+      return found ? found.name : "مخصص " + color.toUpperCase();
+    },
+    isCustomColor(value) {
+      const color = normalizeHexColor(value);
+      return !!color && !PLAYER_COLORS.some((item) => item.value === color);
+    },
+    randomize(value) {
+      const base = normalizePlayerProfile(value || this.get());
+      const avatarPool = PLAYER_AVATARS.filter((avatar) => avatar.id !== base.avatar);
+      const colorPool = PLAYER_COLORS.filter((color) => color.value !== base.color);
+      const avatar = avatarPool[Math.floor(Math.random() * avatarPool.length)] || PLAYER_AVATARS[0];
+      const color = colorPool[Math.floor(Math.random() * colorPool.length)] || PLAYER_COLORS[0];
+      return { avatar: avatar.id, color: color.value, name: base.name };
+    },
+    setRoster(players) {
+      this.roster = Array.isArray(players) ? players.slice() : [];
+    },
+    get() {
+      return normalizePlayerProfile(BG.store.get(PLAYER_PROFILE_KEY, {}));
+    },
+    set(value) {
+      const previous = this.get();
+      const next = normalizePlayerProfile(value);
+      if (previous.avatar === next.avatar && previous.color === next.color && previous.name === next.name) return next;
+      BG.store.set(PLAYER_PROFILE_KEY, next);
+      document.dispatchEvent(new CustomEvent("bgprofilechange", {
+        detail: Object.assign({}, next, { previous }),
+      }));
+      return next;
+    },
+    patch(partial) {
+      return this.set(Object.assign({}, this.get(), partial || {}));
+    },
+    reset() {
+      return this.set(Object.assign({}, PLAYER_PROFILE_DEFAULTS));
+    },
+    defaultFor(index, isCpu) {
+      return {
+        avatar: isCpu ? "robot" : "human",
+        color: PLAYER_COLORS[Math.abs(Number(index) || 0) % PLAYER_COLORS.length].value,
+        name: "",
+      };
+    },
+    displayName(value) {
+      const profile = normalizePlayerProfile(value);
+      return profile.name || "لاعب ضيف";
+    },
+    avatarEmoji(value) {
+      const id = value && typeof value === "object" ? value.avatar : value;
+      const avatar = PLAYER_AVATARS.find((item) => item.id === id) || PLAYER_AVATARS[0];
+      return avatar.emoji;
+    },
+    avatarName(value) {
+      const id = value && typeof value === "object" ? value.avatar : value;
+      const avatar = PLAYER_AVATARS.find((item) => item.id === id) || PLAYER_AVATARS[0];
+      return avatar.name;
+    },
+    avatarSVG(value, extraClass) {
+      if (BG.avatarArt && BG.avatarArt.render) return BG.avatarArt.render(value, extraClass);
+      return '<span class="avatar-emoji" aria-hidden="true">' + U.escape(playerProfile.avatarEmoji(value)) + "</span>";
+    },
+    avatarHTML(value, extraClass) {
+      const profile = normalizePlayerProfile(value);
+      const extra = String(extraClass || "").replace(/[^a-z0-9 _-]/gi, "").trim();
+      return '<span class="player-avatar' + (extra ? " " + extra : "") + '" style="--profile-color:' + profile.color + '" aria-hidden="true">' + playerProfile.avatarSVG(profile.avatar) + "</span>";
+    },
+    playerHTML(player, extraClass) {
+      const item = player && typeof player === "object" ? player : {};
+      const seat = this.roster[Number(item.index)] || {};
+      const fallback = playerProfile.defaultFor(item.index, !!(item.isCpu || item.cpu));
+      const stored = normalizePlayerProfile(item.profile || seat.profile || {
+        avatar: item.avatarId || seat.avatarId || fallback.avatar,
+        color: fallback.color,
+      }, fallback);
+      const color = item.profileColor || seat.profileColor || (typeof item.color === "string" ? item.color : item.color && item.color.css) || stored.color;
+      const profile = normalizePlayerProfile({ avatar: stored.avatar, color }, fallback);
+      const extra = ["game-player-avatar", extraClass || ""].join(" ").trim();
+      return playerProfile.avatarHTML(profile, extra);
+    },
+  });
+
+  /* مزامنة ملف اللاعب بين تبويبات الموقع دون إعادة تحميل. */
+  try {
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "bg." + PLAYER_PROFILE_KEY) return;
+      let next = normalizePlayerProfile({});
+      try {
+        next = normalizePlayerProfile(event.newValue ? JSON.parse(event.newValue) : {});
+      } catch (err) { /* تجاهل */ }
+      document.dispatchEvent(new CustomEvent("bgprofilechange", {
+        detail: Object.assign({}, next, { previous: null, external: true }),
+      }));
+    });
+  } catch (err) { /* تجاهل */ }
+
   /* ------------------------------ التفضيلات العامة ------------------------------ */
 
   const PREFS_KEY = "prefs.v1";
-  const PREF_DEFAULTS = { autoReveal: true };
+  const PREF_DEFAULTS = { hideSecrets: false };
   const storedPrefs = BG.store.get(PREFS_KEY, {}) || {};
   const prefs = Object.assign({}, PREF_DEFAULTS, storedPrefs);
-  prefs.autoReveal = prefs.autoReveal !== false;
+  // ترحيل الإعداد القديم: من كان يفضّل الإخفاء التلقائي يبدأ بخاصية الإخفاء مفعّلة.
+  if (!Object.prototype.hasOwnProperty.call(storedPrefs, "hideSecrets")) {
+    prefs.hideSecrets = storedPrefs.autoReveal === false;
+  } else {
+    prefs.hideSecrets = prefs.hideSecrets === true;
+  }
+  delete prefs.autoReveal;
 
   BG.prefs = {
-    get autoReveal() { return prefs.autoReveal !== false; },
-    setAutoReveal(on) {
-      prefs.autoReveal = !!on;
+    get hideSecrets() { return prefs.hideSecrets === true; },
+    setHideSecrets(on) {
+      prefs.hideSecrets = !!on;
       BG.store.set(PREFS_KEY, Object.assign({}, prefs));
       document.dispatchEvent(new CustomEvent("bgprefschange", { detail: Object.assign({}, prefs) }));
-      return prefs.autoReveal;
+      return prefs.hideSecrets;
     },
     get all() { return Object.assign({}, prefs); },
-  };
-
-  /**
-   * يحسم إظهار المعلومات السرية: قيمة اللعبة الصريحة تتقدّم،
-   * وإلا يُستخدم الإعداد العام من نافذة الإعدادات.
-   */
-  BG.autoRevealEnabled = function (override) {
-    if (override === true || override === false) return override;
-    return BG.prefs.autoReveal;
-  };
-
-  BG.autoRevealLabel = function (value) {
-    if (value === true) return "إظهار تلقائي";
-    if (value === false) return "إخفاء تلقائي";
-    return BG.prefs.autoReveal ? "حسب الإعداد العام (إظهار)" : "حسب الإعداد العام (إخفاء)";
   };
 })();

@@ -18,6 +18,8 @@ const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_MESSAGE = 2 * 1024 * 1024;
 const MAX_PEERS = 8;
 const ROOM_TTL = 6 * 60 * 60 * 1000;
+/* إذا انقطع اتصال المضيف نُبقي الغرفة معلّقة فترة قصيرة كي يعود إليها بعد تحديث الصفحة. */
+const HOST_GRACE_MS = 30000;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -42,7 +44,66 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+/* ----------------------------- الوضع المدرسي (HTTP) ----------------------------- */
+
+let relay = null;
+try {
+  const core = require(path.join(__dirname, "..", "netlify", "relay-core.cjs"));
+  relay = core.createRelay(core.memoryStore());
+} catch (err) {
+  console.warn("تعذّر تحميل netlify/relay-core.cjs — الوضع المدرسي معطّل محليًا.");
+}
+
+function handleRelayRequest(req, res) {
+  const send = (status, obj) => {
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+      "Access-Control-Allow-Headers": "content-type",
+    });
+    res.end(JSON.stringify(obj));
+  };
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+      "Access-Control-Allow-Headers": "content-type",
+    });
+    res.end();
+    return undefined;
+  }
+  if (!relay) return send(503, { ok: false, error: "unavailable" });
+  if (req.method !== "POST") return send(200, { ok: true, service: "bg-relay-local" });
+  let size = 0;
+  const chunks = [];
+  req.on("data", (chunk) => {
+    size += chunk.length;
+    if (size > 1_500_000) { req.destroy(); return; }
+    chunks.push(chunk);
+  });
+  req.on("end", async () => {
+    let body = null;
+    try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch (err) { return send(400, { ok: false, error: "bad-json" }); }
+    return send(200, await relay.handle(body));
+  });
+  return undefined;
+}
+
 /* ----------------------------- أدوات عامة ----------------------------- */
+
+function lanAddresses() {
+  const found = [];
+  const nets = os.networkInterfaces();
+  Object.keys(nets).forEach((name) => {
+    (nets[name] || []).forEach((net) => {
+      if (net.family === "IPv4" && !net.internal) found.push(net.address);
+    });
+  });
+  const rank = (ip) => (/^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
+  return found.sort((a, b) => rank(a) - rank(b));
+}
 
 function log(...args) {
   console.log("[" + new Date().toLocaleTimeString("ar-EG", { hour12: false }) + "]", ...args);
@@ -96,6 +157,27 @@ const server = http.createServer((req, res) => {
   if (urlPath === "/health") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptime: Math.round(process.uptime()) }));
+    return;
+  }
+
+  if (urlPath === "/api/relay") {
+    handleRelayRequest(req, res);
+    return;
+  }
+
+  if (urlPath === "/lan-info") {
+    /* عناوين الجهاز على الشبكة المحلية — تُستخدم لبناء رابط دعوة يعمل على أجهزة الآخرين (لا localhost) */
+    const addresses = lanAddresses();
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(JSON.stringify({
+      ok: true,
+      port: PORT,
+      addresses,
+      urls: addresses.map((ip) => "http://" + ip + ":" + PORT + "/board-games/"),
+    }));
     return;
   }
 
@@ -186,28 +268,68 @@ function roomBroadcast(room, payload, exceptId) {
   });
 }
 
-function removePeer(peer, reason) {
+function closeRoom(room, reason, final) {
+  if (!room) return;
+  if (room.hostTimer) {
+    clearTimeout(room.hostTimer);
+    room.hostTimer = null;
+  }
+  room.peers.forEach((other) => {
+    other.room = null;
+    sendJson(other.socket, { t: "room-closed", reason: reason || "أُغلقت الغرفة.", final: !!final });
+  });
+  rooms.delete(room.code);
+  log("أُغلقت الغرفة " + room.code + " (" + (reason || "انتهت") + ")");
+}
+
+/** انقطاع المضيف: نعلّق الغرفة ونبقي الضيوف فيها بانتظار عودته بالرمز نفسه. */
+function suspendRoom(room, peer, reason) {
+  if (!room || room.hostTimer) return;
+  room.suspended = true;
+  room.hostName = peer.name;
+  room.peers.delete(peer.id);
+  peer.room = null;
+  roomBroadcast(room, {
+    t: "host-away",
+    reason: reason || "انقطع اتصال المضيف — جارٍ إعادة الاتصال…",
+    graceMs: HOST_GRACE_MS,
+  });
+  roomBroadcast(room, { t: "peers", peers: peersList(room) });
+  log("عُلّقت الغرفة " + room.code + " بانتظار عودة المضيف");
+  room.hostTimer = setTimeout(() => {
+    room.hostTimer = null;
+    if (!room.suspended) return;
+    closeRoom(room, "لم يعد المضيف إلى الغرفة.", true);
+  }, HOST_GRACE_MS);
+}
+
+function removePeer(peer, reason, options) {
   const room = peer.room ? rooms.get(peer.room) : null;
   if (!room) return;
   const wasHost = room.hostId === peer.id;
+  if (wasHost && !(options && options.final)) {
+    suspendRoom(room, peer, reason);
+    return;
+  }
   room.peers.delete(peer.id);
   peer.room = null;
 
   if (wasHost) {
-    room.peers.forEach((other) => {
-      other.room = null;
-      sendJson(other.socket, { t: "room-closed", reason: reason || "غادر المضيف الغرفة." });
-    });
-    rooms.delete(room.code);
-    log("أُغلقت الغرفة " + room.code + " (غادر المضيف)");
+    closeRoom(room, reason || "غادر المضيف الغرفة.");
+    return;
+  }
+
+  if (room.suspended) {
+    roomBroadcast(room, { t: "peer-left", id: peer.id });
+    roomBroadcast(room, { t: "peers", peers: peersList(room) });
+    log("غادر " + peer.name + " الغرفة المعلّقة " + room.code);
+    /* الضيوف وحدهم في غرفة معلّقة: لا معنى لإبقائها إن لم يعد المضيف. */
+    if (!room.peers.size) closeRoom(room, "انتهت الغرفة.", true);
     return;
   }
 
   roomBroadcast(room, { t: "peer-left", id: peer.id });
   roomBroadcast(room, { t: "peers", peers: peersList(room) });
-
-  const host = room.peers.get(room.hostId);
-  if (host) sendJson(host.socket, { t: "peer-left", id: peer.id });
   log("غادر " + peer.name + " الغرفة " + room.code);
   if (!room.peers.size) rooms.delete(room.code);
 }
@@ -219,9 +341,42 @@ function handleSignalMessage(peer, msg) {
       sendJson(peer.socket, { t: "error", message: "أنت داخل غرفة بالفعل." });
       return;
     }
-    const code = makeCode();
-    const newRoom = { code, hostId: peer.id, peers: new Map(), createdAt: Date.now() };
+    /* رمز مطلوب (يُستخدم عند نقل الاستضافة: المضيف الجديد يُنشئ نفس الرمز المتفق عليه) */
+    const wanted = String(msg.code || "").trim().toUpperCase();
     peer.name = normalizeName(msg.name, "المضيف");
+    const existing = /^[A-Z0-9]{4}$/.test(wanted) ? rooms.get(wanted) : null;
+    if (existing && existing.suspended) {
+      /* عودة المضيف بعد إعادة تحميل/انقطاع: يُسترد الرمز نفسه وتعود الغرفة للعمل. */
+      if (existing.hostTimer) {
+        clearTimeout(existing.hostTimer);
+        existing.hostTimer = null;
+      }
+      existing.suspended = false;
+      existing.hostId = peer.id;
+      existing.hostName = peer.name;
+      peer.room = wanted;
+      existing.peers.set(peer.id, peer);
+      sendJson(peer.socket, {
+        t: "room",
+        code: wanted,
+        selfId: peer.id,
+        hostId: peer.id,
+        host: true,
+        peers: peersList(existing),
+      });
+      roomBroadcast(existing, {
+        t: "host-back",
+        code: wanted,
+        hostId: peer.id,
+        peers: peersList(existing),
+      }, peer.id);
+      roomBroadcast(existing, { t: "peers", peers: peersList(existing) }, peer.id);
+      log("استعاد " + peer.name + " الغرفة " + wanted);
+      return;
+    }
+    const validWanted = /^[A-Z0-9]{4}$/.test(wanted) && !rooms.has(wanted);
+    const code = validWanted ? wanted : makeCode();
+    const newRoom = { code, hostId: peer.id, peers: new Map(), createdAt: Date.now() };
     peer.room = code;
     newRoom.peers.set(peer.id, peer);
     rooms.set(code, newRoom);
@@ -263,6 +418,13 @@ function handleSignalMessage(peer, msg) {
       host: false,
       peers: peersList(room),
     });
+    if (room.suspended) {
+      sendJson(peer.socket, {
+        t: "host-away",
+        reason: "انقطع اتصال المضيف — جارٍ إعادة الاتصال…",
+        graceMs: HOST_GRACE_MS,
+      });
+    }
     const host = room.peers.get(room.hostId);
     if (host) sendJson(host.socket, { t: "peer-joined", peer: { id: peer.id, name: peer.name, host: false } });
     roomBroadcast(room, { t: "peers", peers: peersList(room) });
@@ -284,6 +446,14 @@ function handleSignalMessage(peer, msg) {
     return;
   }
 
+  if (msg.t === "relay") {
+    /* تمرير بيانات اللعب عبر الخادم نفسه: أمتن من WebRTC على الشبكات المحلية (بلا mDNS ولا UDP) */
+    const target = room.peers.get(String(msg.to || ""));
+    if (!target) return;
+    sendJson(target.socket, { t: "relay", from: peer.id, data: msg.data });
+    return;
+  }
+
   if (msg.t === "signal") {
     const target = room.peers.get(String(msg.to || ""));
     if (!target) return;
@@ -291,8 +461,22 @@ function handleSignalMessage(peer, msg) {
     return;
   }
 
+  if (msg.t === "kick") {
+    /* طرد لاعب: للمضيف فقط */
+    const room = peer.room ? rooms.get(peer.room) : null;
+    if (!room || room.hostId !== peer.id) return;
+    const target = room.peers.get(String(msg.id || ""));
+    if (!target || target.id === peer.id) return;
+    const why = String(msg.reason || "").trim().slice(0, 140) || "طردك المضيف من الغرفة.";
+    sendJson(target.socket, { t: "kicked", reason: why });
+    removePeer(target, "طُرد أحد اللاعبين.");
+    return;
+  }
+
   if (msg.t === "leave") {
-    removePeer(peer, "غادر أحد اللاعبين.");
+    const room = peer.room ? rooms.get(peer.room) : null;
+    const hostLeaving = !!(room && room.hostId === peer.id);
+    removePeer(peer, hostLeaving ? "غادر المضيف الغرفة." : "غادر أحد اللاعبين.", { final: hostLeaving });
     sendJson(peer.socket, { t: "left" });
     return;
   }
@@ -338,6 +522,8 @@ function handleUpgrade(req, socket, head) {
     "Connection: Upgrade\r\n" +
     "Sec-WebSocket-Accept: " + accept + "\r\n\r\n"
   );
+
+  try { socket.setNoDelay(true); socket.setKeepAlive(true, 20000); } catch (err) { /* ignore */ }
 
   const peer = {
     id: crypto.randomBytes(6).toString("hex"),
@@ -494,9 +680,13 @@ const heartbeat = setInterval(() => {
   const now = Date.now();
   rooms.forEach((room) => {
     if (now - room.createdAt > ROOM_TTL) {
+      if (room.hostTimer) {
+        clearTimeout(room.hostTimer);
+        room.hostTimer = null;
+      }
       room.peers.forEach((peer) => {
         peer.room = null;
-        sendJson(peer.socket, { t: "room-closed", reason: "انتهت مدة الغرفة." });
+        sendJson(peer.socket, { t: "room-closed", reason: "انتهت مدة الغرفة.", final: true });
       });
       rooms.delete(room.code);
       log("حُذفت الغرفة المنتهية " + room.code);
@@ -523,6 +713,15 @@ server.listen(PORT, HOST, () => {
   lines.push("  أوقف الخادم بـ Ctrl+C");
   lines.push("");
   console.log(lines.join("\n"));
+  if (process.env.OPEN_LAN_BROWSER === "1" && process.platform === "win32") {
+    const opener = require("child_process").spawn(
+      process.env.ComSpec || "cmd.exe",
+      ["/c", "start", "", "http://localhost:" + PORT + "/board-games/?mode=lan&autocreate=1"],
+      { detached: true, stdio: "ignore", windowsHide: true }
+    );
+    opener.on("error", (err) => log("تعذّر فتح المتصفح تلقائيًا:", err && err.message));
+    opener.unref();
+  }
 });
 
 process.on("SIGINT", () => {

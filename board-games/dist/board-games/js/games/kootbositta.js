@@ -11,8 +11,6 @@
   const FX = BG.fx;
   const AI = BG.ai;
 
-  const CARD_BASE = new URL("vendor/kenney/cards/", document.baseURI).href;
-
   const SUITS = {
     spades: { key: "spades", sym: "♠", name: "بستوني", file: "spades", color: "#20303c" },
     hearts: { key: "hearts", sym: "♥", name: "قلوب", file: "hearts", color: "#b83b34" },
@@ -30,9 +28,10 @@
   }
   const esc = (value) => U.escape(value);
 
-  /* ترتيب القوة داخل النوع: A أضعف … 2 أقوى (A الحكم له مكانة خاصة). */
+  /* ترتيب القوة داخل النوع (القاعدة المعتادة): A أقوى ثم K ثم Q ثم J ثم ١٠ … حتى ٢ الأضعف.
+     (كان معكوسًا: الورقة الأقل قيمة تأخذ اللمة.) */
   function rankOrder(rank) {
-    return 15 - rank;
+    return rank;
   }
   function rankLabel(rank) {
     return RANK_LABEL[rank] || String(rank);
@@ -49,17 +48,65 @@
     const suit = suitOf(card);
     return rankLabel(card.rank) + (suit ? suit.sym : "");
   }
-  function cardFile(card) {
-    if (isJoker(card)) return card.color === "black" ? "card_joker_black.png" : "card_joker_red.png";
-    const suit = SUITS[card.suit];
-    const rank =
-      card.rank === 14 ? "A" :
-      card.rank === 13 ? "K" :
-      card.rank === 12 ? "Q" :
-      card.rank === 11 ? "J" :
-      String(card.rank).padStart(2, "0");
-    return "card_" + suit.file + "_" + rank + ".png";
+  const PIP_LAYOUT = {
+    2: [[1, 2], [5, 2]],
+    3: [[1, 2], [3, 2], [5, 2]],
+    4: [[1, 1], [1, 3], [5, 1], [5, 3]],
+    5: [[1, 1], [1, 3], [3, 2], [5, 1], [5, 3]],
+    6: [[1, 1], [1, 3], [3, 1], [3, 3], [5, 1], [5, 3]],
+    7: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [5, 1], [5, 3]],
+    8: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3]],
+    9: [[1, 1], [1, 3], [2, 1], [2, 3], [3, 2], [4, 1], [4, 3], [5, 1], [5, 3]],
+    10: [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3], [4, 1], [4, 3], [5, 1], [5, 3]],
+  };
+
+  function cardFaceHTML(card) {
+    if (!card) return "";
+    if (isJoker(card)) {
+      const red = card.color !== "black";
+      return (
+        '<span class="wq-corner wq-corner-tl"><b>J</b><i>★</i></span>' +
+        '<span class="wq-corner wq-corner-br"><b>J</b><i>★</i></span>' +
+        '<span class="wq-art wq-joker ' + (red ? "is-red" : "is-black") + '">' +
+        '<span class="wq-joker-star">✦</span><span class="wq-joker-word">JOKER</span>' +
+        '<span class="wq-joker-star is-small">✦</span></span>'
+      );
+    }
+    const suit = suitOf(card);
+    if (!suit) return "";
+    const rank = rankLabel(card.rank);
+    const corner =
+      '<span class="wq-corner wq-corner-tl"><b>' + rank + '</b><i>' + suit.sym + "</i></span>" +
+      '<span class="wq-corner wq-corner-br"><b>' + rank + '</b><i>' + suit.sym + "</i></span>";
+    let art;
+    if (card.rank === 14) {
+      art = '<span class="wq-ace"><span class="wq-ace-ring"></span><span class="wq-suit-big">' + suit.sym + "</span></span>";
+    } else if (card.rank >= 11) {
+      const court = card.rank === 13 ? "♚" : card.rank === 12 ? "♛" : "♞";
+      art =
+        '<span class="wq-court"><span class="wq-court-frame"></span>' +
+        '<span class="wq-court-letter">' + rank + "</span>" +
+        '<span class="wq-court-emblem" aria-hidden="true">' + court + "</span>" +
+        '<span class="wq-court-suit" aria-hidden="true">' + suit.sym + "</span></span>";
+    } else {
+      const layout = PIP_LAYOUT[card.rank] || [];
+      art =
+        '<span class="wq-pips">' +
+        layout.map((pos) => '<i style="grid-area:' + pos[0] + "/" + pos[1] + '">' + suit.sym + "</i>").join("") +
+        "</span>";
+    }
+    return corner + '<span class="wq-art">' + art + "</span>";
   }
+
+  function cardBackHTML() {
+    return (
+      '<span class="wq-card-back">' +
+      '<span class="wq-back-frame"></span>' +
+      '<span class="wq-back-medallion"><span>ك</span></span>' +
+      "</span>"
+    );
+  }
+
   function bidName(value) {
     if (value === 5) return "باب";
     if (value === 9) return "باون";
@@ -78,10 +125,6 @@
 
   function isOnline() {
     return !!(apiRef && apiRef.net && apiRef.net.enabled);
-  }
-  function autoRevealEnabled() {
-    const opts = (apiRef && apiRef.options) || {};
-    return BG.autoRevealEnabled(opts.autoReveal);
   }
   function activeSeat() {
     if (!state) return -1;
@@ -120,7 +163,8 @@
   }
   function handOpen() {
     if (!state) return false;
-    if (!autoRevealEnabled()) return !!state.handRevealed;
+    if (!BG.prefs.hideSecrets) return true;
+    if (state.handRevealed) return true;
     const index = viewerIndex();
     return index >= 0 && index === activeSeat();
   }
@@ -701,11 +745,11 @@
         }
         if (card.suit === suit) {
           if (card.rank === 14) score += 2.1;
-          else if (card.rank === 2) score += 1.5;
-          else if (card.rank === 3) score += 1.15;
-          else score += 0.2 + rankOrder(card.rank) * 0.07;
-        } else if (card.rank === 2) {
-          score += 0.22;
+          else if (card.rank === 13) score += 1.5;
+          else if (card.rank === 12) score += 1.15;
+          else score += 0.1 + (card.rank - 5) * 0.06;
+        } else if (card.rank === 14) {
+          score += 0.3;
         }
       });
       if (score > bestScore) {
@@ -796,7 +840,9 @@
       return trumps.slice().sort((a, b) => entryPower({ card: b }) - entryPower({ card: a }))[0];
     }
     if (offSuit.length) {
-      return offSuit.slice().sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank))[0];
+      const byPower = offSuit.slice().sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank));
+      /* إن كان الفريق يحتاج لممًا نبدأ بأقوى ورقة غير حكم، وإلا نتخلّص من أضعفها */
+      return needsTricks ? byPower[byPower.length - 1] : byPower[0];
     }
     if (trumps.length) return cheapest(trumps);
     return legal[0];
@@ -832,29 +878,32 @@
     const options = opts || {};
     const classes = ["wq-card", "ko-card"];
     if (options.back) classes.push("is-back");
+    else if (card) {
+      const red = isJoker(card) ? card.color !== "black" : suitOf(card) && suitOf(card).color === "#b83b34";
+      classes.push(red ? "is-red" : "is-black");
+    }
     if (options.small) classes.push("is-small");
     if (options.playable) classes.push("is-playable");
     if (options.dim) classes.push("is-dim");
     if (!options.back && state && card && card.kind === "card" && card.suit === state.trump) {
       classes.push("is-trump");
     }
-    const art = options.back ? CARD_BASE + "card_back.png" : CARD_BASE + cardFile(card);
     const label = options.back ? "ورقة مقلوبة" : cardLabel(card);
-    const style = ' style="--wq-art:url(\'' + art + "')\"";
     const badge = options.badge
       ? '<span class="wq-card-badge">' + esc(options.badge) + "</span>"
       : "";
+    const face = options.back ? cardBackHTML() : cardFaceHTML(card);
     if (options.interactive && card) {
       return (
         '<button type="button" class="' + classes.join(" ") + '" data-ko-card="' + esc(card.id) +
-        '" aria-label="' + esc(label) + '"' + style + ">" +
-        '<span class="wq-card-face" aria-hidden="true"></span>' + badge +
+        '" aria-label="' + esc(label) + '">' +
+        '<span class="wq-card-face" aria-hidden="true">' + face + "</span>" + badge +
         "</button>"
       );
     }
     return (
-      '<span class="' + classes.join(" ") + '" role="img" aria-label="' + esc(label) + '"' + style + ">" +
-      '<span class="wq-card-face" aria-hidden="true"></span>' + badge +
+      '<span class="' + classes.join(" ") + '" role="img" aria-label="' + esc(label) + '">' +
+      '<span class="wq-card-face" aria-hidden="true">' + face + "</span>" + badge +
       "</span>"
     );
   }
@@ -1134,6 +1183,60 @@
     return '<div class="ko-watch"><b>مشاهدة</b><span>الأوراق مخفية في وضع المشاهدة.</span></div>';
   }
 
+  /* ------------------------------ حركة الأوراق ------------------------------ */
+
+  /* نقارن لقطة آخر رسم بالحالة الجديدة: كل ورقة جديدة على الطاولة تطير من يد اللاعب (أو مقعده)،
+     وعند بداية جولة تنتقل أوراق يدك من وسط الطاولة. بصري فقط ولا يؤخّر المنطق. */
+  let lastSnap = null;
+
+  function fxSnapshot() {
+    return {
+      round: state.round,
+      trick: visibleTrick().map((entry) => entry.card.id),
+      mineIndex: viewerIndex(),
+    };
+  }
+
+  /* تُستدعى قبل استبدال الـ DOM القديم حتى يمكن التقاط ورقة اللاعب من يده */
+  function planFlights(snap) {
+    const jobs = [];
+    if (!FX || !FX.cardFlight || !FX.motionEnabled() || !rootRef) return jobs;
+    const prev = lastSnap;
+    if (!prev || prev.round !== snap.round) {
+      if (state.phase === "bidding") jobs.push({ kind: "deal" });
+      return jobs;
+    }
+    const seats = rootRef.querySelectorAll(".ko-seat");
+    visibleTrick().forEach((entry, index) => {
+      if (prev.trick.indexOf(entry.card.id) >= 0) return;
+      const fromHand = entry.p === snap.mineIndex && prev.mineIndex === entry.p
+        ? rootRef.querySelector('[data-ko-card="' + entry.card.id + '"]')
+        : null;
+      if (fromHand) jobs.push({ kind: "play", index, flight: FX.cardFlight(fromHand), face: "source" });
+      else if (seats[entry.p]) jobs.push({ kind: "play", index, flight: FX.cardFlight(seats[entry.p], { center: true }), face: "target" });
+    });
+    return jobs;
+  }
+
+  /* تُستدعى بعد بناء الـ DOM الجديد لتطير الأوراق إلى مواضعها النهائية */
+  function runFlights(jobs) {
+    if (!jobs.length || !rootRef) return;
+    const trickEls = rootRef.querySelectorAll(".ko-trick-cards .ko-trick-card");
+    jobs.forEach((job) => {
+      if (job.kind === "deal") {
+        const table = rootRef.querySelector(".ko-trick");
+        const cards = rootRef.querySelectorAll(".ko-hand .ko-card");
+        if (!table) return;
+        Array.prototype.slice.call(cards, 0, 8).forEach((card, i) => {
+          FX.cardFlight(table, { center: true }).land(card, { face: "target", delay: i * 70 });
+        });
+      } else if (job.kind === "play") {
+        const target = trickEls[job.index] && trickEls[job.index].querySelector(".ko-card");
+        if (target) job.flight.land(target, { face: job.face, onDone: () => { if (FX.pop) FX.pop(target); } });
+      }
+    });
+  }
+
   function render() {
     if (!rootRef || !state) return;
     const wrap = document.createElement("div");
@@ -1155,6 +1258,8 @@
     wrap.appendChild(side);
 
     const viewer = viewerPlayer();
+    const snap = fxSnapshot();
+    const jobs = planFlights(snap);
     rootRef.innerHTML = "";
     rootRef.appendChild(wrap);
 
@@ -1177,6 +1282,9 @@
     } else {
       handSlot.innerHTML = watchHTML();
     }
+
+    lastSnap = snap;
+    runFlights(jobs);
 
     if (FX) {
       const active = rootRef.querySelector(".ko-seat.is-active");
@@ -1244,19 +1352,8 @@
 
     options: {
       hint: "خيارات المباراة. تُطبَّق على اللعب المحلي والجماعي معًا.",
-      defaults: { autoReveal: null, matchTarget: 101, jokerRules: "strict", firstRoundBaoun: true },
+      defaults: { matchTarget: 101, jokerRules: "strict", firstRoundBaoun: true },
       fields: [
-        {
-          key: "autoReveal",
-          label: "المعلومات السرية (لعب جماعي)",
-          type: "seg",
-          choices: [
-            { value: null, label: "حسب الإعدادات" },
-            { value: true, label: "إظهار تلقائي" },
-            { value: false, label: "إخفاء تلقائي" },
-          ],
-          hint: "«حسب الإعدادات» يتبع خيار المعلومات السرية في الإعدادات الرئيسية. الإظهار التلقائي يفتح أوراقك عند دورك مع زر للإخفاء.",
-        },
         {
           key: "matchTarget",
           label: "هدف المباراة",
@@ -1286,7 +1383,6 @@
       ],
       summary(options) {
         return (
-          BG.autoRevealLabel(options.autoReveal) + " · " +
           ar(Number(options.matchTarget) === 51 ? 51 : 101) + " نقطة · جوكر " +
           (options.jokerRules === "flexible" ? "مرن" : "صارم") +
           (options.firstRoundBaoun !== false ? " · باون أول جولة حاسم" : "")
@@ -1314,16 +1410,16 @@
         "<strong>الحكم:</strong> النوع الذي يختاره الطالب. أوراقه تتفوق على بقية الأنواع، وآصه أقوى ورقة فيه بعد الجيكر الأحمر.",
         "<strong>اللعب:</strong> يبدأ الطالب بأول لمة. على كل لاعب اتباع نوع الورقة الأولى إن أمكن، وإلا فله أن يلعب أي ورقة أو حكمًا.",
         "<strong>الجوكر:</strong> يُلعب على أي لمة. لا يُبدأ به إلا بعد نزول J/Q/K/A من الحكم، أو عند طلب ٨ (الجيكر الأحمر فقط) أو ٩ (الجيكران).",
-        "<strong>قوة الأوراق:</strong> الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق النوع المطلوب. وداخل النوع: ٢ أقوى من ٣… وA أضعفها.",
+        "<strong>قوة الأوراق:</strong> الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق النوع المطلوب. وداخل النوع: A أقوى ثم K ثم Q ثم J ثم ١٠ … وصولًا إلى ٢ الأضعف.",
         "<strong>نهاية الجولة:</strong> تنتهي فور بلوغ فريق الطالب طلبه (نجاح) أو استحالة بلوغه (فشل)، وإلا تُلعب اللمات التسع كاملة.",
       ],
       winning:
         "نجاح الطلب يمنح فريق الطالب قيمة الطلب (والـ٩ «باون» تمنح ٣٦ نقطة). فشل الطلب يمنح ضعف قيمة الطلب للفريق المنافس، إلا «الملزوم» فيمنح الخصم ٥ نقاط فقط. أول فريق يبلغ هدف المباراة (١٠١ افتراضيًا) يفوز، ويُضاف شرط الفوز ٥١ مقابل صفر، وباون ناجح في الجولة الأولى يحسم المباراة فورًا.",
       notes: [
         "الترتيب العام: الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق الأنواع الأخرى.",
-        "داخل كل نوع من الأضعف إلى الأقوى: A، K، Q، J، ١٠، ٩… ٢ (أي ٢ أقوى ورقة في نوعها، وآص الحكم استثناء مرفوع).",
+        "داخل كل نوع من الأقوى إلى الأضعف: A، K، Q، J، ١٠، ٩ … ٢ (الآص أقوى ورقة في نوعها، وآص الحكم أقوى أوراق الحكم بعد الجيكرين).",
         "في نسخة الستة فريقان من ثلاثة لاعبين؛ في نسخة الأربعة فريقان من لاعبين.",
-        "خيارات اللعبة: هدف ١٠١/٥١، قواعد جوكر صارمة أو مرنة، باون الجولة الأولى حاسم أو غير حاسم، وإظهار/إخفاء المعلومات السرية.",
+        "خيارات اللعبة: هدف ١٠١/٥١، قواعد جوكر صارمة أو مرنة، وباون الجولة الأولى حاسم أو غير حاسم.",
         "في نسخة الأربعة تُحذف الأوراق ٢–٥ وورقتا ٦ الحمراوان، ثم يُضاف الجيكران لتكوين ٣٦ ورقة.",
       ],
     },
@@ -1412,6 +1508,8 @@
           maybeAI();
         },
         destroy() {
+          if (FX && FX.cancelFlights) FX.cancelFlights();
+          lastSnap = null;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
           if (rootRef) rootRef.removeEventListener("click", onClick);

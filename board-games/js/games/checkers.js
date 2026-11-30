@@ -59,16 +59,16 @@
     }));
   }
 
-  function newState(options) {
-    const opts = Object.assign({ mustCapture: true }, options || {});
+  function newState() {
     return {
       board: initialBoard(),
       players: makePlayers(),
       current: 0,
       selected: null,
       moves: [],
-      mustCapture: opts.mustCapture !== false,
+      mustCapture: true,
       turn: 1,
+      idlePlies: 0,
       notice: "الدور للأبيض — اختر قطعة لرؤية حركاتها.",
       last: null,
       over: false,
@@ -211,6 +211,8 @@
       if (piece.king) value += 65;
       value += (piece.seat === 0 ? 7 - row : row) * 5;
       if (col >= 2 && col <= 5) value += 4;
+      if (!piece.king && (piece.seat === 0 ? row === 7 : row === 0)) value += 7;
+      if (col === 0 || col === 7) value -= 2;
       if (piece.seat === seat) score += value;
       else score -= value;
     }
@@ -218,19 +220,44 @@
   }
 
   function ordered(moves) {
-    return moves.slice().sort((a, b) => b.captured.length - a.captured.length);
+    return moves.slice().sort((a, b) => {
+      /* الأسر أولاً، ثم الترقية، ثم القطع القريبة من خط الترقية، ثم الوسط. */
+      const capDiff = b.captured.length - a.captured.length;
+      if (capDiff !== 0) return capDiff;
+      const promoB = b.king ? 1 : 0;
+      const promoA = a.king ? 1 : 0;
+      if (promoB !== promoA) return promoB - promoA;
+      const rowB = rowOf(b.to);
+      const rowA = rowOf(a.to);
+      const advanceB = Math.abs(3.5 - rowB);
+      const advanceA = Math.abs(3.5 - rowA);
+      return advanceA - advanceB;
+    });
   }
 
-  function negamax(board, seat, depth, alpha, beta, mustCapture) {
+  function negamax(board, seat, depth, alpha, beta, mustCapture, qdepth) {
     const moves = allMoves(board, seat, mustCapture);
     if (!moves.length) return -90000 - depth * 100;
-    if (depth <= 0) return evaluate(board, seat);
+    if (depth <= 0) {
+      const captures = (qdepth || 0) < 6 ? moves.filter((move) => move.captured.length) : [];
+      if (!captures.length) return evaluate(board, seat);
+      let quietBest = -Infinity;
+      for (const move of ordered(captures)) {
+        const copy = cloneBoard(board);
+        applyMove(copy, move);
+        const score = -negamax(copy, 1 - seat, 0, -beta, -alpha, mustCapture, (qdepth || 0) + 1);
+        if (score > quietBest) quietBest = score;
+        if (quietBest > alpha) alpha = quietBest;
+        if (alpha >= beta) break;
+      }
+      return quietBest;
+    }
     let best = -Infinity;
     const list = ordered(moves);
     for (let i = 0; i < list.length; i++) {
       const copy = cloneBoard(board);
       applyMove(copy, list[i]);
-      const score = -negamax(copy, 1 - seat, depth - 1, -beta, -alpha, mustCapture);
+      const score = -negamax(copy, 1 - seat, depth - 1, -beta, -alpha, mustCapture, 0);
       if (score > best) best = score;
       if (best > alpha) alpha = best;
       if (alpha >= beta) break;
@@ -242,16 +269,18 @@
     const level = cur().level;
     if (level === "easy") {
       const captures = moves.filter((move) => move.captured.length);
-      if (captures.length && Math.random() < 0.7) return U.pick(captures);
-      return U.pick(moves);
+      if (captures.length && Math.random() < 0.75) return U.pick(captures);
+      if (Math.random() < 0.6) return U.pick(moves);
     }
-    const depth = level === "hard" ? 4 : 2;
+    if (level === "normal" && Math.random() < 0.12) return U.pick(moves);
+
+    const depth = level === "easy" ? 2 : level === "normal" ? 3 : level === "hard" ? 5 : 7;
     let best = null;
     let bestScore = -Infinity;
     ordered(moves).forEach((move) => {
       const copy = cloneBoard(state.board);
       applyMove(copy, move);
-      const score = -negamax(copy, 1 - seat, depth - 1, -Infinity, Infinity, state.mustCapture);
+      const score = -negamax(copy, 1 - seat, depth - 1, -Infinity, Infinity, state.mustCapture, 0);
       if (score > bestScore) { bestScore = score; best = move; }
     });
     return best || moves[0];
@@ -334,6 +363,7 @@
         );
       }
       state.last = { seat, from: chosen.from, to: chosen.to, captured: capturedCount, promoted };
+      state.idlePlies = capturedCount || promoted ? 0 : (state.idlePlies || 0) + 1;
       if (capturedCount && FX) FX.banner("أكل " + ar(capturedCount) + "!", { icon: "⚔️", tone: "win", duration: 800 });
 
       const enemySeat = 1 - seat;
@@ -348,6 +378,10 @@
       }
       if (!enemyMoves.length) {
         finish(state.players[seat], "لا يملك الخصم أي حركة قانونية.");
+        return;
+      }
+      if ((state.idlePlies || 0) >= 80) {
+        finishDraw();
         return;
       }
       state.moves = enemyMoves;
@@ -365,6 +399,29 @@
 
   function countPieces(board, seat) {
     return board.reduce((sum, piece) => sum + (piece && piece.seat === seat ? 1 : 0), 0);
+  }
+
+  function finishDraw() {
+    if (!state || state.over) return;
+    state.over = true;
+    state.winner = null;
+    state.busy = false;
+    state.standings = state.players.map((player) => ({
+      name: player.name,
+      value: ar(countPieces(state.board, player.index)) + " قطعة متبقية",
+    }));
+    state.notice = "تعادل بعد ٤٠ نقلة لكل لاعب دون أكل أو ترقية.";
+    if (apiRef) {
+      apiRef.gameOver({
+        icon: "🤝",
+        title: "تعادل",
+        text: "مرّت ٤٠ نقلة لكل لاعب دون أكل أو ترقية، فانتهت المباراة بالتعادل وفق قاعدة الـ40 نقلة.",
+        winner: "تعادل",
+        standings: state.standings,
+        tone: "draw",
+      });
+    }
+    renderMotion();
   }
 
   function finish(winner, reason) {
@@ -463,7 +520,7 @@
       const kings = state.board.filter((piece) => piece && piece.seat === player.index && piece.king).length;
       return (
         '<div class="' + classes.join(" ") + '">' +
-        '<span class="ck-swatch"></span>' +
+        BG.playerProfile.playerHTML(player, "ck-player-avatar") +
         '<span class="ck-player-copy"><strong>' + esc(player.name) + "</strong>" +
         "<small>" + ar(pieces) + " قطعة · " + ar(kings) + " ملك" + (player.isCpu ? " · 🤖" : "") + "</small></span>" +
         '<span class="ck-count">' + ar(pieces) + "</span></div>"
@@ -529,13 +586,18 @@
       const dx = match.left - now.left;
       const dy = match.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      const lift = Math.abs(dx) + Math.abs(dy) > 40;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const far = dist > 40;
+      const hop = far ? Math.min(26, 8 + dist * 0.1) : 6;
+      const dir = dx >= 0 ? 1 : -1;
       el.animate(
         [
-          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(" + (lift ? "1.08" : "1") + ")", filter: "drop-shadow(0 8px 10px rgba(0,0,0,.4))" },
-          { transform: "translate(0,0) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))" },
+          { transform: "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 0 },
+          { transform: "translate(" + (dx * 0.5).toFixed(1) + "px," + (dy * 0.5 - hop).toFixed(1) + "px) rotate(" + dir * 7 + "deg) scale(1.12)", filter: "drop-shadow(0 12px 10px rgba(0,0,0,.42))", offset: 0.52 },
+          { transform: "translate(" + (dx * 0.07).toFixed(1) + "px," + (dy * 0.07).toFixed(1) + "px) rotate(0deg) scale(1.045,.95)", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.24))", offset: 0.86 },
+          { transform: "translate(0,0) rotate(0deg) scale(1)", filter: "drop-shadow(0 0 0 rgba(0,0,0,0))", offset: 1 },
         ],
-        { duration: lift ? 260 : 190, easing: "cubic-bezier(.22,.9,.28,1)" }
+        { duration: far ? Math.min(520, 220 + dist * 0.34) : 180, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" }
       );
     });
   }
@@ -560,8 +622,6 @@
 
   /* ------------------------------ التسجيل ------------------------------ */
 
-  const OPTIONS = { mustCapture: true };
-
   const game = {
     id: "checkers",
     name: "الداما",
@@ -577,16 +637,7 @@
     maxPlayers: 2,
     defaultPlayers: 2,
 
-    options: {
-      hint: "قاعدة الأسر الإجباري تغيّر أسلوب اللعب بالكامل.",
-      defaults: OPTIONS,
-      fields: [
-        { key: "mustCapture", label: "الأسر إجباري", type: "toggle", hint: "عند توفّر أكل، يجب تنفيذه بدل الحركة العادية." },
-      ],
-      summary(options) {
-        return "داما ٨×٨ · " + (options.mustCapture ? "أسر إجباري" : "أسر اختياري") + " · الفوز بإفناء الخصم أو تعطيله";
-      },
-    },
+    options: null,
 
     rules: {
       goal: "أفنِ قطع الخصم أو اجعله بلا حركة قانونية. القطع تتحرك قطريًا، والأكل يتم بالقفز فوق قطعة خصم إلى الخانة الفارغة خلفها.",
@@ -605,14 +656,15 @@
         "<strong>الحركة العادية:</strong> حرّك قطعة خطوة واحدة قطريًا إلى خانة داكنة فارغة.",
         "<strong>الأكل:</strong> اقفز فوق قطعة خصم مجاورة إلى الخانة الفارغة خلفها، وأزل قطعة الخصم.",
         "<strong>الأسر المتسلسل:</strong> إذا أمكن الأكل مرة أخرى بالقطعة نفسها بعد القفزة، أكمل الأسر في الدور نفسه.",
-        "<strong>الإجبار:</strong> عند تفعيل قاعدة الأسر الإجباري، إذا وُجد أكل متاح يجب تنفيذه ولو كانت هناك حركة عادية.",
+        "<strong>الإجبار:</strong> إذا وُجد أكل متاح يجب تنفيذه ولو كانت هناك حركة عادية، وهو شرط رسمي في الداما.",
         "<strong>الترقية:</strong> القطعة التي تصل إلى الصف الأخير تصبح ملكًا وتتحرك في الاتجاهات الأربعة. الترقية تُنهي الأسر المتسلسل.",
       ],
-      winning: "يفوز اللاعب الذي يأكل جميع قطع الخصم أو يتركه بلا أي حركة قانونية. لا تعادل في القواعد الافتراضية.",
+      winning: "يفوز اللاعب الذي يأكل جميع قطع الخصم أو يتركه بلا أي حركة قانونية. إذا مرّت ٤٠ نقلة لكل لاعب دون أكل أو ترقية تُعلن المباراة تعادلًا (قاعدة الـ40 نقلة).",
       notes: [
-        "القطع العادية لا تملك حركة عكسية، أما الملك فيتحرك للأمام والخلف.",
-        "الأسر المتسلسل إجباري إذا بدأ؛ لا يمكن التوقف في منتصفه.",
-        "الترقية إلى ملك تحدث عند الوصول إلى الصف الأخير.",
+        "القطع العادية لا تملك حركة عكسية، أما الملك فيتحرك للأمام والخلف خطوة واحدة.",
+        "الأسر إجباري دائمًا: إذا وُجد أكل متاح وجب تنفيذه، والأسر المتسلسل يكتمل في الدور نفسه.",
+        "الترقية إلى ملك تحدث عند الوصول إلى الصف الأخير، وتُنهي الأسر المتسلسل في القواعد الأمريكية.",
+        "تُعلن قاعدة الـ40 نقلة (80 نصف نقلة) تعادلًا عند مرور 40 دورًا لكل لاعب دون أكل أو ترقية.",
         "المستوى «صعب» يستخدم بحثًا أعمق لتقييم الأسر والتمركز.",
       ],
     },
@@ -623,7 +675,7 @@
       aiRunner = AI.runner();
       clearTimeout(moveTimer);
       state = newState(api.options || {});
-      apiRef.log("بدأت الداما — الأبيض يتحرك أولًا" + (state.mustCapture ? " والأسر إجباري." : " والأسر اختياري."), "accent");
+      apiRef.log("بدأت الداما — الأبيض يتحرك أولًا والأسر إجباري وفق القواعد الرسمية.", "accent");
       beginTurn();
 
       if (new URLSearchParams(location.search).has("bgdebug")) {

@@ -28,9 +28,10 @@
   }
   const esc = (value) => U.escape(value);
 
-  /* ترتيب القوة داخل النوع: A أضعف … 2 أقوى (A الحكم له مكانة خاصة). */
+  /* ترتيب القوة داخل النوع (القاعدة المعتادة): A أقوى ثم K ثم Q ثم J ثم ١٠ … حتى ٢ الأضعف.
+     (كان معكوسًا: الورقة الأقل قيمة تأخذ اللمة.) */
   function rankOrder(rank) {
-    return 15 - rank;
+    return rank;
   }
   function rankLabel(rank) {
     return RANK_LABEL[rank] || String(rank);
@@ -744,11 +745,11 @@
         }
         if (card.suit === suit) {
           if (card.rank === 14) score += 2.1;
-          else if (card.rank === 2) score += 1.5;
-          else if (card.rank === 3) score += 1.15;
-          else score += 0.2 + rankOrder(card.rank) * 0.07;
-        } else if (card.rank === 2) {
-          score += 0.22;
+          else if (card.rank === 13) score += 1.5;
+          else if (card.rank === 12) score += 1.15;
+          else score += 0.1 + (card.rank - 5) * 0.06;
+        } else if (card.rank === 14) {
+          score += 0.3;
         }
       });
       if (score > bestScore) {
@@ -839,7 +840,9 @@
       return trumps.slice().sort((a, b) => entryPower({ card: b }) - entryPower({ card: a }))[0];
     }
     if (offSuit.length) {
-      return offSuit.slice().sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank))[0];
+      const byPower = offSuit.slice().sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank));
+      /* إن كان الفريق يحتاج لممًا نبدأ بأقوى ورقة غير حكم، وإلا نتخلّص من أضعفها */
+      return needsTricks ? byPower[byPower.length - 1] : byPower[0];
     }
     if (trumps.length) return cheapest(trumps);
     return legal[0];
@@ -1180,6 +1183,60 @@
     return '<div class="ko-watch"><b>مشاهدة</b><span>الأوراق مخفية في وضع المشاهدة.</span></div>';
   }
 
+  /* ------------------------------ حركة الأوراق ------------------------------ */
+
+  /* نقارن لقطة آخر رسم بالحالة الجديدة: كل ورقة جديدة على الطاولة تطير من يد اللاعب (أو مقعده)،
+     وعند بداية جولة تنتقل أوراق يدك من وسط الطاولة. بصري فقط ولا يؤخّر المنطق. */
+  let lastSnap = null;
+
+  function fxSnapshot() {
+    return {
+      round: state.round,
+      trick: visibleTrick().map((entry) => entry.card.id),
+      mineIndex: viewerIndex(),
+    };
+  }
+
+  /* تُستدعى قبل استبدال الـ DOM القديم حتى يمكن التقاط ورقة اللاعب من يده */
+  function planFlights(snap) {
+    const jobs = [];
+    if (!FX || !FX.cardFlight || !FX.motionEnabled() || !rootRef) return jobs;
+    const prev = lastSnap;
+    if (!prev || prev.round !== snap.round) {
+      if (state.phase === "bidding") jobs.push({ kind: "deal" });
+      return jobs;
+    }
+    const seats = rootRef.querySelectorAll(".ko-seat");
+    visibleTrick().forEach((entry, index) => {
+      if (prev.trick.indexOf(entry.card.id) >= 0) return;
+      const fromHand = entry.p === snap.mineIndex && prev.mineIndex === entry.p
+        ? rootRef.querySelector('[data-ko-card="' + entry.card.id + '"]')
+        : null;
+      if (fromHand) jobs.push({ kind: "play", index, flight: FX.cardFlight(fromHand), face: "source" });
+      else if (seats[entry.p]) jobs.push({ kind: "play", index, flight: FX.cardFlight(seats[entry.p], { center: true }), face: "target" });
+    });
+    return jobs;
+  }
+
+  /* تُستدعى بعد بناء الـ DOM الجديد لتطير الأوراق إلى مواضعها النهائية */
+  function runFlights(jobs) {
+    if (!jobs.length || !rootRef) return;
+    const trickEls = rootRef.querySelectorAll(".ko-trick-cards .ko-trick-card");
+    jobs.forEach((job) => {
+      if (job.kind === "deal") {
+        const table = rootRef.querySelector(".ko-trick");
+        const cards = rootRef.querySelectorAll(".ko-hand .ko-card");
+        if (!table) return;
+        Array.prototype.slice.call(cards, 0, 8).forEach((card, i) => {
+          FX.cardFlight(table, { center: true }).land(card, { face: "target", delay: i * 70 });
+        });
+      } else if (job.kind === "play") {
+        const target = trickEls[job.index] && trickEls[job.index].querySelector(".ko-card");
+        if (target) job.flight.land(target, { face: job.face, onDone: () => { if (FX.pop) FX.pop(target); } });
+      }
+    });
+  }
+
   function render() {
     if (!rootRef || !state) return;
     const wrap = document.createElement("div");
@@ -1201,6 +1258,8 @@
     wrap.appendChild(side);
 
     const viewer = viewerPlayer();
+    const snap = fxSnapshot();
+    const jobs = planFlights(snap);
     rootRef.innerHTML = "";
     rootRef.appendChild(wrap);
 
@@ -1223,6 +1282,9 @@
     } else {
       handSlot.innerHTML = watchHTML();
     }
+
+    lastSnap = snap;
+    runFlights(jobs);
 
     if (FX) {
       const active = rootRef.querySelector(".ko-seat.is-active");
@@ -1348,14 +1410,14 @@
         "<strong>الحكم:</strong> النوع الذي يختاره الطالب. أوراقه تتفوق على بقية الأنواع، وآصه أقوى ورقة فيه بعد الجيكر الأحمر.",
         "<strong>اللعب:</strong> يبدأ الطالب بأول لمة. على كل لاعب اتباع نوع الورقة الأولى إن أمكن، وإلا فله أن يلعب أي ورقة أو حكمًا.",
         "<strong>الجوكر:</strong> يُلعب على أي لمة. لا يُبدأ به إلا بعد نزول J/Q/K/A من الحكم، أو عند طلب ٨ (الجيكر الأحمر فقط) أو ٩ (الجيكران).",
-        "<strong>قوة الأوراق:</strong> الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق النوع المطلوب. وداخل النوع: ٢ أقوى من ٣… وA أضعفها.",
+        "<strong>قوة الأوراق:</strong> الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق النوع المطلوب. وداخل النوع: A أقوى ثم K ثم Q ثم J ثم ١٠ … وصولًا إلى ٢ الأضعف.",
         "<strong>نهاية الجولة:</strong> تنتهي فور بلوغ فريق الطالب طلبه (نجاح) أو استحالة بلوغه (فشل)، وإلا تُلعب اللمات التسع كاملة.",
       ],
       winning:
         "نجاح الطلب يمنح فريق الطالب قيمة الطلب (والـ٩ «باون» تمنح ٣٦ نقطة). فشل الطلب يمنح ضعف قيمة الطلب للفريق المنافس، إلا «الملزوم» فيمنح الخصم ٥ نقاط فقط. أول فريق يبلغ هدف المباراة (١٠١ افتراضيًا) يفوز، ويُضاف شرط الفوز ٥١ مقابل صفر، وباون ناجح في الجولة الأولى يحسم المباراة فورًا.",
       notes: [
         "الترتيب العام: الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← أوراق الأنواع الأخرى.",
-        "داخل كل نوع من الأضعف إلى الأقوى: A، K، Q، J، ١٠، ٩… ٢ (أي ٢ أقوى ورقة في نوعها، وآص الحكم استثناء مرفوع).",
+        "داخل كل نوع من الأقوى إلى الأضعف: A، K، Q، J، ١٠، ٩ … ٢ (الآص أقوى ورقة في نوعها، وآص الحكم أقوى أوراق الحكم بعد الجيكرين).",
         "في نسخة الستة فريقان من ثلاثة لاعبين؛ في نسخة الأربعة فريقان من لاعبين.",
         "خيارات اللعبة: هدف ١٠١/٥١، قواعد جوكر صارمة أو مرنة، وباون الجولة الأولى حاسم أو غير حاسم.",
         "في نسخة الأربعة تُحذف الأوراق ٢–٥ وورقتا ٦ الحمراوان، ثم يُضاف الجيكران لتكوين ٣٦ ورقة.",
@@ -1446,6 +1508,8 @@
           maybeAI();
         },
         destroy() {
+          if (FX && FX.cancelFlights) FX.cancelFlights();
+          lastSnap = null;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
           if (rootRef) rootRef.removeEventListener("click", onClick);

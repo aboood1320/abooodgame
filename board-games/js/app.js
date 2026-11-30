@@ -15,9 +15,15 @@
   let currentNet = null;
   let gameMount = null;
   let currentOptions = null;
+  let gameOverHandle = null;
   let saveTimer = null;
   let lastFatal = 0;
   let stopPieceObserver = null;
+  let fsScrollY = 0;
+  let fsReturnFocus = null;
+  let fsLayoutFrame = 0;
+  let fsHudObserver = null;
+  let fsWakeLock = null;
 
   const EMBLEMS = {
     monopoly: "g-monopoly",
@@ -40,6 +46,26 @@
     checkers: "g-checkers",
     mancala: "g-mancala",
     chess: "i-chess",
+    yahtzee: "i-dice",
+    rummikub: "g-domino",
+    othello: "g-checkers",
+    "connect-four": "g-checkers",
+    stratego: "g-risk",
+    parcheesi: "g-ludo",
+    sorry: "g-ludo",
+    battleship: "g-risk",
+    "seven-wonders": "g-cards",
+    azul: "g-carcassonne",
+    wingspan: "g-cards",
+    dominion: "g-cards",
+    "terraforming-mars": "g-pandemic",
+    "no-thanks": "g-cards",
+    coup: "g-cluedo",
+    "for-sale": "g-monopoly",
+    skull: "g-cards",
+    "king-of-tokyo": "g-risk",
+    codenames: "g-scrabble",
+    takenoko: "g-carcassonne",
   };
 
   // ألوان دافئة موحّدة تحفظ هوية كل بطاقة داخل المكتبة الفاخرة.
@@ -64,6 +90,26 @@
     snakes: "#b49a63",
     checkers: "#bd9270",
     mancala: "#d4a55e",
+    yahtzee: "#c98a55",
+    rummikub: "#c77c64",
+    othello: "#759b7c",
+    "connect-four": "#d88355",
+    stratego: "#a8755f",
+    parcheesi: "#c8895d",
+    sorry: "#cf796c",
+    battleship: "#7391a8",
+    "seven-wonders": "#c8a05f",
+    azul: "#5f8ca3",
+    wingspan: "#9a8a58",
+    dominion: "#b88a58",
+    "terraforming-mars": "#c96f4d",
+    "no-thanks": "#b98a5c",
+    coup: "#a86a63",
+    "for-sale": "#c9915e",
+    skull: "#8f7b6d",
+    "king-of-tokyo": "#c45f52",
+    codenames: "#c77c64",
+    takenoko: "#6f9b6e",
   };
 
   function icon(id, cls) {
@@ -74,11 +120,33 @@
     return icon(EMBLEMS[game.id] || "i-dice");
   }
 
+  // أسماء المقاعد التلقائية لا تُعد اختيارًا شخصيًا، لذا يمكن استبدالها باسم ملف اللاعب.
+  function isGenericSeatName(value, index) {
+    const text = String(value == null ? "" : value).trim();
+    if (!text) return true;
+    if (/^(ال)?لاعب\s*\d+$/.test(text)) return true;
+    if (/^(ال)?كمبيوتر\s*\d+$/.test(text)) return true;
+    return text === "الكمبيوتر " + (index + 1) || text === "اللاعب " + (index + 1);
+  }
+
   function isOnlineGame() {
     return !!(currentNet && BG.online && BG.online.active);
   }
 
   document.addEventListener("DOMContentLoaded", init);
+
+  function syncProfileChip() {
+    if (!els.btnProfile || !BG.playerProfile) return;
+    const profile = BG.playerProfile.get();
+    const name = BG.playerProfile.displayName(profile);
+    els.btnProfile.style.setProperty("--profile-color", profile.color);
+    els.btnProfile.setAttribute("aria-label", "ملفي — " + name);
+    els.btnProfile.title = "ملفي — " + name;
+    const avatar = els.btnProfile.querySelector("[data-profile-chip-avatar]");
+    if (avatar) avatar.innerHTML = BG.playerProfile.avatarSVG(profile.avatar);
+    const nameNode = els.btnProfile.querySelector("[data-profile-chip-name]");
+    if (nameNode) nameNode.textContent = name;
+  }
 
   function init() {
     els.libraryView = document.getElementById("libraryView");
@@ -95,11 +163,30 @@
     els.btnNew = document.getElementById("btnGameNew");
     els.btnBack = document.getElementById("btnGameBack");
     els.btnSettings = document.getElementById("btnSettings");
+    els.btnProfile = document.getElementById("btnProfile");
+    els.btnSearch = document.getElementById("btnSearch");
     els.btnFullscreen = document.getElementById("btnGameFullscreen");
+    els.btnExitFullscreen = document.getElementById("btnExitFullscreen");
+    els.fsHud = document.getElementById("fsHud");
+    els.fsHudCrest = document.getElementById("fsHudCrest");
+    els.fsHudTitle = document.getElementById("fsHudTitle");
+    els.fsHudStatus = document.getElementById("fsHudStatus");
     els.heroBrowse = document.getElementById("heroBrowse");
     els.heroRandom = document.getElementById("heroRandom");
 
+    const skipToContent = document.getElementById("skipToContent");
+    if (skipToContent) {
+      skipToContent.addEventListener("click", () => {
+        const main = document.getElementById("mainContent");
+        if (!main) return;
+        main.focus({ preventScroll: true });
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        main.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      });
+    }
+
     renderLibrary();
+    bindLibraryFilters();
 
     if (els.heroBrowse) {
       els.heroBrowse.addEventListener("click", () => {
@@ -114,9 +201,25 @@
         openGame(game);
       });
     }
+    if (els.btnSearch) els.btnSearch.addEventListener("click", openLibrarySearch);
+    document.addEventListener("keydown", (event) => {
+      const key = String(event.key || "").toLowerCase();
+      const withModifier = event.ctrlKey || event.metaKey;
+      if (!withModifier && key !== "/") return;
+      if (withModifier && key !== "k") return;
+      if (event.defaultPrevented || event.altKey) return;
+      const target = event.target;
+      const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select" || (target && target.isContentEditable)) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      openLibrarySearch();
+    });
 
     els.btnRules.addEventListener("click", () => { if (currentGame) BG.openRules(currentGame, currentOptions); });
     if (els.btnFullscreen) els.btnFullscreen.addEventListener("click", toggleGameFullscreen);
+    if (els.btnExitFullscreen) els.btnExitFullscreen.addEventListener("click", () => exitGameFullscreen());
+    bindFullscreenEvents();
     els.btnNew.addEventListener("click", () => {
       if (!currentGame) return;
       if (isOnlineGame()) {
@@ -125,8 +228,29 @@
       }
       openSetup(currentGame, lastSetup);
     });
-    els.btnBack.addEventListener("click", goLibrary);
+    els.btnBack.addEventListener("click", () => goLibrary());
     if (els.btnSettings) els.btnSettings.addEventListener("click", () => BG.openFxSettings());
+    if (els.btnProfile) els.btnProfile.addEventListener("click", () => BG.openFxSettings("profile"));
+    document.addEventListener("bgprofilechange", (event) => {
+      syncProfileChip();
+      const detail = event.detail || {};
+      const previousName = BG.playerProfile.cleanName(detail.previous && detail.previous.name);
+      const nextName = BG.playerProfile.cleanName(detail.name);
+      if (previousName && nextName && previousName !== nextName) {
+        const saved = BG.store.get("playerNames", []);
+        if (Array.isArray(saved) && saved.some((name) => String(name == null ? "" : name).trim() === previousName)) {
+          BG.store.set("playerNames", saved.map((name) => (String(name == null ? "" : name).trim() === previousName ? nextName : name)));
+        }
+        if (lastSetup && Array.isArray(lastSetup.names)) {
+          lastSetup.names = lastSetup.names.map((name) => (String(name == null ? "" : name).trim() === previousName ? nextName : name));
+        }
+      }
+      if (!currentApi || !Array.isArray(currentApi.players)) return;
+      const index = currentApi.net && currentApi.net.enabled
+        ? Number(currentApi.net.seat)
+        : currentApi.players.findIndex((player) => !player.isCpu);
+      if (Number.isInteger(index) && index >= 0) updatePlayerProfile(index, detail);
+    });
     document.addEventListener("bgprefschange", () => {
       if (!isOnlineGame() || !instance) return;
       if (typeof instance.netResume !== "function") return;
@@ -134,6 +258,7 @@
     });
 
     installErrorHandling();
+    syncProfileChip();
     window.addEventListener("pagehide", () => saveProgress());
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") saveProgress();
@@ -179,24 +304,78 @@
 
   /* ------------------------------ المكتبة ------------------------------ */
 
+  let libraryBuilt = false;
+  let sceneObserver = null;
+  const LIBRARY_FAVORITES_KEY = "libraryFavorites.v1";
+  const LIBRARY_SORT_KEY = "librarySort.v1";
+  const storedFavorites = BG.store.get(LIBRARY_FAVORITES_KEY, []);
+  const favoriteGameIds = new Set(Array.isArray(storedFavorites)
+    ? storedFavorites.filter((id) => typeof id === "string" && BG.byId[id])
+    : []);
+
+  /* مشاهد البطاقات (SVG ثقيلة) تُدرَج عند اقتراب البطاقة من الشاشة فقط */
+  function fillScene(node) {
+    if (!node || !node.__scene) return;
+    node.innerHTML = node.__scene;
+    node.__scene = null;
+  }
+
+  function updateFavoriteButton(button, game) {
+    if (!button || !game) return false;
+    const isFavorite = favoriteGameIds.has(game.id);
+    button.textContent = isFavorite ? "★" : "☆";
+    button.classList.toggle("is-favorite", isFavorite);
+    button.setAttribute("aria-pressed", isFavorite ? "true" : "false");
+    button.setAttribute("aria-label", (isFavorite ? "إزالة " : "إضافة ") + game.name + " " + (isFavorite ? "من" : "إلى") + " المفضلة");
+    button.title = isFavorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة";
+    return isFavorite;
+  }
+
+  function observeScene(node) {
+    if (!("IntersectionObserver" in window)) { fillScene(node); return; }
+    if (!sceneObserver) {
+      sceneObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          fillScene(entry.target);
+          sceneObserver.unobserve(entry.target);
+        });
+      }, { rootMargin: "500px 0px" });
+    }
+    sceneObserver.observe(node);
+  }
+
   function renderLibrary() {
-    BG.clear(els.libraryGrid);
     document.body.classList.add("library-mode");
+    document.body.classList.remove("game-mode");
+    if (libraryBuilt && els.libraryGrid.querySelector(".game-card")) {
+      /* المكتبة مبنيّة مسبقًا: نحدّث بطاقة «متابعة» فقط بدل إعادة بناء البطاقات الخمس والأربعين */
+      const old = els.libraryGrid.querySelector(".resume-card");
+      if (old) old.remove();
+      renderResumeCard();
+      applyLibraryFilters();
+      return;
+    }
+    BG.clear(els.libraryGrid);
     const count = BG.games.length;
-    const countLabel = count === 1 ? "لعبة واحدة" : count + " ألعاب";
+    const countLabel = formatGameCount(count);
     const countEl = document.getElementById("libraryCount");
     if (countEl) countEl.textContent = countLabel + " · جميعها جاهزة للعب";
-    const heroCount = document.getElementById("heroGameCount");
-    if (heroCount) heroCount.textContent = String(count);
+    updateHeroCounts(count);
 
     renderResumeCard();
 
     BG.games.forEach((game, index) => {
       const tone = TONES[game.id] || game.accent || "#d9a441";
+      const shell = BG.el("div", {
+        class: "game-card-shell",
+        dataset: { gameShell: game.id },
+      });
       const card = BG.el("button", {
         type: "button",
         class: "game-card " + (game.cardClass || ""),
         style: { "--accent": tone, "--delay": index * 35 + "ms" },
+        dataset: { gameId: game.id },
         "aria-label": "افتح لعبة " + game.name,
       });
 
@@ -204,7 +383,7 @@
       const art = BG.el("span", { class: "game-art" });
       art.innerHTML =
         '<span class="game-art-glow" aria-hidden="true"></span>' +
-        '<span class="game-scene" aria-hidden="true">' + scene + "</span>" +
+        '<span class="game-scene" aria-hidden="true"></span>' +
         '<span class="game-art-shade" aria-hidden="true"></span>' +
         '<span class="game-num" aria-hidden="true">' + String(index + 1).padStart(2, "0") + "</span>" +
         '<span class="game-en-badge">' + U.escape(game.en || "") + "</span>" +
@@ -214,7 +393,10 @@
       body.innerHTML =
         '<span class="game-card-title">' +
           '<strong class="game-name">' + U.escape(game.name) + "</strong>" +
-          '<span class="game-complexity">' + U.escape(game.complexity || "") + "</span>" +
+          '<span class="game-card-badges">' +
+            (game.coop ? '<span class="game-coop-tag">' + icon("i-users") + "تعاونية</span>" : "") +
+            '<span class="game-complexity">' + U.escape(game.complexity || "") + "</span>" +
+          "</span>" +
         "</span>" +
         '<span class="game-tagline">' + U.escape(game.tagline || "") + "</span>" +
         '<span class="game-meta">' +
@@ -224,10 +406,346 @@
 
       card.appendChild(art);
       card.appendChild(body);
+      const sceneNode = art.querySelector(".game-scene");
+      if (sceneNode && scene) { sceneNode.__scene = scene; observeScene(sceneNode); }
       card.addEventListener("click", () => openGame(game));
-      els.libraryGrid.appendChild(card);
+      const favorite = BG.el("button", { type: "button", class: "game-favorite" });
+      updateFavoriteButton(favorite, game);
+      favorite.addEventListener("click", () => {
+        const wasFavorite = favoriteGameIds.has(game.id);
+        if (wasFavorite) favoriteGameIds.delete(game.id);
+        else favoriteGameIds.add(game.id);
+        BG.store.set(LIBRARY_FAVORITES_KEY, Array.from(favoriteGameIds));
+        updateFavoriteButton(favorite, game);
+        applyLibraryFilters();
+        if (wasFavorite && document.getElementById("libraryFavoritesOnly").getAttribute("aria-pressed") === "true") {
+          const panel = document.getElementById("libraryFilters");
+          const target = panel && panel.hidden ? document.getElementById("libraryFiltersToggle") : document.getElementById("libraryFavoritesOnly");
+          if (target) target.focus();
+        }
+      });
+      shell.appendChild(card);
+      shell.appendChild(favorite);
+      els.libraryGrid.appendChild(shell);
     });
+    libraryBuilt = true;
+    applyLibraryFilters();
 
+  }
+
+  function formatGameCount(count) {
+    const n = Number(count) || 0;
+    const digits = n.toLocaleString("ar-EG");
+    if (n === 0) return "لا توجد ألعاب";
+    if (n === 1) return "لعبة واحدة";
+    if (n === 2) return "لعبتان";
+    if (n >= 3 && n <= 10) return digits + " ألعاب";
+    return digits + " لعبة";
+  }
+
+  function updateHeroCounts(count) {
+    const n = Number(count) || 0;
+    const label = n.toLocaleString("ar-EG", { useGrouping: false });
+    document.querySelectorAll("[data-hero-count]").forEach((node) => {
+      node.textContent = label;
+    });
+    const seal = document.getElementById("heroGameCount");
+    if (seal) seal.textContent = label;
+  }
+
+  function openLibrarySearch() {
+    const reveal = () => {
+      const panel = document.getElementById("libraryFilters");
+      const toggle = document.getElementById("libraryFiltersToggle");
+      if (panel && panel.hidden) {
+        panel.hidden = false;
+        if (toggle) toggle.setAttribute("aria-expanded", "true");
+      }
+      const head = document.getElementById("libraryHead");
+      if (head && head.scrollIntoView) {
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        head.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      }
+      const input = document.getElementById("librarySearch");
+      if (input) {
+        window.setTimeout(() => input.focus({ preventScroll: true }), 260);
+      }
+    };
+    if (!els.libraryView || els.libraryView.hidden) {
+      goLibrary(false);
+      window.setTimeout(reveal, 60);
+      return;
+    }
+    reveal();
+  }
+
+  function durationMinutes(game) {
+    const text = String(game.duration || "").replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+    const values = (text.match(/\d+/g) || []).map(Number).filter(Number.isFinite);
+    if (!values.length) return 0;
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+
+  function complexityGroup(game) {
+    const value = U.normalizeArabic(game.complexity || "");
+    if (value.includes("مرتفع") || value.includes("عالي") || value.includes("متقدم")) return "advanced";
+    if (value.includes("متوسطه")) return "medium";
+    if (value.includes("سهله") || value.includes("خفيفه")) return "easy";
+    return "advanced";
+  }
+
+  function sortLibraryCards(sortBy) {
+    if (!els.libraryGrid) return;
+    const games = BG.games.map((game, index) => ({ game, index }));
+    const complexityRank = { easy: 0, medium: 1, advanced: 2 };
+    if (sortBy === "name") {
+      games.sort((a, b) => U.normalizeArabic(a.game.name).localeCompare(U.normalizeArabic(b.game.name), "ar") || a.index - b.index);
+    } else if (sortBy === "duration") {
+      games.sort((a, b) => durationMinutes(a.game) - durationMinutes(b.game) || a.index - b.index);
+    } else if (sortBy === "complexity") {
+      games.sort((a, b) => complexityRank[complexityGroup(a.game)] - complexityRank[complexityGroup(b.game)] || a.index - b.index);
+    }
+    games.forEach(({ game }) => {
+      const card = els.libraryGrid.querySelector('[data-game-id="' + game.id + '"]');
+      const shell = card && card.closest(".game-card-shell");
+      if (shell) els.libraryGrid.appendChild(shell);
+    });
+  }
+
+  function supportsPlayerCount(game, count) {
+    if (Array.isArray(game.counts) && game.counts.length) return game.counts.map(Number).includes(count);
+    return count >= (game.minPlayers || 2) && count <= (game.maxPlayers || 6);
+  }
+
+  function isPressed(element) {
+    return !!element && element.getAttribute("aria-pressed") === "true";
+  }
+
+  function setPressed(element, active) {
+    if (!element) return;
+    element.setAttribute("aria-pressed", active ? "true" : "false");
+    element.classList.toggle("is-active", active);
+  }
+
+  function arabicDigits(value) {
+    return (Number(value) || 0).toLocaleString("ar-EG", { useGrouping: false });
+  }
+
+  function syncLibraryCounts() {
+    const total = BG.games.length;
+    const coop = BG.games.filter((game) => game.coop).length;
+    document.querySelectorAll("[data-total-count]").forEach((node) => {
+      node.textContent = arabicDigits(total);
+    });
+    document.querySelectorAll("[data-coop-count]").forEach((node) => {
+      node.textContent = arabicDigits(coop);
+    });
+  }
+
+  function quickFilterState() {
+    const search = document.getElementById("librarySearch");
+    const players = document.getElementById("libraryPlayers");
+    const duration = document.getElementById("libraryDuration");
+    const complexity = document.getElementById("libraryComplexity");
+    const favoritesOnly = document.getElementById("libraryFavoritesOnly");
+    const coopOnly = document.getElementById("libraryCoopOnly");
+    const favoritesActive = isPressed(favoritesOnly);
+    const coopActive = isPressed(coopOnly);
+    return {
+      all: !(search && search.value) &&
+        !(players && players.value) &&
+        !(duration && duration.value) &&
+        !(complexity && complexity.value) &&
+        !favoritesActive && !coopActive,
+      coop: coopActive,
+      short: !!duration && duration.value === "short",
+      two: !!players && players.value === "2",
+      easy: !!complexity && complexity.value === "easy",
+      favorites: favoritesActive,
+    };
+  }
+
+  function syncQuickFilters() {
+    const state = quickFilterState();
+    document.querySelectorAll("[data-quick-filter]").forEach((button) => {
+      const key = button.getAttribute("data-quick-filter");
+      button.setAttribute("aria-pressed", state[key] ? "true" : "false");
+    });
+  }
+
+  function resetLibraryFilters(focusSearch) {
+    const search = document.getElementById("librarySearch");
+    const players = document.getElementById("libraryPlayers");
+    const duration = document.getElementById("libraryDuration");
+    const complexity = document.getElementById("libraryComplexity");
+    const sort = document.getElementById("librarySort");
+    const favoritesOnly = document.getElementById("libraryFavoritesOnly");
+    const coopOnly = document.getElementById("libraryCoopOnly");
+    if (search) search.value = "";
+    if (players) players.value = "";
+    if (duration) duration.value = "";
+    if (complexity) complexity.value = "";
+    setPressed(favoritesOnly, false);
+    setPressed(coopOnly, false);
+    if (sort) {
+      sort.value = "featured";
+      BG.store.set(LIBRARY_SORT_KEY, "featured");
+      sortLibraryCards("featured");
+    }
+    applyLibraryFilters();
+    if (focusSearch && search) search.focus();
+  }
+
+  function bindQuickFilters() {
+    const group = document.getElementById("libraryQuickFilters");
+    if (!group) return;
+    group.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-quick-filter]");
+      if (!button || !group.contains(button)) return;
+      const key = button.getAttribute("data-quick-filter");
+      if (key === "all") {
+        resetLibraryFilters(false);
+        return;
+      }
+      const players = document.getElementById("libraryPlayers");
+      const duration = document.getElementById("libraryDuration");
+      const complexity = document.getElementById("libraryComplexity");
+      const favoritesOnly = document.getElementById("libraryFavoritesOnly");
+      const coopOnly = document.getElementById("libraryCoopOnly");
+      if (key === "coop") setPressed(coopOnly, !isPressed(coopOnly));
+      else if (key === "short" && duration) duration.value = duration.value === "short" ? "" : "short";
+      else if (key === "two" && players) players.value = players.value === "2" ? "" : "2";
+      else if (key === "easy" && complexity) complexity.value = complexity.value === "easy" ? "" : "easy";
+      else if (key === "favorites") setPressed(favoritesOnly, !isPressed(favoritesOnly));
+      applyLibraryFilters();
+    });
+  }
+
+  function bindLibraryFilters() {
+    const search = document.getElementById("librarySearch");
+    const players = document.getElementById("libraryPlayers");
+    const duration = document.getElementById("libraryDuration");
+    const complexity = document.getElementById("libraryComplexity");
+    const sort = document.getElementById("librarySort");
+    const favoritesOnly = document.getElementById("libraryFavoritesOnly");
+    const coopOnly = document.getElementById("libraryCoopOnly");
+    const reset = document.getElementById("libraryReset");
+    const toggle = document.getElementById("libraryFiltersToggle");
+    const panel = document.getElementById("libraryFilters");
+    if (toggle && panel) {
+      toggle.addEventListener("click", () => {
+        const open = panel.hidden;
+        panel.hidden = !open;
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.requestAnimationFrame(() => {
+            panel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+          });
+        } else {
+          toggle.focus();
+        }
+      });
+      panel.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || panel.hidden) return;
+        panel.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.focus();
+      });
+    }
+    if (sort) {
+      const savedSort = BG.store.get(LIBRARY_SORT_KEY, "featured");
+      sort.value = ["featured", "name", "duration", "complexity"].includes(savedSort) ? savedSort : "featured";
+      sortLibraryCards(sort.value);
+      sort.addEventListener("change", () => {
+        BG.store.set(LIBRARY_SORT_KEY, sort.value);
+        sortLibraryCards(sort.value);
+      });
+    }
+    if (favoritesOnly) {
+      favoritesOnly.addEventListener("click", () => {
+        setPressed(favoritesOnly, !isPressed(favoritesOnly));
+        applyLibraryFilters();
+      });
+    }
+    if (coopOnly) {
+      coopOnly.addEventListener("click", () => {
+        setPressed(coopOnly, !isPressed(coopOnly));
+        applyLibraryFilters();
+      });
+    }
+    [search, players, duration, complexity].forEach((control) => {
+      if (!control) return;
+      control.addEventListener(control === search ? "input" : "change", applyLibraryFilters);
+    });
+    if (reset) reset.addEventListener("click", () => resetLibraryFilters(true));
+    bindQuickFilters();
+    syncLibraryCounts();
+  }
+
+  function applyLibraryFilters() {
+    if (!els.libraryGrid) return;
+    const query = U.normalizeArabic((document.getElementById("librarySearch") || {}).value || "").toLowerCase();
+    const playerCount = Number((document.getElementById("libraryPlayers") || {}).value) || 0;
+    const durationFilter = (document.getElementById("libraryDuration") || {}).value || "";
+    const complexityFilter = (document.getElementById("libraryComplexity") || {}).value || "";
+    const favoritesOnly = document.getElementById("libraryFavoritesOnly");
+    const favoritesActive = isPressed(favoritesOnly);
+    const coopOnly = document.getElementById("libraryCoopOnly");
+    const coopActive = isPressed(coopOnly);
+    let visible = 0;
+    BG.games.forEach((game) => {
+      const card = els.libraryGrid.querySelector('[data-game-id="' + game.id + '"]');
+      if (!card) return;
+      const searchable = U.normalizeArabic([game.name, game.en, game.id, game.tagline, game.players, game.duration, game.complexity].join(" ")).toLowerCase();
+      const minutes = durationMinutes(game);
+      const matchesDuration = !durationFilter ||
+        (durationFilter === "short" && minutes <= 30) ||
+        (durationFilter === "medium" && minutes > 30 && minutes <= 60) ||
+        (durationFilter === "long" && minutes > 60);
+      const show = (!query || searchable.includes(query)) &&
+        (!playerCount || supportsPlayerCount(game, playerCount)) &&
+        matchesDuration &&
+        (!complexityFilter || complexityGroup(game) === complexityFilter) &&
+        (!favoritesActive || favoriteGameIds.has(game.id)) &&
+        (!coopActive || !!game.coop);
+      const shell = card.closest(".game-card-shell") || card;
+      shell.hidden = !show;
+      card.hidden = !show;
+      if (show) visible += 1;
+    });
+    const countEl = document.getElementById("libraryCount");
+    const empty = document.getElementById("libraryEmpty");
+    const filtered = !!(query || playerCount || durationFilter || complexityFilter || favoritesActive || coopActive);
+    const badge = document.getElementById("libraryFilterBadge");
+    const toggle = document.getElementById("libraryFiltersToggle");
+    const activeFilterCount = [query, playerCount, durationFilter, complexityFilter, favoritesActive, coopActive].filter(Boolean).length;
+    const favoriteCount = document.getElementById("libraryFavoriteCount");
+    if (favoriteCount) {
+      favoriteCount.textContent = String(favoriteGameIds.size);
+      favoriteCount.hidden = favoriteGameIds.size === 0;
+    }
+    if (badge) {
+      badge.textContent = String(activeFilterCount);
+      badge.hidden = activeFilterCount === 0;
+    }
+    if (toggle) toggle.classList.toggle("has-active-filters", activeFilterCount > 0);
+    if (favoritesOnly) favoritesOnly.classList.toggle("is-active", favoritesActive);
+    if (coopOnly) coopOnly.classList.toggle("is-active", coopActive);
+    syncQuickFilters();
+    const resume = els.libraryGrid.querySelector(".resume-card");
+    if (resume) resume.hidden = filtered;
+    if (countEl) {
+      countEl.textContent = filtered
+        ? (visible ? formatGameCount(visible) : "لا توجد ألعاب مطابقة") + " من " + formatGameCount(BG.games.length)
+        : formatGameCount(BG.games.length) + " · جاهزة للعب";
+    }
+    if (empty) {
+      empty.hidden = visible > 0;
+      empty.textContent = favoritesActive && favoriteGameIds.size === 0
+        ? "لم تضف ألعابًا إلى المفضلة بعد. استخدم نجمة البطاقة لحفظ ألعابك المفضلة."
+        : "لا توجد ألعاب تطابق اختياراتك. غيّر الفلاتر أو امسحها لعرض الألعاب.";
+    }
   }
 
   /* ------------------------------ حفظ ومتابعة ------------------------------ */
@@ -262,14 +780,25 @@
       "<span>" + U.escape((save.seats || []).map((seat) => seat.name).filter(Boolean).join(" · ") || "متابعة من حيث توقفت") + "</span></span>" +
       '<span class="resume-meta"><b>' + U.escape(when) + "</b><em>متابعة ←</em></span>";
     card.addEventListener("click", () => resumeSaved(save));
-    els.libraryGrid.appendChild(card);
+    els.libraryGrid.insertBefore(card, els.libraryGrid.firstChild);
+  }
+
+  function fullSnapshot() {
+    if (!instance) return null;
+    try {
+      if (typeof instance.saveSnapshot === "function") return instance.saveSnapshot();
+      if (typeof instance.netSnapshot === "function") return instance.netSnapshot();
+    } catch (err) {
+      console.warn(err);
+    }
+    return null;
   }
 
   function saveProgress() {
     if (!currentGame || !instance || isOnlineGame() || (currentApi && currentApi.finished)) return;
-    if (typeof instance.netSnapshot !== "function") return;
+    if (typeof instance.netSnapshot !== "function" && typeof instance.saveSnapshot !== "function") return;
     try {
-      const state = instance.netSnapshot();
+      const state = fullSnapshot();
       if (!state) return;
       BG.store.set(SAVE_KEY, {
         gameId: currentGame.id,
@@ -278,6 +807,8 @@
           name: seat.name,
           type: seat.type,
           level: seat.level,
+          profile: seat.profile,
+          profileColor: seat.profileColor,
         })),
         state,
         at: Date.now(),
@@ -289,7 +820,7 @@
 
   function startSaveTimer() {
     stopSaveTimer();
-    saveTimer = setInterval(saveProgress, 3000);
+    saveTimer = setInterval(() => { if (!document.hidden) saveProgress(); }, 8000);
   }
 
   function stopSaveTimer() {
@@ -339,34 +870,238 @@
     return true;
   }
 
-  function toggleGameFullscreen() {
+  /* ------------------------------ ملء الشاشة ------------------------------ */
+
+  function nativeFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+  }
+
+  function nativeExitFullscreen() {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (!fn) return null;
+    try { return fn.call(document); } catch (err) { return null; }
+  }
+
+  function requestNativeFullscreen() {
+    const target = document.documentElement;
+    if (!target) return;
     try {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
+      if (typeof target.requestFullscreen === "function") {
+        let result;
+        try { result = target.requestFullscreen({ navigationUI: "hide" }); }
+        catch (err) { result = target.requestFullscreen(); }
+        if (result && typeof result.then === "function") result.catch(() => {});
         return;
       }
-      const target = document.documentElement;
-      if (target.requestFullscreen) {
-        target.requestFullscreen().catch(() => {
-          document.body.classList.toggle("fullscreen-game");
-        });
-      } else {
-        document.body.classList.toggle("fullscreen-game");
-      }
+      if (typeof target.webkitRequestFullscreen === "function") { target.webkitRequestFullscreen(); return; }
+      if (typeof target.msRequestFullscreen === "function") target.msRequestFullscreen();
     } catch (err) {
-      document.body.classList.toggle("fullscreen-game");
+      /* يبقى وضع ملء الشاشة الداخلي كبديل آمن على المتصفحات التي ترفض الطلب. */
     }
   }
 
-  document.addEventListener("fullscreenchange", () => {
-    document.body.classList.toggle("fullscreen-game", !!document.fullscreenElement);
-    if (els.btnFullscreen) {
-      els.btnFullscreen.setAttribute("aria-pressed", document.fullscreenElement ? "true" : "false");
-      const span = els.btnFullscreen.querySelector("span");
-      if (span) span.textContent = document.fullscreenElement ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+  function updateFullscreenHud() {
+    if (els.fsHudTitle) els.fsHudTitle.textContent = els.gameTitle ? els.gameTitle.textContent.trim() : "";
+    if (els.fsHudStatus) {
+      const node = els.gameStatus;
+      const text = node ? node.textContent.trim() : "";
+      els.fsHudStatus.textContent = text;
+      els.fsHudStatus.className = "fs-hud-status" +
+        (node && node.classList.contains("live") ? " live" : "") +
+        (node && node.classList.contains("over") ? " over" : "");
+      els.fsHudStatus.hidden = !text;
     }
-    applyGameScale();
-  });
+    if (els.fsHudCrest) {
+      els.fsHudCrest.innerHTML = currentGame ? emblem(currentGame) : "";
+      els.fsHudCrest.hidden = !currentGame;
+    }
+  }
+
+  function syncFullscreenUi() {
+    const active = document.body.classList.contains("fullscreen-game");
+    const native = !!nativeFullscreenElement();
+    document.body.classList.toggle("fullscreen-native", active && native);
+    document.body.classList.toggle("fullscreen-fallback", active && !native);
+    if (els.btnFullscreen) {
+      els.btnFullscreen.setAttribute("aria-pressed", active ? "true" : "false");
+      els.btnFullscreen.setAttribute("aria-label", active ? "إنهاء ملء الشاشة (F)" : "ملء الشاشة (F)");
+      els.btnFullscreen.title = active ? "إنهاء ملء الشاشة (F)" : "ملء الشاشة (F)";
+      const span = els.btnFullscreen.querySelector("span");
+      if (span) span.textContent = active ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+      const use = els.btnFullscreen.querySelector("use");
+      if (use) use.setAttribute("href", active ? "#i-compress" : "#i-expand");
+    }
+    if (els.fsHud) els.fsHud.hidden = !active;
+    updateFullscreenHud();
+    scheduleFullscreenLayout();
+  }
+
+  function scheduleFullscreenLayout() {
+    if (fsLayoutFrame) cancelAnimationFrame(fsLayoutFrame);
+    fsLayoutFrame = requestAnimationFrame(() => {
+      fsLayoutFrame = 0;
+      applyGameScale();
+      try { window.dispatchEvent(new Event("resize")); } catch (err) { /* ignore */ }
+    });
+  }
+
+  function releaseFullscreenWakeLock() {
+    if (!fsWakeLock) return;
+    try { fsWakeLock.release(); } catch (err) { /* ignore */ }
+    fsWakeLock = null;
+  }
+
+  function requestFullscreenWakeLock() {
+    if (fsWakeLock || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+    if (!document.body.classList.contains("fullscreen-game")) return;
+    if (document.visibilityState && document.visibilityState !== "visible") return;
+    try {
+      navigator.wakeLock.request("screen").then((lock) => {
+        if (!document.body.classList.contains("fullscreen-game")) {
+          try { lock.release(); } catch (err) { /* ignore */ }
+          return;
+        }
+        fsWakeLock = lock;
+        lock.addEventListener("release", () => { fsWakeLock = null; });
+      }).catch(() => {});
+    } catch (err) { /* ignore */ }
+  }
+
+  function finishFullscreenExit(options) {
+    const opts = options || {};
+    const wasActive = document.body.classList.contains("fullscreen-game");
+    document.body.classList.remove("fullscreen-game", "fullscreen-native", "fullscreen-fallback");
+    syncFullscreenUi();
+    releaseFullscreenWakeLock();
+    const top = fsScrollY;
+    const focusTarget = fsReturnFocus;
+    fsScrollY = 0;
+    fsReturnFocus = null;
+    if (!wasActive) return;
+    requestAnimationFrame(() => {
+      if (top) {
+        const root = document.documentElement;
+        const previous = root.style.scrollBehavior;
+        root.style.scrollBehavior = "auto";
+        window.scrollTo(0, top);
+        if (previous) root.style.scrollBehavior = previous;
+        else root.style.removeProperty("scroll-behavior");
+      }
+      if (opts.restoreFocus === false) return;
+      const target = focusTarget && document.contains(focusTarget) && focusTarget !== document.body
+        ? focusTarget
+        : els.btnFullscreen;
+      if (target && !target.hidden && typeof target.focus === "function") {
+        try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
+      }
+    });
+  }
+
+  function enterGameFullscreen() {
+    if (!currentGame || !els.gameView || els.gameView.hidden) return false;
+    if (document.body.classList.contains("fullscreen-game")) return true;
+    fsScrollY = window.scrollY || window.pageYOffset || 0;
+    fsReturnFocus = document.activeElement;
+    document.body.classList.add("fullscreen-game", "fullscreen-fallback");
+    syncFullscreenUi();
+    requestNativeFullscreen();
+    requestFullscreenWakeLock();
+    if (els.btnExitFullscreen) {
+      setTimeout(() => {
+        if (els.fsHud && !els.fsHud.hidden) {
+          try { els.btnExitFullscreen.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+        }
+      }, 0);
+    }
+    return true;
+  }
+
+  function exitGameFullscreen(options) {
+    const opts = options || {};
+    const native = nativeFullscreenElement();
+    if (native) {
+      const out = nativeExitFullscreen();
+      if (out && typeof out.then === "function") {
+        out.catch(() => {}).then(() => {
+          if (!nativeFullscreenElement()) finishFullscreenExit(opts);
+        });
+      } else {
+        setTimeout(() => {
+          if (!nativeFullscreenElement()) finishFullscreenExit(opts);
+        }, 80);
+      }
+      return;
+    }
+    finishFullscreenExit(opts);
+  }
+
+  function toggleGameFullscreen() {
+    if (!currentGame || !els.gameView || els.gameView.hidden) return;
+    if (document.body.classList.contains("fullscreen-game")) exitGameFullscreen();
+    else enterGameFullscreen();
+  }
+
+  function onFullscreenChange() {
+    if (nativeFullscreenElement()) {
+      /* نتجاهل ملء الشاشة الأصلي خارج اللعبة كي لا تختفي واجهة المكتبة. */
+      if (currentGame && els.gameView && !els.gameView.hidden) {
+        document.body.classList.add("fullscreen-game");
+        syncFullscreenUi();
+      } else {
+        syncFullscreenUi();
+      }
+      return;
+    }
+    if (document.body.classList.contains("fullscreen-game")) finishFullscreenExit();
+    else syncFullscreenUi();
+  }
+
+  function onFullscreenKeydown(event) {
+    if (!currentGame || !els.gameView || els.gameView.hidden) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+    const target = event.target;
+    const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select" || (target && target.isContentEditable)) return;
+    if (target && target.closest && target.closest("dialog[open]")) return;
+    if (document.querySelector("dialog[open]")) return;
+    const active = document.body.classList.contains("fullscreen-game");
+    if (event.key === "Escape" && event.shiftKey) {
+      if (!active) return;
+      event.preventDefault();
+      exitGameFullscreen();
+      return;
+    }
+    if (event.code === "KeyF" && !event.shiftKey) {
+      event.preventDefault();
+      if (active) exitGameFullscreen();
+      else enterGameFullscreen();
+    }
+  }
+
+  function bindFullscreenEvents() {
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+    document.addEventListener("MSFullscreenChange", onFullscreenChange);
+    document.addEventListener("fullscreenerror", syncFullscreenUi);
+    document.addEventListener("webkitfullscreenerror", syncFullscreenUi);
+    document.addEventListener("keydown", onFullscreenKeydown);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestFullscreenWakeLock();
+    });
+    if (window.MutationObserver) {
+      fsHudObserver = new MutationObserver(updateFullscreenHud);
+      if (els.gameTitle) fsHudObserver.observe(els.gameTitle, { childList: true, characterData: true, subtree: true });
+      if (els.gameStatus) {
+        fsHudObserver.observe(els.gameStatus, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+      }
+    }
+  }
 
   /* ------------------------------ التنقل ------------------------------ */
 
@@ -379,15 +1114,12 @@
       }
       els.libraryView.hidden = false;
       els.gameView.hidden = true;
+      if (document.body.classList.contains("fullscreen-game")) finishFullscreenExit({ restoreFocus: false });
       currentGame = null;
       if (els.btnNew) els.btnNew.hidden = true;
       if (els.btnRules) els.btnRules.hidden = true;
-      if (els.btnFullscreen) {
-        els.btnFullscreen.hidden = true;
-        els.btnFullscreen.setAttribute("aria-pressed", "false");
-        const span = els.btnFullscreen.querySelector("span");
-        if (span) span.textContent = "ملء الشاشة";
-      }
+      if (els.btnFullscreen) els.btnFullscreen.hidden = true;
+      syncFullscreenUi();
       delete els.gameView.dataset.game;
       els.gameView.style.removeProperty("--accent");
       document.title = "ألعاب الطاولة — نُبلاء";
@@ -410,6 +1142,7 @@
   function prepareGameView(game) {
     currentGame = game;
     document.body.classList.remove("library-mode");
+    document.body.classList.add("game-mode");
     els.libraryView.hidden = true;
     els.gameView.hidden = false;
     els.gameTitle.textContent = game.name;
@@ -418,12 +1151,8 @@
     els.gameView.style.setProperty("--accent", game.accent || "#f2b45e");
     if (els.gameCrest) els.gameCrest.innerHTML = emblem(game);
     els.btnRules.hidden = false;
-    if (els.btnFullscreen) {
-      els.btnFullscreen.hidden = false;
-      els.btnFullscreen.setAttribute("aria-pressed", document.fullscreenElement ? "true" : "false");
-      const span = els.btnFullscreen.querySelector("span");
-      if (span) span.textContent = document.fullscreenElement ? "إنهاء ملء الشاشة" : "ملء الشاشة";
-    }
+    if (els.btnFullscreen) els.btnFullscreen.hidden = false;
+    syncFullscreenUi();
     els.btnNew.hidden = true;
     document.title = game.name + " — ألعاب الطاولة";
     if (BG.fx) BG.fx.screenEnter(els.gameView);
@@ -455,18 +1184,15 @@
     currentNet = null;
     lastSetup = null;
     currentOptions = null;
-    document.body.classList.remove("fullscreen-game");
-    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    exitGameFullscreen({ restoreFocus: false });
+    if (document.body.classList.contains("fullscreen-game")) finishFullscreenExit({ restoreFocus: false });
+    document.body.classList.remove("game-mode");
     els.gameView.hidden = true;
     els.libraryView.hidden = false;
     els.btnNew.hidden = true;
     els.btnRules.hidden = true;
-    if (els.btnFullscreen) {
-      els.btnFullscreen.hidden = true;
-      els.btnFullscreen.setAttribute("aria-pressed", "false");
-      const span = els.btnFullscreen.querySelector("span");
-      if (span) span.textContent = "ملء الشاشة";
-    }
+    if (els.btnFullscreen) els.btnFullscreen.hidden = true;
+    syncFullscreenUi();
     delete els.gameView.dataset.game;
     els.gameView.style.removeProperty("--accent");
     document.title = "ألعاب الطاولة — نُبلاء";
@@ -483,6 +1209,7 @@
       try { instance.destroy(); } catch (err) { console.warn(err); }
     }
     instance = null;
+    if (BG.windows) BG.windows.detach();
     if (gameMount) {
       gameMount.hidden = true;
       gameMount = null;
@@ -619,11 +1346,23 @@
     for (let i = 0; i < state.types.length; i++) {
       state.types[i] = state.types[i] === "cpu" ? "cpu" : "human";
     }
+    const activeProfile = BG.playerProfile.get();
+    const profileName = BG.playerProfile.cleanName(activeProfile.name);
+    const firstHumanSeat = () => state.types.slice(0, state.count).findIndex((type) => type !== "cpu");
+    const initialFirstHuman = firstHumanSeat();
+    if (profileName && initialFirstHuman >= 0 && isGenericSeatName(state.names[initialFirstHuman], initialFirstHuman)) {
+      state.names[initialFirstHuman] = profileName;
+    }
+    const defaultSeatName = (index, type) => {
+      if (type !== "cpu" && profileName && index === firstHumanSeat()) return profileName;
+      return type === "cpu" ? "الكمبيوتر " + (index + 1) : "اللاعب " + (index + 1);
+    };
 
     els.btnNew.hidden = true;
     els.gameStatus.textContent = "الإعداد";
     els.gameStatus.className = "game-status";
     els.gameLogCard.hidden = true;
+    if (BG.windows) BG.windows.detach();
     BG.clear(els.stage);
     gameMount = null;
 
@@ -703,12 +1442,15 @@
     levelBox.innerHTML = '<label>مستوى الكمبيوتر</label>';
     const levelSeg = BG.el("div", { class: "seg" });
     Object.values(BG.ai.LEVELS).forEach((spec) => {
+      const isChess = game.id === "chess";
+      const label = BG.ai.levelLabel(spec.id, game.id);
       const b = BG.el("button", {
         type: "button",
         class: "seg-btn level-btn" + (spec.id === state.level ? " active" : ""),
-        text: spec.icon + " " + spec.name,
+        text: label,
         "aria-pressed": spec.id === state.level ? "true" : "false",
-        title: "مستوى " + spec.name,
+        title: isChess ? "تصنيف إيلو: " + label : "مستوى الكمبيوتر: " + label,
+        "aria-label": isChess ? "تصنيف إيلو: " + label : "مستوى الكمبيوتر: " + label,
       });
       b.addEventListener("click", () => {
         state.level = spec.id;
@@ -726,14 +1468,6 @@
 
     const optionsView = buildOptionsPanel(game, state);
     if (optionsView) panel.appendChild(optionsView);
-
-    function isDefaultName(value, index) {
-      const text = String(value || "").trim();
-      if (!text) return true;
-      if (/^(ال)?لاعب\s*\d+$/.test(text)) return true;
-      if (/^(ال)?كمبيوتر\s*\d+$/.test(text)) return true;
-      return text === "الكمبيوتر " + (index + 1) || text === "اللاعب " + (index + 1);
-    }
 
     function syncLevelVisibility() {
       const seats = state.types.slice(0, state.count);
@@ -755,7 +1489,7 @@
         const input = BG.el("input", {
           type: "text",
           maxlength: "18",
-          value: state.names[i] || (isCpu ? "الكمبيوتر " + (i + 1) : "اللاعب " + (i + 1)),
+          value: state.names[i] || defaultSeatName(i, isCpu ? "cpu" : "human"),
           placeholder: isCpu ? "الكمبيوتر " + (i + 1) : "اسم اللاعب " + (i + 1),
           "aria-label": "اسم اللاعب " + (i + 1),
         });
@@ -772,10 +1506,8 @@
         typeBtn.addEventListener("click", () => {
           const next = state.types[i] === "cpu" ? "human" : "cpu";
           state.types[i] = next;
-          if (next === "cpu" && isDefaultName(state.names[i], i)) {
-            state.names[i] = "الكمبيوتر " + (i + 1);
-          } else if (next === "human" && isDefaultName(state.names[i], i)) {
-            state.names[i] = "اللاعب " + (i + 1);
+          if (isGenericSeatName(state.names[i], i)) {
+            state.names[i] = defaultSeatName(i, next);
           }
           renderNames();
         });
@@ -788,15 +1520,15 @@
     quickHuman.addEventListener("click", () => {
       state.types = state.types.map(() => "human");
       for (let i = 0; i < state.count; i++) {
-        if (isDefaultName(state.names[i], i)) state.names[i] = "اللاعب " + (i + 1);
+        if (isGenericSeatName(state.names[i], i)) state.names[i] = defaultSeatName(i, "human");
       }
       renderNames();
     });
     quickCpu.addEventListener("click", () => {
       for (let i = 0; i < state.count; i++) {
         state.types[i] = i === 0 ? "human" : "cpu";
-        if (isDefaultName(state.names[i], i)) {
-          state.names[i] = i === 0 ? "اللاعب 1" : "الكمبيوتر " + (i + 1);
+        if (isGenericSeatName(state.names[i], i)) {
+          state.names[i] = defaultSeatName(i, state.types[i]);
         }
       }
       renderNames();
@@ -817,23 +1549,32 @@
     actions.children[1].addEventListener("click", () => {
       const players = [];
       let cpuCount = 0;
+      const firstHumanIndex = state.types.slice(0, state.count).findIndex((type) => type !== "cpu");
       for (let i = 0; i < state.count; i++) {
         const raw = (state.names[i] || "").trim();
         const type = state.types[i] === "cpu" ? "cpu" : "human";
+        const ownsProfile = type === "human" && i === firstHumanIndex;
+        const profile = ownsProfile ? BG.playerProfile.get() : BG.playerProfile.defaultFor(i, type === "cpu");
+        const chosenName = ownsProfile && profile.name && isGenericSeatName(raw, i)
+          ? profile.name
+          : raw || (type === "cpu" ? "الكمبيوتر " + (i + 1) : "اللاعب " + (i + 1));
         if (type === "cpu") {
           cpuCount += 1;
           players.push({
-            name: raw || "الكمبيوتر " + (i + 1),
+            name: chosenName,
             type,
             level: state.level,
             isCpu: true,
+            profile,
           });
         } else {
           players.push({
-            name: raw || "اللاعب " + (i + 1),
+            name: chosenName,
             type: "human",
             level: state.level,
             isCpu: false,
+            profile,
+            profileColor: ownsProfile ? profile.color : "",
           });
         }
       }
@@ -868,15 +1609,23 @@
   /* ------------------------------ بدء اللعبة ------------------------------ */
 
   function buildRoster(seats) {
-    return (seats || []).map((seat, index) => {
+    const sourceSeats = seats || [];
+    const firstHumanIndex = sourceSeats.findIndex((seat) => !BG.ai.isCpu(typeof seat === "string" ? null : seat));
+    return sourceSeats.map((seat, index) => {
       const item = typeof seat === "string" ? { name: seat } : Object.assign({}, seat);
       const cpu = BG.ai.isCpu(item);
+      const profile = BG.playerProfile.normalize(item.profile || (index === firstHumanIndex && !cpu
+        ? BG.playerProfile.get()
+        : BG.playerProfile.defaultFor(index, cpu)));
       return {
         name: item.name || (cpu ? "الكمبيوتر " + (index + 1) : "اللاعب " + (index + 1)),
         type: cpu ? "cpu" : "human",
         level: BG.ai.level(item.level),
         isCpu: cpu,
         peerId: item.peerId || null,
+        profile,
+        avatar: BG.playerProfile.avatarEmoji(profile.avatar),
+        profileColor: item.profileColor || (!cpu && index === firstHumanIndex ? profile.color : ""),
       };
     });
   }
@@ -898,11 +1647,17 @@
         if (!seat || seat.type === "cpu") return false;
         return index !== ctx.seat;
       },
+      sendState() {
+        if (BG.online) BG.online.coopUpdate();
+      },
       askRefutation(seat, combo, suggesterName) {
         return BG.online.askRefutation(seat, combo, suggesterName);
       },
       confirmTrade(seat, text) {
         return BG.online.confirmTrade(seat, text);
+      },
+      auctionBid(seat, payload) {
+        return BG.online.auctionBid(seat, payload);
       },
     };
   }
@@ -910,6 +1665,7 @@
   function startGame(game, seats, cpuCount, options) {
     const opts = options || {};
     const roster = buildRoster(seats);
+    BG.playerProfile.setRoster(roster);
     const bots = typeof cpuCount === "number" ? cpuCount : roster.filter((seat) => seat.isCpu).length;
     currentOptions = Object.assign({}, (game.options && game.options.defaults) || {}, opts.options || {});
     destroyInstance();
@@ -918,6 +1674,7 @@
     els.btnNew.hidden = false;
     els.gameStatus.textContent = "جارٍ اللعب";
     els.gameStatus.className = "game-status live";
+    updateFullscreenHud();
     els.gameLogCard.hidden = false;
 
     gameMount = BG.el("div", { class: "game-mount", hidden: !!opts.skipCreate });
@@ -926,8 +1683,10 @@
     applyGameScale();
 
     // في وضع المشاهدة تبقى اللوحة مرئية لكن بلا أي تفاعل.
+    // بعد نهاية اللعبة نسمح بالتفاعل مع أزرار النتيجة (مثل تفاصيل الحساب).
     const guardSpectate = (event) => {
       if (!currentNet || !currentNet.spectate) return;
+      if (netOver()) return;
       event.stopPropagation();
       if (event.cancelable && event.type !== "pointerdown" && event.type !== "wheel" && event.type !== "touchstart" && event.type !== "touchmove") {
         event.preventDefault();
@@ -987,9 +1746,10 @@
     // تحريك القطع في الألعاب التي لا تدير حركتها بنفسها.
     if (stopPieceObserver) { stopPieceObserver(); stopPieceObserver = null; }
     if (BG.fx && BG.fx.observePieces) {
-      const own = { ludo: 1, snakes: 1, checkers: 1, mancala: 1, monopoly: 1 };
+      const own = { ludo: 1, snakes: 1, checkers: 1, mancala: 1, monopoly: 1, cluedo: 1, uno: 1, pandemic: 1 };
       stopPieceObserver = BG.fx.observePieces(gameMount, { skip: !!own[game.id] });
     }
+    if (BG.windows) BG.windows.attach(gameMount, game.id);
 
     return { api, mount: gameMount, roster };
   }
@@ -1021,8 +1781,23 @@
       // لا شيء: الإدارة عبر online
     }
     gameMount.hidden = false;
+    if (BG.windows) BG.windows.refresh();
     return instance;
   }
+
+  function applyRosterProfile(player, seat) {
+    if (!player || !seat || !BG.playerProfile) return;
+    const profile = BG.playerProfile.normalize(seat.profile);
+    player.profile = profile;
+    player.avatar = BG.playerProfile.avatarEmoji(profile.avatar);
+    player.profileColor = seat.profileColor || "";
+    if (!seat.profileColor) return;
+    if (typeof player.color === "string") player.color = seat.profileColor;
+    else if (player.color && typeof player.color === "object" && typeof player.color.css === "string") {
+      player.color.css = seat.profileColor;
+    }
+  }
+
 
   function showGameOver(o, online) {
     const data = Object.assign({ title: "انتهت اللعبة", text: "", winner: "", standings: [] }, o || {});
@@ -1057,18 +1832,30 @@
     }
     els.gameStatus.textContent = "انتهت";
     els.gameStatus.className = "game-status over";
+    const rematchLabel = BG.online && BG.online.isHost ? "🔄 إعادة اللعبة" : "🔄 طلب إعادة";
     const actions = online
-      ? [{ label: "المكتبة", value: "library" }, { label: "الغرفة", value: "lobby", primary: true }]
+      ? [{ label: "المكتبة", value: "library" }, { label: "الغرفة", value: "lobby" }, { label: rematchLabel, value: "rematch", primary: true }]
       : [{ label: "المكتبة", value: "library" }, { label: "لعبة جديدة", value: "new", primary: true }];
-    BG.openDialog({
+    const handle = BG.openDialog({
       title: data.title,
       body,
       actions,
-    }).promise.then((value) => {
+    });
+    gameOverHandle = handle;
+    handle.promise.then((value) => {
+      if (gameOverHandle === handle) gameOverHandle = null;
       if (value === "new") openSetup(currentGame, lastSetup);
       else if (value === "lobby") { if (BG.online) BG.online.returnToLobby(); }
+      else if (value === "rematch") { if (BG.online) BG.online.requestRematch(); }
       else if (value === "library") goLibrary();
     });
+  }
+
+  function closeGameOver() {
+    const handle = gameOverHandle;
+    gameOverHandle = null;
+    if (!handle) return;
+    try { handle.close(); } catch (err) { /* ignore */ }
   }
 
   /* ------------------------------ الشبكة ------------------------------ */
@@ -1085,6 +1872,7 @@
       BG.toast("اللعبة المطلوبة غير متاحة.", "warn");
       return null;
     }
+    closeGameOver();
     const seats = payload.seats || [];
     const localSeat = findLocalSeat(seats);
     destroyInstance();
@@ -1164,7 +1952,7 @@
       const created = createInstance(currentGame, currentNet, state);
       if (!created) return false;
     } else {
-      BG.closeDialogs();
+      BG.closeDialogs({ keep: "[data-sync-keep]" });
       if (typeof instance.netLoad !== "function") return false;
       instance.netLoad(state);
       if (typeof instance.netResume === "function") instance.netResume();
@@ -1182,7 +1970,7 @@
     if (!currentGame || !currentNet) return false;
     if (!state) return false;
     currentNet.spectate = true;
-    BG.closeDialogs();
+    BG.closeDialogs({ keep: "[data-sync-keep]" });
     if (!instance) {
       const created = createInstance(currentGame, currentNet, state);
       if (!created) return false;
@@ -1223,7 +2011,7 @@
   function netReceiveState(payload) {
     if (!instance || !payload || !payload.state) return false;
     if (typeof instance.netLoad !== "function") return false;
-    BG.closeDialogs();
+    BG.closeDialogs({ keep: "[data-sync-keep]" });
     instance.netLoad(payload.state);
     return true;
   }
@@ -1255,8 +2043,99 @@
     return els.gameLog ? els.gameLog.children.length : 0;
   }
 
+  /* تبديل متحكّم مقعد أثناء اللعب (بشري ↔ كمبيوتر): نعدّل لقطة الحالة نفسها، فيعمل مع كل الألعاب
+     لأنها تخزّن players[i].isCpu/type/level/name في حالتها. */
+  function netPatchPlayer(index, patch) {
+    if (!instance || (typeof instance.netSnapshot !== "function" && typeof instance.saveSnapshot !== "function") || typeof instance.netLoad !== "function") return false;
+    const snap = fullSnapshot();
+    if (!snap || !Array.isArray(snap.players) || !snap.players[index]) return false;
+    const p = snap.players[index];
+    if (patch.cpu !== undefined) {
+      p.isCpu = !!patch.cpu;
+      p.type = patch.cpu ? "cpu" : "human";
+    }
+    if (patch.level) p.level = patch.level;
+    if (patch.name) p.name = patch.name;
+    try {
+      BG.closeDialogs({ keep: "[data-sync-keep]" });
+      instance.netLoad(snap);
+      if (typeof instance.netResume === "function" && !(currentNet && currentNet.spectate)) instance.netResume();
+    } catch (err) {
+      console.warn(err);
+      return false;
+    }
+    if (currentApi && currentApi.players && currentApi.players[index]) {
+      const roster = currentApi.players[index];
+      if (patch.cpu !== undefined) { roster.isCpu = !!patch.cpu; roster.type = patch.cpu ? "cpu" : "human"; }
+      if (patch.level) roster.level = patch.level;
+      if (patch.name) roster.name = patch.name;
+    }
+    return true;
+  }
+
+  function updatePlayerProfile(index, value) {
+    if (!currentApi || !currentApi.players || !currentApi.players[index]) return false;
+    const profile = BG.playerProfile.normalize(value);
+    const roster = currentApi.players[index];
+    roster.profile = profile;
+    roster.avatar = BG.playerProfile.avatarEmoji(profile.avatar);
+    roster.profileColor = profile.color;
+    if (instance && (typeof instance.netSnapshot === "function" || typeof instance.saveSnapshot === "function") && typeof instance.netLoad === "function" && !(currentNet && currentNet.spectate)) {
+      try {
+        const snapshot = fullSnapshot();
+        const player = snapshot && snapshot.players && snapshot.players[index];
+        if (player) applyRosterProfile(player, roster);
+        if (snapshot) {
+          instance.netLoad(snapshot);
+          if (typeof instance.netResume === "function") instance.netResume();
+        }
+      } catch (err) { /* يظل الملف محفوظًا حتى لو لم تدعم اللعبة تحديثًا فوريًا. */ }
+    }
+    return true;
+  }
+
+  /* إعادة بناء نسخة اللعبة لمقعد محلي جديد (تبديل مواقع اللاعبين أثناء اللعب) */
+  function netRebuild(newSeat) {
+    if (!currentGame || !currentNet) return false;
+    const snap = fullSnapshot();
+    currentNet.seat = newSeat;
+    if (currentApi && currentApi.net) currentApi.net.seat = newSeat;
+    if (!snap) return false;
+    return !!createInstance(currentGame, currentNet, snap);
+  }
+
+  /* ترقية هذا الجهاز إلى مضيف أثناء اللعب (نقل الاستضافة) من آخر حالة معروفة */
+  function netPromoteToHost(snapshot) {
+    if (!currentGame || !currentNet) return false;
+    currentNet.isHost = true;
+    currentNet.spectate = false;
+    if (currentApi && currentApi.net) currentApi.net.isHost = true;
+    if (gameMount) gameMount.removeAttribute("data-spectate");
+    const state = snapshot || fullSnapshot();
+    const created = createInstance(currentGame, currentNet, state);
+    if (!created) return false;
+    if (gameMount) gameMount.hidden = false;
+    return true;
+  }
+
+  function netSetRole(isHost, seat) {
+    if (!currentNet) return;
+    currentNet.isHost = !!isHost;
+    if (Number.isInteger(seat)) currentNet.seat = seat;
+    if (currentApi && currentApi.net) {
+      currentApi.net.isHost = !!isHost;
+      if (Number.isInteger(seat)) currentApi.net.seat = seat;
+    }
+  }
+
   BG.app = {
+    netPatchPlayer,
+    updatePlayerProfile,
+    netRebuild,
+    netPromoteToHost,
+    netSetRole,
     showGameOver,
+    closeGameOver,
     startNetworkGame,
     netBeginHost,
     netActivate,
@@ -1265,6 +2144,7 @@
     netDeactivate,
     netReceiveState,
     netSnapshot,
+    netFullSnapshot: fullSnapshot,
     netSeat,
     netOver,
     netResume,

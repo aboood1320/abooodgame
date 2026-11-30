@@ -5,8 +5,8 @@
    ========================================================================== */
 "use strict";
 
-const VERSION = "1.2.1";
-const CACHE = "bg-shell-v" + VERSION + "-r3";
+const VERSION = "1.9.64";
+const CACHE = "bg-shell-v" + VERSION + "-r1";
 const OFFLINE_URL = "index.html";
 
 const CORE = [
@@ -25,6 +25,7 @@ const CORE = [
   "css/polish.css",
   "css/upgrade.css",
   "css/library.css",
+  "css/site-refresh.css",
   "css/risk.css",
   "css/scrabble.css",
   "css/tavla.css",
@@ -35,25 +36,78 @@ const CORE = [
   "css/splendor.css",
   "css/kootbositta.css",
   "css/chess.css",
+  "vendor/chess/pieces/wK.svg",
+  "vendor/chess/pieces/wQ.svg",
+  "vendor/chess/pieces/wR.svg",
+  "vendor/chess/pieces/wB.svg",
+  "vendor/chess/pieces/wN.svg",
+  "vendor/chess/pieces/wP.svg",
+  "vendor/chess/pieces/bK.svg",
+  "vendor/chess/pieces/bQ.svg",
+  "vendor/chess/pieces/bR.svg",
+  "vendor/chess/pieces/bB.svg",
+  "vendor/chess/pieces/bN.svg",
+  "vendor/chess/pieces/bP.svg",
+  "css/net2.css",
+  "css/monopoly.css",
+  "css/ludo.css",
+  "css/expansion.css",
+  "css/yahtzee.css",
+  "css/rummikub.css",
+  "css/othello.css",
+  "css/connect-four.css",
+  "css/stratego.css",
+  "css/parcheesi.css",
+  "css/sorry.css",
+  "css/battleship.css",
+  "css/seven-wonders.css",
+  "css/azul.css",
+  "css/wingspan.css",
+  "css/dominion.css",
+  "css/terraforming-mars.css",
+  "css/no-thanks.css",
+  "css/coup.css",
+  "css/for-sale.css",
+  "css/skull.css",
+  "css/king-of-tokyo.css",
+  "css/codenames.css",
+  "css/takenoko.css",
+  "css/coop.css",
+  "css/perf.css",
+  "css/window-manager.css",
+  "css/motion.css",
+  "js/avatars.js",
   "js/core.js",
   "js/fx.js",
   "js/library-art.js",
+  "js/library-art-expansion.js",
   "js/ai.js",
+  "js/games/expansion-common.js",
+  "js/games/coop-common.js",
   "js/engine.js",
   "js/chess-ai.js",
   "js/chess-ai-worker.js",
+  "js/relay-config.js",
+  "js/sound-packs.js",
   "js/net.js",
   "js/app.js",
+  "js/window-manager.js",
   "js/online.js",
+  "js/online-host.js",
   "js/site-extras.js",
   "js/pwa.js",
   "js/data/arabic-words.js",
   "js/games/monopoly.js",
   "js/games/catan.js",
+  "js/games/ttr-art.js",
+  "js/games/ttr-board.js",
   "js/games/ticket-to-ride.js",
   "js/games/carcassonne.js",
+  "js/games/risk-maps.js",
+  "js/games/risk-map-data.js",
   "js/games/risk.js",
   "js/games/scrabble.js",
+  "js/games/cluedo-art.js",
   "js/games/cluedo.js",
   "js/games/uno.js",
   "js/games/love-letter.js",
@@ -68,6 +122,31 @@ const CORE = [
   "js/games/snakes.js",
   "js/games/checkers.js",
   "js/games/mancala.js",
+  "js/games/yahtzee.js",
+  "js/games/rummikub.js",
+  "js/games/othello.js",
+  "js/games/connect-four.js",
+  "js/games/stratego.js",
+  "js/games/parcheesi.js",
+  "js/games/sorry.js",
+  "js/games/battleship.js",
+  "js/games/seven-wonders.js",
+  "js/games/azul.js",
+  "js/games/wingspan.js",
+  "js/games/dominion.js",
+  "js/games/terraforming-mars.js",
+  "js/games/no-thanks.js",
+  "js/games/coup.js",
+  "js/games/for-sale.js",
+  "js/games/skull.js",
+  "js/games/king-of-tokyo.js",
+  "js/games/codenames.js",
+  "js/games/takenoko.js",
+  "js/games/forbidden-island.js",
+  "js/games/the-mind.js",
+  "js/games/mysterium.js",
+  "js/games/hanabi.js",
+  "js/games/the-crew.js",
   "vendor/peerjs/peerjs.min.js",
   "assets/brand/icon.svg",
   "assets/icons/icon-192.png",
@@ -79,6 +158,11 @@ const CORE = [
 ];
 
 const VENDOR = [
+  "vendor/stockfish/README.txt",
+  "vendor/stockfish/LICENSE.txt",
+  "vendor/stockfish/stockfish-17.1-lite-single.js",
+  "vendor/stockfish/stockfish-17.1-lite-single.wasm",
+  "vendor/chess/LICENSE.txt",
   "vendor/kenney/LICENSE.txt",
   "vendor/kenney/licenses/boardgame-pack-CC0.txt",
   "vendor/kenney/licenses/casino-audio-CC0.txt",
@@ -201,7 +285,13 @@ const VENDOR = [
   "vendor/kenney/dice/dieWhite_border6.png"
 ];
 
-const PRECACHE = CORE.concat(VENDOR);
+/* التخزين المسبق للهيكل فقط. الأصوات والبطاقات (~110 ملفًا) تُخزَّن عند أول استخدام فقط
+   بدل تنزيلها كلها في أول زيارة (كان يثقل الهاتف والشبكة). */
+const PRECACHE = CORE;
+
+/* روابط أُعيد التحقق منها مع الشبكة خلال عمر عامل الخدمة هذا */
+const revalidated = new Set();
+const MEDIA_RE = /\.(ogg|mp3|wav|png|jpe?g|webp|svg|woff2?)$/i;
 
 function cacheKey(request) {
   try {
@@ -253,7 +343,10 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await Promise.race([
+          fetch(request),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4500)),
+        ]);
         if (response && response.ok) {
           const cache = await caches.open(CACHE);
           cache.put(cacheKey(request), response.clone());
@@ -276,19 +369,44 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  const key = url.origin + url.pathname;
+  const isMedia = MEDIA_RE.test(url.pathname);
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(request, { ignoreSearch: true });
-    const network = fetch(request)
-      .then((response) => {
-        if (response && response.ok && response.type === "basic") {
-          cache.put(cacheKey(request), response.clone());
-        }
-        return response;
-      })
-      .catch(() => null);
-    if (cached) return cached;
-    const fresh = await network;
-    return fresh || new Response("", { status: 504, statusText: "Offline" });
+    /* الرابط نفسه بما فيه من ?v= : نسخة محددة لا تتغيّر، نعيدها مباشرة.
+       (كان عامل الخدمة يتجاهل ?v= فيُعيد ملفات قديمة بعد كل نشر فتختلط النسخ وتضيع الميزات الجديدة.) */
+    const exact = await cache.match(request);
+    if (exact) {
+      if (!url.search && !isMedia && !revalidated.has(key)) {
+        /* ملف بلا رقم نسخة: نحتفظ بالنسخة ونحدّثها في الخلفية مرة في الجلسة */
+        revalidated.add(key);
+        event.waitUntil(fetch(request).then((response) => {
+          if (response && response.status === 200 && response.type === "basic") return cache.put(request, response.clone());
+          return undefined;
+        }).catch(() => {}));
+      }
+      return exact;
+    }
+    /* الوسائط ثابتة: نسخة مخزّنة من أي رابط تكفي */
+    if (isMedia) {
+      const media = await cache.match(request, { ignoreSearch: true });
+      if (media) return media;
+    }
+    let fresh = null;
+    try {
+      fresh = await fetch(request);
+    } catch (err) {
+      fresh = null;
+    }
+    /* 206 (طلبات Range للصوت) لا يمكن تخزينها */
+    if (fresh && fresh.status === 200 && fresh.type === "basic") {
+      revalidated.add(key);
+      cache.put(request, fresh.clone()).catch(() => {});
+    }
+    if (fresh) return fresh;
+    /* لا شبكة: أي نسخة مخزّنة أفضل من لا شيء */
+    const fallback = await cache.match(request, { ignoreSearch: true });
+    return fallback || new Response("", { status: 504, statusText: "Offline" });
   })());
 });

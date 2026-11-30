@@ -1,0 +1,466 @@
+/* إضافات واجهة اللعب الجماعي: إعدادات TURN وعناوين الشبكة المحلية */
+.net-advanced {
+  margin: 12px 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.net-advanced > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.92rem;
+  list-style: none;
+}
+.net-advanced > summary::-webkit-details-marker { display: none; }
+.net-advanced[open] > summary { margin-bottom: 8px; }
+.net-advanced .net-note {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  opacity: 0.78;
+  line-height: 1.7;
+}
+.net-advanced .net-field { display: grid; gap: 4px; margin-bottom: 8px; font-size: 0.82rem; }
+.net-advanced .net-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+}
+.net-advanced .net-controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.net-advanced .net-join-row { display: flex; gap: 8px; margin-top: 4px; }
+
+.net-lan-urls {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.9;
+  word-break: break-all;
+}
+.net-lan-urls code {
+  direction: ltr;
+  unicode-bidi: embed;
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.net-status.is-error { color: #ff9c8f; }
+.net-status.is-error .bg-btn { margin-top: 8px; display: inline-flex; }
+
+/* ثلاثة أوضاع: عالمي / مدرسي / محلي */
+.net-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.net-mode-btn small { display: block; line-height: 1.5; }
+@media (max-width: 680px) {
+  .net-modes { grid-template-columns: 1fr; }
+}
+
+/* استئناف جلسة سابقة بعد إعادة التحميل أو انقطاع الصفحة */
+.net-resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(225, 180, 92, 0.34);
+  background: linear-gradient(120deg, rgba(225, 180, 92, 0.12), rgba(76, 201, 164, 0.06));
+}
+.net-resume-icon { font-size: 1.2rem; line-height: 1; }
+.net-resume-copy { flex: 1 1 190px; min-width: 0; display: grid; gap: 2px; }
+.net-resume-copy strong { font-size: 0.84rem; }
+.net-resume-copy b { color: var(--accent); letter-spacing: 0.12em; direction: ltr; }
+.net-resume-copy small { color: var(--muted); font-size: 0.72rem; line-height: 1.6; }
+.net-resume-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .net-resume { padding: 10px 12px; }
+  .net-resume-actions { width: 100%; }
+  .net-resume-actions .bg-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ===== لوحة تحكم المضيف ===== */
+.net-hp { display: grid; gap: 14px; }
+.net-hp-sec {
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.net-hp-sec h3 { margin: 0 0 8px; font-size: 1rem; }
+.net-hp-note { margin: 0 0 10px; font-size: 0.82rem; opacity: 0.75; line-height: 1.7; }
+.net-hp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.net-hp-opt {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+.net-hp-opt small { font-size: 0.74rem; opacity: 0.7; }
+.net-hp-opt.is-on { border-color: #e1b45c; background: rgba(225, 180, 92, 0.16); }
+.net-hp-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.net-hp-row:first-of-type { border-top: 0; }
+.net-hp-seat {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.8rem;
+}
+.net-hp-name { display: grid; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.net-hp-name small { opacity: 0.7; font-size: 0.74rem; }
+.net-hp-btns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.net-hp-btns .bg-btn { min-height: 32px; padding: 2px 9px; }
+.net-hp-game { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.net-hp-game select {
+  flex: 1 1 140px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+  font: inherit;
+}
+.net-hp-game select option { color: #111; background: #fff; }
+.net-hp-check { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; }
+.net-hp-banned { display: flex; flex-wrap: wrap; gap: 6px; }
+.net-hp-banned span { padding: 4px 8px; border-radius: 10px; background: rgba(255, 90, 80, 0.14); font-size: 0.82rem; }
+.net-empty { opacity: 0.7; margin: 4px 0; }
+.net-hud-hostpanel {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(225, 180, 92, 0.6);
+  background: rgba(225, 180, 92, 0.18);
+  color: inherit;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.net-hostpanel-btn { width: 100%; margin-bottom: 8px; }
+
+/* قائمة الغرف العامة */
+.net-public {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.net-public-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.net-public-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.net-public-item:first-child { border-top: 0; }
+.net-public-info { display: grid; line-height: 1.5; min-width: 0; }
+.net-public-info small { opacity: 0.72; font-size: 0.76rem; }
+
+/* جودة الاتصال في اللوبي وقائمة اللاعبين */
+.net-conn-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted, rgba(255, 255, 255, 0.62));
+}
+
+.net-conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7d8a93;
+  box-shadow: 0 0 0 3px rgba(125, 138, 147, 0.16);
+}
+
+.net-conn-line strong {
+  font-weight: 700;
+  color: #c9d4da;
+}
+
+.net-conn-line strong[data-quality="excellent"] { color: #6fe3b0; }
+.net-conn-line strong[data-quality="good"] { color: #b6e36f; }
+.net-conn-line strong[data-quality="fair"] { color: #f0c35a; }
+.net-conn-line strong[data-quality="poor"] { color: #ef8074; }
+
+.net-player-ping {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: #9aa8b0;
+  direction: ltr;
+}
+
+.net-player-ping[data-quality="excellent"] { color: #6fe3b0; border-color: rgba(111, 227, 176, 0.35); }
+.net-player-ping[data-quality="good"] { color: #b6e36f; border-color: rgba(182, 227, 111, 0.35); }
+.net-player-ping[data-quality="fair"] { color: #f0c35a; border-color: rgba(240, 195, 90, 0.35); }
+.net-player-ping[data-quality="poor"] { color: #ef8074; border-color: rgba(239, 128, 116, 0.4); }
+
+/* طابور اتصال اللاعبين في اللوبي: المضيف يرى من لم يكتمل اتصاله بعد */
+.net-note.is-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-color: rgba(240, 195, 90, 0.35);
+  background: rgba(240, 195, 90, 0.08);
+  color: #f3d69a;
+}
+
+/* دور اللاعب المحلي */
+.net-hud.is-my-turn {
+  border-color: rgba(76, 201, 164, 0.8);
+  box-shadow: 0 0 0 1px rgba(76, 201, 164, 0.28), 0 18px 44px -20px rgba(0, 0, 0, 0.95), 0 0 28px rgba(76, 201, 164, 0.22);
+}
+
+.net-hud.is-my-turn .net-hud-dot {
+  background: #ffe08a;
+  box-shadow: 0 0 12px #ffe08a;
+}
+
+.net-hud.is-my-turn .net-hud-role {
+  color: #c8ffe9;
+  font-weight: 700;
+}
+
+/* مؤشر إعادة الاتصال / انقطاع الاتصال داخل شريط الجلسة */
+.net-hud-status {
+  display: none;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 195, 90, 0.35);
+  background: rgba(240, 195, 90, 0.12);
+  color: #f0c35a;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.net-hud.is-reconnecting .net-hud-status,
+.net-hud.is-offline .net-hud-status { display: inline-flex; }
+.net-hud.is-reconnecting .net-hud-role,
+.net-hud.is-reconnecting .net-hud-sep,
+.net-hud.is-offline .net-hud-role,
+.net-hud.is-offline .net-hud-sep { display: none; }
+.net-hud.is-reconnecting { border-color: rgba(240, 195, 90, 0.55); }
+.net-hud.is-offline { border-color: rgba(239, 128, 116, 0.6); }
+.net-hud.is-reconnecting .net-hud-dot,
+.net-hud.is-offline .net-hud-dot {
+  background: #f0c35a;
+  box-shadow: 0 0 12px #f0c35a;
+  animation: netHudWait 1.1s ease-in-out infinite;
+}
+.net-hud.is-offline .net-hud-dot {
+  background: #ef8074;
+  box-shadow: 0 0 12px #ef8074;
+  animation: none;
+}
+.net-hud.is-offline .net-hud-status {
+  border-color: rgba(239, 128, 116, 0.4);
+  background: rgba(239, 128, 116, 0.12);
+  color: #ffb4ab;
+}
+@keyframes netHudWait {
+  50% { opacity: 0.35; }
+}
+
+/* زر تنبيهات الدور في شريط الجلسة واللوبي */
+.net-hud-bell {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 242, 232, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.2;
+  cursor: pointer;
+  filter: grayscale(0.6);
+  opacity: 0.75;
+  transition: background 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+.net-hud-bell:hover { background: rgba(255, 255, 255, 0.12); opacity: 1; }
+.net-hud-bell.is-on {
+  opacity: 1;
+  filter: none;
+  border-color: rgba(76, 201, 164, 0.55);
+  background: rgba(76, 201, 164, 0.16);
+}
+
+.net-foot-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.net-foot-btns .bg-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 480px) {
+  .net-hud { gap: 6px; padding: 7px 10px; font-size: 0.7rem; }
+  .net-hud-ping { display: none; }
+  .net-hud-bell { padding: 2px 7px; }
+  .net-room-foot { justify-content: center; text-align: center; }
+  .net-foot-btns { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 420px) {
+  .net-player-ping { font-size: 0.6rem; }
+  .net-conn-line { flex-wrap: wrap; }
+}
+
+/* ------------------------------ شريط الجلسة المصغّر (بجانب زر القواعد) ------------------------------ */
+
+.net-hud:not(.is-compact) .net-hud-dot,
+.net-hud:not(.is-compact) .net-hud-code,
+.net-hud:not(.is-compact) .net-hud-ping { cursor: pointer; }
+
+.net-hud.is-compact {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 0;
+  padding: 3px 11px;
+  font-size: 0.72rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.net-hud.is-compact:hover { background: rgba(255, 255, 255, 0.08); }
+.net-hud.is-compact:focus-visible { outline: 2px solid var(--accent, #f6c85f); outline-offset: 2px; }
+.net-hud.is-compact .net-hud-sep,
+.net-hud.is-compact .net-hud-role,
+.net-hud.is-compact .net-hud-status,
+.net-hud.is-compact .net-hud-bell,
+.net-hud.is-compact .net-hud-react,
+.net-hud.is-compact .net-react-tray,
+.net-hud.is-compact .net-hud-hostpanel,
+.net-hud.is-compact .net-hud-leave { display: none !important; }
+.net-hud.is-compact .net-hud-ping {
+  display: inline-block !important;
+  min-width: 0;
+  padding: 2px 7px;
+  font-size: 0.62rem;
+}
+@media (max-width: 480px) {
+  .net-hud.is-compact { gap: 5px; padding: 3px 9px; font-size: 0.68rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .net-hud.is-my-turn { box-shadow: 0 0 0 1px rgba(76, 201, 164, 0.5); }
+  .net-hud.is-reconnecting .net-hud-dot { animation: none; }
+}
+
+/* بطاقة هوية اللاعب في لوبي اللعب الجماعي */
+.net-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 180% at 100% 0%, rgba(76, 201, 164, 0.12), transparent 72%),
+    rgba(255, 255, 255, 0.03);
+}
+.net-profile-avatar-wrap { display: grid; flex: 0 0 auto; place-items: center; }
+.net-profile-avatar { width: 44px; height: 44px; border-width: 2px; font-size: 1.4rem; }
+.net-profile-main { display: grid; flex: 1 1 auto; gap: 4px; min-width: 0; }
+.net-profile-label { color: var(--muted); font-size: 0.7rem; font-weight: 800; }
+.net-profile-main input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(6, 13, 18, 0.72);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+.net-profile-main input:focus {
+  outline: 2px solid rgba(76, 201, 164, 0.55);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.net-profile-edit { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 460px) {
+  .net-profile-card { flex-wrap: wrap; }
+  .net-profile-main { flex-basis: calc(100% - 58px); }
+  .net-profile-edit { flex: 1 1 100%; justify-content: center; }
+}
+
+/* شاشات 320–380px: أزرار الرمز والدعوة تبقى كبيرة وقابلة للضغط دون كسر التخطيط */
+@media (max-width: 380px) {
+  .net-lobby { padding: 14px 10px 22px; }
+  .net-room-head { padding-inline-start: 40px; }
+  .net-code-box { gap: 8px; padding: 10px 8px; }
+  .net-code-box strong { font-size: 1.45rem; letter-spacing: 0.18em; }
+  .net-code-box .bg-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 38px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+  .net-code-box [data-net-copy] { flex-basis: 100%; }
+  .net-host-controls { padding: 12px 10px; border-radius: 14px; }
+  .net-controls-grid { grid-template-columns: 1fr; }
+  .net-player-list { grid-template-columns: 1fr; }
+  .net-player { padding: 8px 10px; }
+  .net-player-name { white-space: normal; overflow-wrap: anywhere; }
+  .net-hud { gap: 4px; padding: 6px 8px; font-size: 0.66rem; }
+  .net-hud-code { letter-spacing: 0.06em; }
+  .net-hud-sep { display: none; }
+  .net-hud-role {
+    display: inline-block;
+    max-width: 24vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .net-hud-bell,
+  .net-hud-react { padding: 2px 5px; }
+  .net-resume-actions .bg-btn { flex: 1 1 100%; }
+}

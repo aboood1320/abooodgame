@@ -110,9 +110,9 @@ body.library-mode .library-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(360px, 0.96fr);
   align-items: center;
-  gap: clamp(22px, 4.2vw, 56px);
-  padding: clamp(28px, 4vw, 56px);
-  margin-bottom: 42px;
+  gap: clamp(22px, 3vw, 42px);
+  padding: clamp(28px, 3.2vw, 42px);
+  margin-bottom: 30px;
   border-radius: 34px;
   border: 1px solid rgba(240, 206, 144, 0.2);
   background:
@@ -203,7 +203,7 @@ body.library-mode .eyebrow .ic {
 }
 
 body.library-mode .hero-copy h1 {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   font-size: clamp(2.15rem, 4.6vw, 3.55rem);
   line-height: 1.14;
   letter-spacing: -0.022em;
@@ -239,7 +239,7 @@ body.library-mode .hero-copy p {
   margin: 0;
   color: #bfae92;
   font-size: 0.93rem;
-  line-height: 1.95;
+  line-height: 1.78;
 }
 
 .hero-actions {
@@ -247,7 +247,7 @@ body.library-mode .hero-copy p {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 26px;
+  margin-top: 22px;
 }
 
 .hero-btn {
@@ -331,7 +331,7 @@ body.library-mode .hero-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 22px;
+  margin-top: 16px;
 }
 body.library-mode .hero-pills span {
   display: inline-flex;
@@ -356,7 +356,7 @@ body.library-mode .hero-pills .ic {
 body.library-mode .hero-visual {
   justify-self: center;
   width: 100%;
-  max-width: 540px;
+  max-width: 440px;
 }
 
 .hero-frame {
@@ -451,7 +451,7 @@ body.library-mode .hero-scene {
 .hero-seal {
   will-change: transform;
 }
-.hero-seal {
+.hero-visual:hover .hero-seal {
   animation: heroSeal 7s ease-in-out infinite;
 }
 
@@ -466,10 +466,54 @@ body.library-mode .library-head {
   padding-bottom: 16px;
   border-bottom: 1px solid rgba(240, 206, 144, 0.1);
 }
-body.library-mode .library-head > div {
+body.library-mode .library-head-main {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 24px);
+  min-width: 0;
+}
+body.library-mode .library-head-copy {
   display: grid;
   gap: 4px;
 }
+body.library-mode .library-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgba(232, 192, 122, 0.28);
+  border-radius: 13px;
+  color: #f2d69c;
+  background: linear-gradient(145deg, rgba(232, 192, 122, 0.12), rgba(255, 255, 255, 0.035));
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+body.library-mode .library-filter-toggle .ic { width: 17px; height: 17px; }
+body.library-mode .library-filter-toggle:hover,
+body.library-mode .library-filter-toggle[aria-expanded="true"] {
+  border-color: rgba(232, 192, 122, 0.6);
+  background: rgba(232, 192, 122, 0.18);
+}
+body.library-mode .library-filter-toggle:active { transform: translateY(1px); }
+body.library-mode .library-filter-toggle:focus-visible { outline: 2px solid #e8c07a; outline-offset: 3px; }
+body.library-mode .library-filter-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #1c150b;
+  background: #e8c07a;
+  font-size: 0.66rem;
+}
+body.library-mode .library-filter-badge[hidden] { display: none; }
+body.library-mode .library-tools[hidden] { display: none; }
 body.library-mode .section-kicker {
   color: #c89a52;
   font-size: 0.62rem;
@@ -503,6 +547,258 @@ body.library-mode .library-count::before {
   box-shadow: 0 0 10px rgba(216, 169, 92, 0.8);
 }
 
+/* ------------------------------ تصفية سريعة ------------------------------ */
+
+body.library-mode .library-quickfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 18px;
+}
+
+body.library-mode .library-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(240, 206, 144, 0.18);
+  border-radius: 999px;
+  color: #c9b899;
+  background: rgba(255, 236, 201, 0.035);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+body.library-mode .library-quick-chip:hover {
+  border-color: rgba(240, 206, 144, 0.4);
+  color: #f2d69c;
+  background: rgba(232, 192, 122, 0.1);
+}
+body.library-mode .library-quick-chip:active { transform: translateY(1px); }
+body.library-mode .library-quick-chip:focus-visible {
+  outline: 2px solid #e8c07a;
+  outline-offset: 2px;
+}
+body.library-mode .library-quick-chip[aria-pressed="true"] {
+  border-color: rgba(255, 225, 160, 0.82);
+  color: #241708;
+  background: linear-gradient(145deg, #f3d394, #d6a64f);
+  box-shadow: 0 8px 18px -12px rgba(216, 169, 92, 0.85);
+}
+body.library-mode .library-quick-chip[aria-pressed="true"]:hover { color: #241708; }
+body.library-mode .library-quick-chip .ic {
+  width: 14px;
+  height: 14px;
+  color: #7fd3c2;
+}
+body.library-mode .library-quick-coop[aria-pressed="true"] {
+  border-color: rgba(140, 225, 207, 0.82);
+  color: #06231f;
+  background: linear-gradient(145deg, #b7f0e3, #66c9b6);
+  box-shadow: 0 8px 18px -12px rgba(95, 208, 196, 0.8);
+}
+body.library-mode .library-quick-coop[aria-pressed="true"]:hover { color: #06231f; }
+body.library-mode .library-quick-coop[aria-pressed="true"] .ic { color: #0c3f36; }
+body.library-mode .library-quick-star {
+  color: #e8c07a;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+body.library-mode .library-quick-fav[aria-pressed="true"] .library-quick-star { color: #3b2608; }
+body.library-mode .library-quick-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #e3c68e;
+  background: rgba(240, 206, 144, 0.12);
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+body.library-mode .library-quick-chip[aria-pressed="true"] .library-quick-count {
+  color: #241708;
+  background: rgba(42, 26, 8, 0.2);
+}
+
+/* ------------------------------ البحث والتصفية ------------------------------ */
+
+body.library-mode .library-tools {
+  scroll-margin-top: 92px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1.5fr) repeat(3, minmax(135px, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 0 6px 22px;
+  padding: 14px;
+  border: 1px solid rgba(240, 206, 144, 0.12);
+  border-radius: 20px;
+  background: rgba(255, 236, 201, 0.035);
+}
+body.library-mode .library-filter {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #c9b899;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+body.library-mode .library-filter input,
+body.library-mode .library-filter select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(240, 206, 144, 0.2);
+  border-radius: 12px;
+  color: #f7eedb;
+  background: #21150c;
+  font: inherit;
+}
+body.library-mode .library-filter input::placeholder { color: #95816a; }
+body.library-mode .library-filter input:focus-visible,
+body.library-mode .library-filter select:focus-visible,
+body.library-mode .library-filter-reset:focus-visible {
+  outline: 2px solid #e8c07a;
+  outline-offset: 2px;
+}
+body.library-mode .library-filter-reset {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid rgba(240, 206, 144, 0.2);
+  border-radius: 12px;
+  color: #f3d496;
+  background: rgba(232, 192, 122, 0.08);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+body.library-mode .library-filter-reset:hover {
+  border-color: rgba(240, 206, 144, 0.42);
+  background: rgba(232, 192, 122, 0.14);
+}
+body.library-mode .library-favorites-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(240, 206, 144, 0.2);
+  border-radius: 12px;
+  color: #d8c7a8;
+  background: rgba(255, 236, 201, 0.035);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+body.library-mode .library-favorites-toggle:hover,
+body.library-mode .library-favorites-toggle.is-active {
+  border-color: rgba(240, 206, 144, 0.5);
+  color: #ffe6aa;
+  background: rgba(232, 192, 122, 0.12);
+}
+body.library-mode .library-favorites-toggle:focus-visible {
+  outline: 2px solid #e8c07a;
+  outline-offset: 2px;
+}
+body.library-mode .library-favorites-star { color: #e8c07a; font-size: 1rem; line-height: 1; }
+body.library-mode .library-favorite-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-inline-start: auto;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #1c150b;
+  background: #e8c07a;
+  font-size: 0.62rem;
+}
+body.library-mode .library-favorite-count[hidden] { display: none; }
+body.library-mode .library-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+body.library-mode .library-filter-actions > button {
+  flex: 0 1 auto;
+  min-width: 150px;
+}
+body.library-mode .library-filter-actions .library-filter-reset {
+  margin-inline-start: auto;
+}
+body.library-mode .library-coop-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(126, 225, 205, 0.2);
+  border-radius: 12px;
+  color: #b9d8d0;
+  background: rgba(95, 208, 196, 0.05);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+body.library-mode .library-coop-toggle:hover,
+body.library-mode .library-coop-toggle.is-active {
+  border-color: rgba(126, 225, 205, 0.5);
+  color: #c9fff3;
+  background: rgba(95, 208, 196, 0.14);
+}
+body.library-mode .library-coop-toggle:focus-visible {
+  outline: 2px solid #8ce1cf;
+  outline-offset: 2px;
+}
+body.library-mode .library-coop-toggle .ic {
+  width: 16px;
+  height: 16px;
+  color: #7fd3c2;
+}
+body.library-mode .library-coop-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-inline-start: auto;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #06231f;
+  background: #7fd3c2;
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+body.library-mode .library-empty {
+  margin: 0 6px 24px;
+  padding: 24px;
+  border: 1px dashed rgba(240, 206, 144, 0.28);
+  border-radius: 18px;
+  color: #c3b195;
+  text-align: center;
+}
+
 /* ------------------------------ شبكة البطاقات ------------------------------ */
 
 body.library-mode .library-grid {
@@ -511,6 +807,14 @@ body.library-mode .library-grid {
   gap: 22px;
   align-items: stretch;
 }
+body.library-mode .game-card-shell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+}
+body.library-mode .game-card-shell[hidden] { display: none; }
+body.library-mode .game-card-shell .game-card { width: 100%; }
 
 /* ------------------------------ البطاقة ------------------------------ */
 
@@ -574,6 +878,39 @@ body.library-mode .game-card:focus-visible {
 }
 body.library-mode .game-card:active {
   transform: translateY(-4px) scale(0.995);
+}
+body.library-mode .game-favorite {
+  position: absolute;
+  z-index: 8;
+  inset-block-start: 58px;
+  inset-inline-start: 14px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(255, 239, 205, 0.32);
+  border-radius: 14px;
+  color: #f4e6c9;
+  background: rgba(26, 16, 8, 0.76);
+  box-shadow: 0 8px 22px -13px #000;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+body.library-mode .game-favorite:hover,
+body.library-mode .game-favorite.is-favorite {
+  border-color: rgba(255, 220, 145, 0.7);
+  color: #ffe29b;
+  background: rgba(92, 58, 18, 0.88);
+}
+body.library-mode .game-favorite:hover { transform: scale(1.07); }
+body.library-mode .game-favorite:focus-visible {
+  outline: 2px solid #ffe29b;
+  outline-offset: 3px;
 }
 
 /* ------------------------------ فن البطاقة ------------------------------ */
@@ -722,6 +1059,33 @@ body.library-mode .game-card-title {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+body.library-mode .game-card-badges {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+body.library-mode .game-coop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid rgba(127, 211, 194, 0.28);
+  border-radius: 999px;
+  color: #9fe0d1;
+  background: rgba(95, 208, 196, 0.11);
+  font-size: 0.55rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+body.library-mode .game-coop-tag .ic {
+  width: 12px;
+  height: 12px;
+  color: #7fd3c2;
 }
 
 body.library-mode .game-name {
@@ -1091,64 +1455,97 @@ body.library-mode .bg-foot a:hover {
   }
 }
 
-body.library-mode .la-float {
+/* الصور ثابتة افتراضيًا، وتتحرك فقط عند مرور الماوس فوق البطاقة أو مشهد البطل
+   (أو عند التركيز عليها بلوحة المفاتيح) */
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-float {
   animation: laFloat 5.6s ease-in-out infinite;
 }
-body.library-mode .la-float-slow {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-float-slow {
   animation: laFloatSlow 8.2s ease-in-out infinite;
 }
-body.library-mode .la-sway {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-sway {
   animation: laSway 6.4s ease-in-out infinite;
 }
-body.library-mode .la-lift {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-lift {
   animation: laLift 6s ease-in-out infinite;
 }
-body.library-mode .la-recoil {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-recoil {
   animation: laRecoil 6.8s ease-in-out infinite;
 }
-body.library-mode .la-steam {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-steam {
   animation: laSteam 3.4s ease-in-out infinite;
 }
-body.library-mode .la-spark {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-spark {
   animation: laTwinkle 3.6s ease-in-out infinite;
 }
-body.library-mode .la-blink {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-blink {
   animation: laBlink 4.8s steps(1, end) infinite;
 }
-body.library-mode .la-flicker {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-flicker {
   animation: laFlicker 3.2s ease-in-out infinite;
 }
-body.library-mode .la-pulse {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-pulse {
   animation: laPulse 3.8s ease-in-out infinite;
 }
 body.library-mode .la-spin,
 body.library-mode .la-spin-slow {
   transform-box: fill-box;
   transform-origin: 50% 50%;
+}
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-spin,
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-spin-slow {
   animation: laSpin 24s linear infinite;
 }
-body.library-mode .la-spin-slow {
+body.library-mode :is(.game-card:hover, .game-card:focus-visible, .hero-visual:hover) .la-spin-slow {
   animation-duration: 44s;
 }
 
 /* تنويع الإيقاع بين البطاقات حتى لا تتحرك كلها في وقت واحد */
-body.library-mode .game-card:nth-child(2n) .la-float {
+body.library-mode .game-card-shell:nth-child(2n) .la-float {
   animation-delay: -1.9s;
   animation-duration: 6.7s;
 }
-body.library-mode .game-card:nth-child(3n) .la-float-slow {
+body.library-mode .game-card-shell:nth-child(3n) .la-float-slow {
   animation-delay: -2.6s;
   animation-duration: 9.4s;
 }
-body.library-mode .game-card:nth-child(4n) .la-sway {
+body.library-mode .game-card-shell:nth-child(4n) .la-sway {
   animation-delay: -2.2s;
   animation-duration: 7.3s;
 }
-body.library-mode .game-card:nth-child(5n) .la-spark {
+body.library-mode .game-card-shell:nth-child(5n) .la-spark {
   animation-delay: -1.4s;
 }
 
 /* ------------------------------ الاستجابة ------------------------------ */
+
+.skip-link {
+  position: fixed;
+  z-index: 10000;
+  top: max(8px, env(safe-area-inset-top));
+  inset-inline-start: 12px;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 246, 220, 0.65);
+  border-radius: 12px;
+  color: #2a1806;
+  background: #e8c07a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font: inherit;
+  font-weight: 800;
+  transform: translateY(calc(-100% - 18px));
+  transition: transform 0.18s ease;
+  cursor: pointer;
+}
+.skip-link:focus-visible {
+  outline: 3px solid #fff4d6;
+  outline-offset: 3px;
+  transform: translateY(0);
+}
+main:focus-visible {
+  outline: 2px solid #e8c07a;
+  outline-offset: 6px;
+  border-radius: 12px;
+}
 
 @media (max-width: 1180px) {
   body.library-mode .library-grid {
@@ -1159,14 +1556,15 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
 @media (max-width: 1040px) {
   body.library-mode .library-hero {
     grid-template-columns: 1fr;
-    gap: 30px;
-    padding: 34px 30px 38px;
+    gap: 22px;
+    padding: 28px 26px 32px;
+    margin-bottom: 28px;
   }
   body.library-mode .hero-copy {
     max-width: 720px;
   }
   body.library-mode .hero-visual {
-    max-width: 500px;
+    max-width: 380px;
     margin-inline: auto;
   }
   .hero-aura {
@@ -1184,6 +1582,12 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
     align-items: flex-start;
     flex-direction: column;
   }
+  body.library-mode .library-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.library-mode .library-search {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 620px) {
@@ -1191,9 +1595,10 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
     padding-inline: 12px;
   }
   body.library-mode .library-hero {
-    padding: 26px 18px 30px;
+    gap: 18px;
+    padding: 22px 16px 24px;
     border-radius: 26px;
-    margin-bottom: 30px;
+    margin-bottom: 24px;
   }
   body.library-mode .library-hero::after {
     inset: 9px;
@@ -1219,8 +1624,8 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
   body.library-mode .hero-pills span {
     font-size: 0.64rem;
   }
-  .hero-visual {
-    max-width: 100%;
+  body.library-mode .hero-visual {
+    max-width: 280px;
   }
   .hero-seal {
     width: 86px;
@@ -1237,6 +1642,15 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
   body.library-mode .library-grid {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+  body.library-mode .library-tools {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-inline: 0;
+    padding: 12px;
+  }
+  body.library-mode .library-search {
+    grid-column: auto;
   }
   body.library-mode .resume-card {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1287,6 +1701,8 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
   }
   body.library-mode .game-card,
   body.library-mode .game-card *,
+  body.library-mode .game-favorite,
+  body.library-mode .library-favorites-toggle,
   body.library-mode .hero-btn,
   body.library-mode .hero-btn * {
     transition: none !important;
@@ -1294,6 +1710,7 @@ body.library-mode .game-card:nth-child(5n) .la-spark {
   body.library-mode .game-card:hover {
     transform: none;
   }
+  body.library-mode .game-favorite:hover { transform: none; }
   body.library-mode .game-card:hover .game-scene {
     transform: none;
   }

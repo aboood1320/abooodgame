@@ -141,6 +141,7 @@
       const red = card.joker ? card.jokerColor !== "black" : SUITS[card.suit].color === "#b83b34";
       classes.push(red ? "is-red" : "is-black");
     }
+    if (card && state && state.variant === "basra" && state.sevenTakesAll !== false && isSevenDiamond(card)) classes.push("is-keycard");
     if (o.selected) classes.push("is-selected");
     if (o.dim) classes.push("is-dim");
     if (o.small) classes.push("is-small");
@@ -159,6 +160,7 @@
       ' aria-pressed="' + (o.selected ? "true" : "false") + '">' +
       '<span class="wq-card-face" aria-hidden="true">' + face + "</span>" +
       (o.badge ? '<span class="wq-card-badge">' + esc(o.badge) + "</span>" : "") +
+      (classes.indexOf("is-keycard") >= 0 ? '<span class="wq-key-badge" aria-hidden="true">★</span>' : "") +
       "</" + tag + ">"
     );
   }
@@ -257,6 +259,7 @@
       target: 101,
       jokers: false,
       jackTakesAll: true,
+      sevenTakesAll: true,
       basraBonus: 10,
       mostCardsBonus: 7,
       allowLayoff: true,
@@ -264,7 +267,7 @@
       sixDrawCount: 1,
       dammiPoints: true,
     }, options || {});
-    const variant = (opts.variant === "rummy" || opts.variant === "basra" || opts.variant === "six" || opts.variant === "dammi" || opts.variant === "trex") ? opts.variant : "basra";
+    const variant = (opts.variant === "rummy" || opts.variant === "basra" || opts.variant === "dammi" || opts.variant === "trex") ? opts.variant : "basra";
     const defaultHand = variant === "rummy" ? 7 : variant === "six" ? 6 : variant === "dammi" ? 6 : variant === "trex" ? 13 : 4;
     return {
       variant,
@@ -272,6 +275,7 @@
       target: Number(opts.target) || 101,
       jokers: !!opts.jokers,
       jackTakesAll: opts.jackTakesAll !== false,
+      sevenTakesAll: opts.sevenTakesAll !== false,
       basraBonus: Number(opts.basraBonus) >= 0 ? Number(opts.basraBonus) : 10,
       mostCardsBonus: Number(opts.mostCardsBonus) >= 0 ? Number(opts.mostCardsBonus) : 7,
       allowLayoff: opts.allowLayoff !== false,
@@ -354,9 +358,27 @@
     render();
   }
 
+  function isSevenDiamond(card) {
+    return !!card && card.rank === 7 && card.suit === "diamonds";
+  }
+
+  /** بصرة السبع ♦: تشترط أن تكون أوراق الأرض رقمية ومجموعها ١٠ أو أقل. */
+  function sevenDiamondBasra(cards) {
+    if (!cards.length) return false;
+    if (cards.some((card) => card.rank > 10)) return false;
+    return cards.reduce((sum, card) => sum + card.rank, 0) <= 10;
+  }
+
   function basraCapture(player, card) {
     let captured = [];
-    if (card.rank === 11 && state.jackTakesAll !== false) {
+    let basra = false;
+    const seven = isSevenDiamond(card) && state.sevenTakesAll !== false;
+    if (seven) {
+      captured = state.table.slice();
+      state.table = [];
+      basra = sevenDiamondBasra(captured);
+    } else if (card.rank === 11 && state.jackTakesAll !== false) {
+      // الجاك يأخذ كل الأرض، لكنه لا يحقق بصرة في قواعد البصرة الأصلية.
       captured = state.table.slice();
       state.table = [];
     } else {
@@ -365,8 +387,8 @@
         const ids = new Set(captured.map((item) => item.id));
         state.table = state.table.filter((item) => !ids.has(item.id));
       }
+      basra = captured.length > 0 && state.table.length === 0;
     }
-    const basra = captured.length > 0 && state.table.length === 0;
     const basraBonus = Number(state.basraBonus) >= 0 ? Number(state.basraBonus) : 10;
     const gained = captured.reduce((sum, item) => sum + basraValue(item), 0) + (basra ? basraBonus : 0);
     if (captured.length) {
@@ -394,11 +416,9 @@
       player.hand.splice(index, 1);
       state.discard.push(card);
       if (apiRef) apiRef.log("<strong>" + esc(player.name) + "</strong> لعب " + esc(cardLabel(card)) + " على الرمي.", "accent");
-      if (FX) {
-        FX.sound("card");
-        const hand = rootRef && rootRef.querySelector('.wq-hand .wq-card[data-wq-card="' + card.id + '"]');
-        if (hand) FX.animate(hand, [{ transform: "translateY(0)" }, { transform: "translateY(-14px) scale(1.06)" }, { opacity: 0, transform: "translateY(-40px) scale(.9)" }], { duration: 320, fill: "forwards" });
-      }
+      const handNode = rootRef && rootRef.querySelector('.wq-hand .wq-card[data-wq-card="' + card.id + '"]');
+      const flight = FX && handNode ? FX.cardFlight(handNode) : null;
+      if (FX) FX.sound("card");
       state.notice = player.name + " لعب " + cardLabel(card) + ".";
       state.selected = [];
       if (player.hand.length === 0) {
@@ -407,6 +427,12 @@
       }
       nextSeat();
       render();
+      if (flight) {
+        const to = flightTarget(card);
+        flight.land(to, { mode: to && to.classList.contains("wq-table") ? "point" : "card" });
+      } else if (FX && handNode) {
+        FX.animate(handNode, [{ transform: "translateY(0)" }, { transform: "translateY(-14px) scale(1.06)" }, { opacity: 0, transform: "translateY(-40px) scale(.9)" }], { duration: 320, fill: "forwards" });
+      }
       return true;
     }
 
@@ -429,13 +455,15 @@
         text += " إلى الأرض";
       }
       if (result.basra) text += " — <strong>بصرة!</strong> +" + ar(basraBonus);
+      else if (card.rank === 11 && state.jackTakesAll !== false && result.captured.length) text += " — الجاك يأخذ الأرض دون بصرة";
+      else if (isSevenDiamond(card) && state.sevenTakesAll !== false && result.captured.length) text += " — ٧♦ تأخذ الأرض دون بصرة";
       apiRef.log(text, result.basra ? "good" : "accent");
     }
+    const handNode = rootRef && rootRef.querySelector('.wq-hand .wq-card[data-wq-card="' + card.id + '"]');
+    const flight = FX && handNode ? FX.cardFlight(handNode) : null;
     if (FX) {
       FX.sound(result.captured.length ? "capture" : "card");
       if (result.basra) FX.banner("بصرة! +" + ar(basraBonus), { icon: "✨", tone: "win", duration: 1200 });
-      const hand = rootRef && rootRef.querySelector('.wq-hand .wq-card[data-wq-card="' + card.id + '"]');
-      if (hand) FX.animate(hand, [{ transform: "translateY(0)" }, { transform: "translateY(-14px) scale(1.06)" }, { opacity: 0, transform: "translateY(-40px) scale(.9)" }], { duration: 320, fill: "forwards" });
     }
     state.notice = result.captured.length
       ? player.name + " أخذ " + ar(result.captured.length) + " ورقة" + (result.basra ? " وحقّق بصرة!" : ".")
@@ -448,6 +476,12 @@
     }
     nextSeat();
     render();
+    if (flight) {
+      const to = flightTarget(card);
+      flight.land(to, { mode: to && to.classList.contains("wq-table") ? "point" : "card" });
+    } else if (FX && handNode) {
+      FX.animate(handNode, [{ transform: "translateY(0)" }, { transform: "translateY(-14px) scale(1.06)" }, { opacity: 0, transform: "translateY(-40px) scale(.9)" }], { duration: 320, fill: "forwards" });
+    }
     return true;
   }
 
@@ -590,16 +624,40 @@
       return;
     }
     const cards = player.hand.slice();
-    const card = AI.choose(
+    const card = AI.chooseMulti(
       cards,
-      (item) => {
-        const matches = state.table.filter((tableCard) => tableCard.rank === item.rank);
-        let score = matches.reduce((sum, tableCard) => sum + basraValue(tableCard), 0) + basraValue(item);
-        if (item.rank === 11 && state.jackTakesAll !== false) score += 8 + state.table.reduce((sum, tableCard) => sum + basraValue(tableCard), 0) * 0.5;
-        if (matches.length && state.table.length === matches.length) score += 16;
-        if (!matches.length && item.rank !== 11) score -= basraValue(item) * 0.7;
-        return score + Math.random() * 0.1;
-      },
+      [
+        {
+          weight: 3,
+          scoreFn: (item) => {
+            const matches = state.table.filter((tableCard) => tableCard.rank === item.rank);
+            let score = matches.reduce((sum, tableCard) => sum + basraValue(tableCard), 0) + basraValue(item);
+            if (item.rank === 11 && state.jackTakesAll !== false) score += 8 + state.table.reduce((sum, tableCard) => sum + basraValue(tableCard), 0) * 0.5;
+            if (isSevenDiamond(item) && state.sevenTakesAll !== false) {
+              score += 8 + state.table.reduce((sum, tableCard) => sum + basraValue(tableCard), 0) * 0.5;
+              if (sevenDiamondBasra(state.table)) score += 18;
+            }
+            if (matches.length && state.table.length === matches.length) score += 16;
+            if (!matches.length && item.rank !== 11 && !isSevenDiamond(item)) score -= basraValue(item) * 0.7;
+            return score;
+          },
+        },
+        {
+          weight: 1.5,
+          scoreFn: (item) => {
+            /* تفضل أخذ أكبر عدد من الورق من الطاولة (basra = كلها). */
+            const matches = state.table.filter((tableCard) => tableCard.rank === item.rank);
+            return matches.length * 6;
+          },
+        },
+        {
+          weight: 1,
+          scoreFn: (item) => {
+            /* الورق ذات القيمة العالية أفضل للترك (أكثر نقاط). */
+            return basraValue(item) * 0.5;
+          },
+        },
+      ],
       player.level
     );
     basraPlay(player, card || cards[0]);
@@ -881,19 +939,36 @@
     byRank.forEach((list) => {
       if (list.length >= 3 && (!best || list.length > best.length)) best = list.slice(0, 4);
     });
+    if (!best) {
+      const joker = hand.find((card) => card.joker);
+      if (joker) {
+        byRank.forEach((list) => {
+          if (list.length >= 2 && (!best || list.length + 1 > best.length)) best = list.slice(0, 3).concat([joker]);
+        });
+      }
+    }
     return best;
   }
 
   function aiMeldAll(player) {
+    const level = AI.level(player.level);
+    const meldLimit = level === "easy" ? 1 : level === "normal" ? 3 : 24;
+    const layoffLimit = level === "easy" ? 1 : level === "normal" ? 3 : 24;
+    let melds = 0;
+    let layoffs = 0;
     let guard = 24;
     while (guard-- > 0 && state && !state.over && state.current === player.index) {
-      const set = findSetMeld(player.hand);
-      const run = findRunMeld(player.hand);
-      const pick = set && run ? (set.length >= run.length ? set : run) : set || run;
-      if (pick && pick.length >= 3) {
-        doMeld(player, pick.map((card) => card.id));
-        continue;
+      if (melds < meldLimit) {
+        const set = findSetMeld(player.hand);
+        const run = findRunMeld(player.hand);
+        const pick = set && run ? (set.length >= run.length ? set : run) : set || run;
+        if (pick && pick.length >= 3) {
+          doMeld(player, pick.map((card) => card.id));
+          melds += 1;
+          continue;
+        }
       }
+      if (layoffs >= layoffLimit) break;
       // إضافة ورقة إلى مجموعة منزلة
       let laid = false;
       for (const meld of state.melds) {
@@ -901,6 +976,7 @@
           if (canLayoff(meld, card)) {
             doLayoff(player, card.id, meld.id);
             laid = true;
+            layoffs += 1;
             break;
           }
         }
@@ -982,7 +1058,7 @@
       }
       return (
         '<div class="' + classes.join(" ") + '">' +
-        '<span class="pdot">' + (player.index + 1) + "</span>" +
+        BG.playerProfile.playerHTML(player, "wq-player-avatar") +
         '<span class="wq-player-copy"><strong>' + esc(player.name) + "</strong><small>" + (player.isCpu ? "🤖 " : "👤 ") + meta + "</small></span>" +
         (state.variant === "rummy" ? '<span class="wq-player-hand">' + ar(player.hand.length) + "</span>" : "") +
         "</div>"
@@ -996,7 +1072,7 @@
     if (state.variant === "six") {
       const top = state.discard[state.discard.length - 1];
       const table = top
-        ? cardHTML(top, { interactive: false, hover: true, piece: "wq-discard-top", enter: "deal", label: "أعلى الرمي: " + cardLabel(top) })
+        ? cardHTML(top, { interactive: false, hover: true, piece: "wq-discard-top", enter: "flip", label: "أعلى الرمي: " + cardLabel(top) })
         : '<span class="wq-empty">ارمِ أول ورقة لبدء اللعب.</span>';
       return (
         '<section class="wq-center wq-basra-center">' +
@@ -1012,7 +1088,7 @@
       );
     }
     const table = state.table.length
-      ? state.table.map((card) => cardHTML(card, { interactive: false, hover: true, piece: "wq-table-" + card.id, enter: "deal", label: "على الأرض: " + cardLabel(card) })).join("")
+      ? state.table.map((card) => cardHTML(card, { interactive: false, hover: true, piece: "wq-table-" + card.id, enter: "flip", label: "على الأرض: " + cardLabel(card) })).join("")
       : '<span class="wq-empty">الأرض فارغة — أي ورقة تُلعب الآن تُترك عليها.</span>';
     return (
       '<section class="wq-center wq-basra-center">' +
@@ -1022,7 +1098,7 @@
       '<div class="wq-pile"><span>كومة السحب</span><b>' + ar(state.deck.length) + "</b>" + cardHTML(null, { back: true, interactive: false, small: true }) + "</div>" +
       '<div class="wq-pile"><span>آخر حركة</span><b>' + (state.last ? esc(cardLabel(state.last.card)) : "—") + "</b></div>" +
       "</div>" +
-      '<p class="wq-rule-line">' + (state.jackTakesAll !== false ? "الجاك يأخذ كل الأرض" : "الجاك يأخذ المطابق فقط") + '. ' + (state.basraBonus > 0 ? "أخذ كل الأرض بضربة واحدة = بصرة +" + ar(state.basraBonus) + "." : "") + "</p>" +
+      '<p class="wq-rule-line">' + (state.jackTakesAll !== false ? "الجاك يأخذ كل الأرض" : "الجاك يأخذ المطابق فقط") + (state.sevenTakesAll !== false ? " · ٧♦ تأخذ كل الأرض" : "") + '. ' + (state.basraBonus > 0 ? "أخذ كل الأرض بورقة عادية = بصرة +" + ar(state.basraBonus) + "." : "") + "</p>" +
       (mine ? "" : '<p class="wq-turn-note">دور ' + esc(player.name) + " — " + (player.isCpu ? "الكمبيوتر يفكّر…" : "بانتظار اللاعب.") + "</p>") +
       "</section>"
     );
@@ -1047,7 +1123,7 @@
       (mine
         ? (state.variant === "six"
             ? '<p class="wq-hint">اضغط ورقة للعبها. إذا لم تجد مطابقة، اسحب من الكومة.</p>'
-            : '<p class="wq-hint">اضغط ورقة للعبها. طابق الرقم لأخذ الأوراق، أو العب جاك لأخذ الكل.</p>')
+            : '<p class="wq-hint">اضغط ورقة للعبها. طابق الرقم لأخذ الأوراق، أو العب جاك أو ٧♦ لأخذ الكل.</p>')
         : '<p class="wq-hint">' + (state.current === player.index
             ? "بانتظار " + esc(player.name) + "…"
             : "يدك محفوظة — تشاهد دور " + esc(state.players[state.current].name) + " الآن.") + "</p>") +
@@ -1067,7 +1143,7 @@
       cardHTML(null, { back: true, interactive: false, small: true }) +
       '<span class="wq-pile-label">السحب<b>' + ar(state.deck.length) + "</b></span></button>" +
       '<button type="button" class="wq-pile-card' + (mine && phase === "draw" ? " is-live" : "") + '" data-wq-act="draw-discard" aria-label="خذ المكشوفة">' +
-      (top ? cardHTML(top, { interactive: false, small: true, piece: "wq-discard-" + top.id, enter: "deal" }) : cardHTML(null, { back: true, interactive: false, small: true })) +
+      (top ? cardHTML(top, { interactive: false, small: true, piece: "wq-discard-" + top.id, enter: "flip" }) : cardHTML(null, { back: true, interactive: false, small: true })) +
       '<span class="wq-pile-label">المكشوفة<b>' + ar(state.discard.length) + "</b></span></button>" +
       "</div>" +
       '<p class="wq-turn-note">' + (phase === "draw"
@@ -1131,6 +1207,15 @@
             : "يدك محفوظة — تشاهد دور " + esc(state.players[state.current].name) + " الآن.") + "</p>") +
       "</section>"
     );
+  }
+
+  /* مكان هبوط الورقة بعد إعادة الرسم: على الأرض أو أعلى الرمي أو كومة الرامي */
+  function flightTarget(card) {
+    if (!rootRef) return null;
+    return rootRef.querySelector('[data-fx-piece="wq-table-' + card.id + '"]') ||
+      rootRef.querySelector('[data-fx-piece="wq-discard-' + card.id + '"]') ||
+      rootRef.querySelector('[data-fx-piece="wq-discard-top"]') ||
+      rootRef.querySelector(".wq-table");
   }
 
   function render() {
@@ -1292,11 +1377,11 @@
     target: 101,
     jokers: false,
     jackTakesAll: true,
+    sevenTakesAll: true,
     basraBonus: 10,
     mostCardsBonus: 7,
     allowLayoff: true,
     needFirstMeld: true,
-    sixDrawCount: 1,
   };
 
   const game = {
@@ -1306,7 +1391,7 @@
     icon: "🃏",
     accent: "#ef6f68",
     cardClass: "card-waraq",
-    tagline: "بصرة، رامي، وكوت بو ستة على طاولة واحدة: اجمع الأوراق أو شكّل مجموعات، مع مرونة أكبر في القوانين.",
+    tagline: "بصرة ورامي على طاولة واحدة: اجمع الأوراق أو شكّل مجموعات، مع مرونة أكبر في القوانين.",
     players: "2–4",
     duration: "20–45 دقيقة",
     complexity: "متوسطة",
@@ -1325,14 +1410,13 @@
           choices: [
             { value: "basra", label: "بصرة" },
             { value: "rummy", label: "رامي" },
-            { value: "six", label: "كوت بو ستة" },
           ],
         },
         {
           key: "handSize",
           label: "الأوراق الموزعة",
           type: "seg",
-          when: (o) => o.variant === "basra" || o.variant === "six",
+          when: (o) => o.variant === "basra",
           choices: [
             { value: 4, label: "٤" },
             { value: 6, label: "٦" },
@@ -1350,19 +1434,14 @@
           ],
         },
         {
-          key: "sixDrawCount",
-          label: "سحب عند عدم المطابقة",
-          type: "seg",
-          when: (o) => o.variant === "six",
-          choices: [
-            { value: 1, label: "١" },
-            { value: 2, label: "٢" },
-            { value: 3, label: "٣" },
-          ],
-        },
-        {
           key: "jackTakesAll",
           label: "الجاك يأخذ كل الأرض",
+          type: "toggle",
+          when: (o) => o.variant === "basra",
+        },
+        {
+          key: "sevenTakesAll",
+          label: "٧♦ تأخذ كل الأرض",
           type: "toggle",
           when: (o) => o.variant === "basra",
         },
@@ -1415,7 +1494,6 @@
       onChange(options, key) {
         if (key === "variant") {
           if (options.variant === "rummy") options.handSize = 7;
-          else if (options.variant === "six") options.handSize = 6;
           else options.handSize = 4;
         }
       },
@@ -1423,42 +1501,40 @@
         if (options.variant === "rummy") {
           return "رامي · " + ar(options.handSize) + " أوراق" + (options.jokers ? " + جوكران" : "") + " · حتى " + ar(options.target) + " نقطة";
         }
-        if (options.variant === "six") {
-          return "كوت بو ستة · " + ar(options.handSize) + " أوراق لكل لاعب · سحب " + ar(options.sixDrawCount || 1);
-        }
         return "بصرة · " + ar(options.handSize) + " أوراق لكل لاعب · حتى " + ar(options.target) + " نقطة";
       },
     },
 
     rules: {
       goal: "اجمع أعلى مجموع نقاط على مدى عدة جولات. في بصرة تجمع الأوراق من الأرض، وفي رامي تشكّل مجموعات وتسلسلات.",
-      facts: [["النسخ", "بصرة / رامي / كوت بو ستة"], ["الأوراق", "٥٢ ورقة (+ جوكران اختياريان)"], ["الأرض", "٤ أوراق في بصرة"], ["الهدف", "قابل للاختيار"]],
+      facts: [["النسخ", "بصرة / رامي"], ["الأوراق", "٥٢ ورقة (+ جوكران اختياريان)"], ["الورقة الخاصة", "٧♦ تأخذ الأرض"], ["الهدف", "قابل للاختيار"]],
       components: [
         "مجموعة أوراق فرنسية من ٥٢ ورقة (A–K في أربعة أنواع)، ويمكن إضافة جوكرين في رامي.",
         "كومة سحب، وكومة رمي، وأوراق مكشوفة على الأرض.",
         "يد سرّية لكل لاعب، وسجل نقاط لجولات متعددة.",
+        "في بصرة تكون ٧♦ ورقة قوية: تأخذ كل أوراق الأرض، وتُحتسب بصرة إذا كانت أوراق الأرض رقمية ومجموعها ١٠ أو أقل.",
       ],
       setup: [
-        "اختر النسخة (بصرة أو رامي أو كوت بو ستة) وعدد الأوراق الموزعة والقوانين قبل بدء اللعبة.",
+        "اختر النسخة (بصرة أو رامي) وعدد الأوراق الموزعة والقوانين قبل بدء اللعبة.",
         "في بصرة: تُوضع ٤ أوراق مكشوفة على الأرض، ويُوزّع ٤ أوراق (أو ٦/٨ حسب الاختيار) لكل لاعب.",
         "في رامي: يُوزّع ٧ أوراق (أو ١٠) لكل لاعب، وتُكشف ورقة واحدة بجوار كومة السحب.",
-        "في كوت بو ستة: يُوزّع ٦ أوراق لكل لاعب، وتُكشف ورقة على كومة الرمي للبدء.",
         "يلعب اللاعبون بالترتيب، ويدور الدور مع عقارب الساعة.",
       ],
       steps: [
-        "<strong>بصرة — دورك:</strong> العب ورقة واحدة من يدك. إذا طابق رقمها رقم ورقة على الأرض، خذ الورقتين. يمكن تعديل تأثير الجاك والبصرة من الخيارات.",
-        "<strong>بصرة — الجاك:</strong> يأخذ جميع الأوراق الموجودة على الأرض دفعة واحدة حسب الإعداد.",
-        "<strong>بصرة — البصرة:</strong> إذا أخذت كل أوراق الأرض بضربة واحدة، تحصل على مكافأة قابلة للتعديل.",
+        "<strong>بصرة — دورك:</strong> العب ورقة واحدة من يدك. إذا طابق رقمها رقم ورقة على الأرض، خذ كل الأوراق المطابقة. يمكن تعديل تأثير الجاك والبصرة من الخيارات.",
+        "<strong>بصرة — ٧♦:</strong> ورقة قوية تأخذ جميع أوراق الأرض. تُحتسب بصرة فقط إذا كانت أوراق الأرض كلها رقمية ومجموعها ١٠ أو أقل؛ وإلا تأخذ الأوراق دون مكافأة بصرة.",
+        "<strong>بصرة — الجاك:</strong> يأخذ جميع الأوراق الموجودة على الأرض دفعة واحدة حسب الإعداد، لكنه لا يحقق بصرة.",
+        "<strong>بصرة — البصرة:</strong> إذا أخذت كل أوراق الأرض بورقة عادية بضربة واحدة، تحصل على مكافأة قابلة للتعديل.",
         "<strong>بصرة — السحب:</strong> بعد اللعب، اسحب ورقة من الكومة إن توفرت حتى تعود يدك إلى حجمها.",
         "<strong>رامي — السحب:</strong> ابدأ دورك بسحب ورقة من الكومة أو بأخذ الورقة المكشوفة.",
         "<strong>رامي — المجموعات:</strong> أنزل ٣ أوراق أو أكثر: مجموعة بنفس الرقم بأنواع مختلفة، أو تسلسلًا بنفس النوع بأرقام متتالية. يمكنك تفعيل/تعطيل إضافة الأوراق للمجموعات.",
         "<strong>رامي — إنهاء الدور:</strong> ارمِ ورقة واحدة إلى كومة الرمي. إذا فرغت يدك بعد الرمي ولديك مجموعة منزلة على الأقل، تنتهي الجولة.",
-        "<strong>الستة — اللعب:</strong> العب ورقة مساوية، أو أعلى، أو أقل برتبة واحدة من أعلى رمية، أو الورقة ٦ التي يمكن لعبها على أي شيء. أول من يفرغ يده يفوز.",
       ],
-      winning: "في بصرة: تُحتسب قيمة الأوراق المجموعة مع مكافأة البصرة ومكافأة الأكثر جمعًا حسب الإعدادات. أول لاعب يبلغ هدف النقاط بعد نهاية جولة يفوز. في رامي: من ينهي يده يحصل على مجموع نقاط أوراق الخصوم المتبقية، وأول من يبلغ الهدف يفوز. في كوت بو ستة: أول من يفرغ يده يفوز فورًا.",
+      winning: "في بصرة: تُحتسب قيمة الأوراق المجموعة مع مكافأة البصرة ومكافأة الأكثر جمعًا حسب الإعدادات. أول لاعب يبلغ هدف النقاط بعد نهاية جولة يفوز. في رامي: من ينهي يده يحصل على مجموع نقاط أوراق الخصوم المتبقية، وأول من يبلغ الهدف يفوز.",
       notes: [
         "النسخة الرقمية تلعب جولات متتالية تلقائيًا حتى يبلغ أحد اللاعبين هدف النقاط المختار.",
-        "في بصرة لا توجد أفضلية للسبعة؛ الورقة الخاصة الوحيدة هي الجاك.",
+        "٧♦ تأخذ كل الأرض في بصرة، لكنها لا تمنح مكافأة البصرة إلا إذا كانت أوراق الأرض رقمية ومجموعها ١٠ أو أقل. الجاك يأخذ الأرض دون مكافأة بصرة.",
+        "النقاط تتبع نسخة المشرق الشائعة: الآس ١١، الملك ٤، الملكة ٣، الجاك ٢، والأوراق الرقمية بقيمتها.",
         "في رامي يمكن استخدام الجوكر بديلًا لأي ورقة عند تشكيل المجموعات.",
         "يد اللاعب الحالي فقط تظهر على الشاشة؛ تُخفى أيدي الآخرين وتُعرض أعداد أوراقهم.",
         "الأوراق المستخدمة من حزمة Kenney المرخّصة CC0، والحركات من طبقة المؤثرات المشتركة.",
@@ -1532,6 +1608,9 @@
           canLayoff,
           cardValue,
           basraValue,
+          basraCapture,
+          sevenDiamondBasra,
+          isSevenDiamond,
           setCurrent(index) {
             if (!state) return;
             state.current = U.clamp(Number(index) || 0, 0, state.players.length - 1);
