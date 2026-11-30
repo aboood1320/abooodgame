@@ -210,7 +210,7 @@
       (extra ? extra + ". " : "") +
       (state.pendingDraw > 0
         ? "دور " + player.name + " — عليه سحب " + state.pendingDraw + " بطاقات: كدّس +2/+4 مماثلة أو اسحب العقوبة."
-        : "دور " + player.name + " — أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.");
+        : "دور " + player.name + " — العب بطاقة مطابقة أو اسحب بطاقة.");
     if (apiRef) apiRef.setStatus("دور " + AI.statusName(player));
   }
 
@@ -819,13 +819,14 @@
       (!isOnline() || viewerIndex() === state.current);
   }
 
-  /** توزيع الخصوم على قوس علوي/جانبي حول الطاولة، واليد البشرية في الأسفل. */
+  /** توزيع الخصوم على قوس نصف دائري واسع على الحافة العلوية للطاولة. */
   function seatPlacement(slot, total) {
-    const angle = total <= 1 ? 270 : 180 + (180 * slot) / (total - 1);
+    const spread = total <= 1 ? 0 : 140;
+    const angle = total <= 1 ? 270 : 270 - spread / 2 + (spread * slot) / (total - 1);
     const rad = angle * Math.PI / 180;
     return {
-      x: (50 + Math.cos(rad) * 42).toFixed(2),
-      y: (50 + Math.sin(rad) * 38).toFixed(2),
+      x: (50 + Math.cos(rad) * 40).toFixed(2),
+      y: (50 + Math.sin(rad) * 40).toFixed(2),
       delay: Math.round(slot * 55),
     };
   }
@@ -835,7 +836,7 @@
     const uno = player.hand.length === 1;
     const place = seatPlacement(slot, total);
     const backs = Array.from({ length: Math.min(player.hand.length, 4) }, () => "<i></i>").join("");
-    const score = unoOption("matchTo500") ? " · " + (state.scores[player.index] || 0) + " نقطة" : "";
+    const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
     const countLabel = player.hand.length + (player.hand.length === 1 ? " بطاقة" : " بطاقات");
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
     return (
@@ -846,13 +847,14 @@
       ' role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
       '<span class="uno-seat-avatar-wrap">' +
       BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
-      '<b class="uno-seat-count" aria-hidden="true">' + player.hand.length + "</b>" +
       "</span>" +
       '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
-      "<small>" + U.escape(countLabel) + score + "</small></span>" +
-      (backs ? '<span class="uno-seat-stack" aria-hidden="true">' + backs + "</span>" : "") +
+      (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
+      '<span class="uno-seat-cards" aria-hidden="true">' +
+      (backs ? '<span class="uno-seat-stack">' + backs + "</span>" : "") +
+      '<b class="uno-seat-count">' + player.hand.length + "</b>" +
+      "</span>" +
       (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
-      (active ? '<span class="uno-seat-turn"><i></i>الدور</span>' : "") +
       "</div>"
     );
   }
@@ -889,8 +891,11 @@
       '<div class="uno-turn-badge" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
       '<span class="uno-core-kicker">' + kicker + "</span>" +
       '<span class="uno-turn"><strong class="uno-core-name">' + U.escape(turnName) + "</strong></span>" +
-      '<span class="uno-core-meta"><i class="uno-color-dot is-' + state.color + '"></i>' +
-      U.escape(COLORS[state.color].name) + "</span>" +
+      '<span class="uno-core-meta">' +
+      '<i class="uno-color-dot is-' + state.color + '"></i>' +
+      U.escape(COLORS[state.color].name) +
+      '<span class="uno-core-dir" title="' + U.escape(dirLabel) + '" aria-label="' + U.escape(dirLabel) + '">' + dirIcon + "</span>" +
+      "</span>" +
       pending +
       "</div>" +
       '<div class="uno-pile uno-pile-draw">' +
@@ -906,7 +911,6 @@
       "</div>" +
       '<span class="uno-pile-label">المكشوفة <b>' + state.discard.length + "</b></span>" +
       "</div>" +
-      '<span class="uno-dir-badge">' + dirIcon + " " + U.escape(dirLabel) + "</span>" +
       "</div>" +
       "</div>"
     );
@@ -943,6 +947,19 @@
     return "";
   }
 
+  /** متغيرات مروحة اليد: إزاحة أفقية، قوس رأسي، وزاوية دوران لكل بطاقة. */
+  function fanStyle(index, total) {
+    const mid = (total - 1) / 2;
+    const d = index - mid;
+    const step = total > 1 ? Math.min(12, 48 / (total - 1)) : 0;
+    const gap = total > 9 ? 0.5 : total > 7 ? 0.55 : 0.62;
+    const x = d * gap;
+    const y = Math.abs(d) * 0.075;
+    return "--fan-x:calc(var(--cw) * " + x.toFixed(3) + ");" +
+      "--fan-y:calc(var(--cw) * " + y.toFixed(3) + ");" +
+      "--rot:" + (d * step).toFixed(2) + "deg;--z:" + (10 + index);
+  }
+
   function handHTML() {
     const player = viewerPlayer();
     if (!player) {
@@ -963,15 +980,14 @@
 
     if (!revealed) {
       const veils = Math.max(3, Math.min(player.hand.length || 3, 6));
+      const maxDrop = ((veils - 1) / 2) * 0.075;
       const veil = Array.from({ length: veils }, (_, index) =>
-        '<span class="uno-card uno-card-back is-hand-veil" style="--rot:' +
-        ((index - (veils - 1) / 2) * 4).toFixed(1) + 'deg;--lift:' +
-        (Math.abs(index - (veils - 1) / 2) * 2).toFixed(1) + 'px;--z:' + (10 + index) + '"></span>'
+        '<span class="uno-card uno-card-back is-hand-veil" style="' + fanStyle(index, veils) + '"></span>'
       ).join("");
       return (
         '<div class="uno-hand-dock is-veiled">' +
         '<div class="uno-hand-meta"><span>' + U.escape(player.name) + "</span><b>يدك مخفية</b>" + toggle + "</div>" +
-        '<div class="uno-hand uno-hand-veiled" aria-hidden="true">' + veil + "</div>" +
+        '<div class="uno-hand uno-hand-veiled" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')" aria-hidden="true">' + veil + "</div>" +
         '<p class="uno-hand-hint">أظهر يدك لتتمكن من اللعب أو السحب.</p>' +
         tools +
         "</div>"
@@ -990,8 +1006,8 @@
     const cards = sortHand(player.hand);
     const active = player.index === state.current && !state.over;
     const playable = cards.filter((card) => isPlayable(card, player.index)).length;
-    const middle = (cards.length - 1) / 2;
     const size = cards.length > 9 ? " is-crowded" : cards.length > 7 ? " is-tight" : "";
+    const maxDrop = ((cards.length - 1) / 2) * 0.075;
     const drawn = state.drawnCard && canSeeActiveHand() ? cards.find((card) => card.id === state.drawnCard) : null;
     const status = state.over
       ? '<span class="uno-hand-drawn">انتهت المباراة</span>'
@@ -1005,22 +1021,19 @@
             : "<b>" + playable + " قابلة للعب</b>"
         : '<span class="uno-hand-drawn">' + (AI.isCpu(state.players[state.current]) ? "دور الكمبيوتر" : "بانتظار دورك") + "</span>";
     const cardsHTML = cards.map((card, index) => {
-      const offset = middle - index;
-      const rotate = Math.max(-13, Math.min(13, offset * 2.4));
-      const lift = Math.min(9, Math.abs(offset) * 1.5);
       return cardHTML(card, {
         piece: "uno-hand-" + card.id,
         enter: "deal",
         hand: true,
         blocked: !isPlayable(card, player.index),
         drawn: card.id === state.drawnCard,
-        style: "--rot:" + rotate.toFixed(2) + "deg;--lift:" + lift.toFixed(1) + "px;--z:" + (10 + index),
+        style: fanStyle(index, cards.length),
       });
     }).join("");
     return (
       '<div class="uno-hand-dock">' +
       '<div class="uno-hand-meta"><span>' + cards.length + " بطاقة</span>" + status + toggle + "</div>" +
-      '<div class="uno-hand' + size + '">' + cardsHTML + "</div>" +
+      '<div class="uno-hand' + size + '" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')">' + cardsHTML + "</div>" +
       '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة · البرّية تلعب دائمًا.</p>' +
       tools +
       "</div>"
@@ -1274,7 +1287,8 @@
 
       lastSnap = null;
       const firstCard = newDeal(0);
-      state.notice = "دور " + players[state.current].name + " — أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.";
+      state.notice = "دور " + players[state.current].name + " — " +
+        (state.handRevealed ? "العب بطاقة مطابقة أو اسحب بطاقة." : "أظهر يدك ثم العب بطاقة مطابقة أو اسحب بطاقة.");
       apiRef.log(
         "بدأت أونو — " + players.length + " لاعبين، ٧ بطاقات لكل لاعب. البطاقة المكشوفة: " + U.escape(cardLabel(firstCard || topCard())) + ".",
         "accent"
