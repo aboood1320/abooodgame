@@ -843,7 +843,8 @@
     const active = !state.over && player.index === state.current;
     const uno = player.hand.length === 1;
     const place = seatPlacement(slot, total);
-    const backs = Array.from({ length: Math.min(player.hand.length, 4) }, () => "<i></i>").join("");
+    const stackCount = player.hand.length ? Math.min(Math.max(player.hand.length, 2), 3) : 0;
+    const backs = Array.from({ length: stackCount }, () => "<i></i>").join("");
     const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
     const countLabel = cardCountText(player.hand.length);
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
@@ -955,17 +956,21 @@
     return "";
   }
 
-  /** متغيرات مروحة اليد: إزاحة أفقية، قوس رأسي، وزاوية دوران لكل بطاقة. */
+  /** ارتفاع قوس المروحة (بمضاعفات عرض البطاقة) لضبط ارتفاع حاوية اليد. */
+  function fanDrop(total) {
+    return Math.min(((total - 1) / 2) * (total > 9 ? 0.075 : 0.12), 0.36);
+  }
+
+  /** متغيرات مروحة اليد: رقم البطاقة ومركزها، وتتولى CSS حساب الإزاحة والدوران. */
   function fanStyle(index, total) {
     const mid = (total - 1) / 2;
+    const step = total > 1 ? Math.min(9, 54 / (total - 1)) : 0;
+    const gap = total > 9 ? 0.5 : total > 7 ? 0.57 : 0.65;
     const d = index - mid;
-    const step = total > 1 ? Math.min(12, 48 / (total - 1)) : 0;
-    const gap = total > 9 ? 0.5 : total > 7 ? 0.55 : 0.62;
-    const x = d * gap;
-    const y = Math.abs(d) * 0.075;
-    return "--fan-x:calc(var(--cw) * " + x.toFixed(3) + ");" +
-      "--fan-y:calc(var(--cw) * " + y.toFixed(3) + ");" +
-      "--rot:" + (d * step).toFixed(2) + "deg;--z:" + (10 + index);
+    const lift = Math.min(Math.abs(d) * (total > 9 ? 0.075 : 0.12), 0.36);
+    return "--i:" + index + ";--mid:" + mid.toFixed(2) + ";" +
+      "--fan-step:" + step.toFixed(2) + "deg;--fan-gap:" + gap.toFixed(3) + ";" +
+      "--fan-y:calc(var(--cw) * " + lift.toFixed(3) + ");--z:" + (10 + index);
   }
 
   function handHTML() {
@@ -988,7 +993,7 @@
 
     if (!revealed) {
       const veils = Math.max(3, Math.min(player.hand.length || 3, 6));
-      const maxDrop = ((veils - 1) / 2) * 0.075;
+      const maxDrop = fanDrop(veils);
       const veil = Array.from({ length: veils }, (_, index) =>
         '<span class="uno-card uno-card-back is-hand-veil" style="' + fanStyle(index, veils) + '"></span>'
       ).join("");
@@ -1015,7 +1020,7 @@
     const active = player.index === state.current && !state.over;
     const playable = cards.filter((card) => isPlayable(card, player.index)).length;
     const size = cards.length > 9 ? " is-crowded" : cards.length > 7 ? " is-tight" : "";
-    const maxDrop = ((cards.length - 1) / 2) * 0.075;
+    const maxDrop = fanDrop(cards.length);
     const drawn = state.drawnCard && canSeeActiveHand() ? cards.find((card) => card.id === state.drawnCard) : null;
     const status = state.over
       ? '<span class="uno-hand-drawn">انتهت المباراة</span>'
