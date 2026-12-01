@@ -24,7 +24,6 @@
   background:
     radial-gradient(54% 46% at 50% 50%, rgba(255, 112, 62, 0.17), transparent 72%),
     radial-gradient(70% 60% at 50% 100%, rgba(255, 72, 36, 0.08), transparent 74%);
-  filter: blur(10px);
   pointer-events: none;
 }
 
@@ -44,23 +43,29 @@ body.fullscreen-game .uno-stage {
 
 .uno-notice {
   position: absolute;
-  top: 1px;
+  top: 0;
   left: 50%;
   z-index: 30;
-  max-width: min(84%, 760px);
+  display: -webkit-box;
+  max-width: min(92%, 760px);
+  max-height: 2.9em;
   margin: 0;
   overflow: hidden;
   color: #ffd9bd;
   font-size: 0.64rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.5;
+  letter-spacing: 0;
+  line-height: 1.4;
   text-align: center;
-  text-overflow: ellipsis;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9);
-  white-space: nowrap;
+  text-wrap: balance;
+  white-space: normal;
   transform: translateX(-50%);
   pointer-events: none;
+  direction: rtl;
+  unicode-bidi: plaintext;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* ------------------------------ الطاولة ------------------------------ */
@@ -140,7 +145,7 @@ body.fullscreen-game .uno-stage {
 }
 
 .uno-table.is-over::before {
-  filter: saturate(0.6) brightness(0.8);
+  opacity: 0.8;
 }
 
 /* ------------------------------ المقاعد ------------------------------ */
@@ -163,10 +168,10 @@ body.fullscreen-game .uno-stage {
   min-width: 0;
   color: var(--uno-ink);
   transform: translate(-50%, -50%);
-  transition: filter 0.22s ease;
   animation: uno-seat-fade 0.5s ease both;
   animation-delay: var(--seat-delay, 0ms);
   pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .uno-seat::before {
@@ -179,8 +184,8 @@ body.fullscreen-game .uno-stage {
   pointer-events: none;
 }
 
-.uno-seat.is-active {
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--p) 58%, transparent));
+.uno-seat.is-active::before {
+  background: radial-gradient(62% 72% at 42% 50%, color-mix(in srgb, var(--p) 30%, rgba(20, 0, 6, 0.72)), transparent 76%);
 }
 
 .uno-seat-avatar-wrap {
@@ -252,6 +257,8 @@ body.fullscreen-game .uno-stage {
   text-overflow: ellipsis;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 
 .uno-seat.is-active .uno-seat-copy strong { color: #ffe1a4; }
@@ -264,6 +271,8 @@ body.fullscreen-game .uno-stage {
   text-overflow: ellipsis;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 
 .uno-seat-stack {
@@ -377,13 +386,7 @@ body.fullscreen-game .uno-stage {
   position: absolute;
   inset: 8%;
   border-radius: 50%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(255, 219, 174, 0.24) 0deg 6deg,
-    transparent 6deg 22deg
-  );
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  border: 2px dotted rgba(255, 219, 174, 0.2);
 }
 
 .uno-ring i {
@@ -428,7 +431,8 @@ body.fullscreen-game .uno-stage {
   color: #ffbd86;
   font-size: 0.47rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
+  unicode-bidi: plaintext;
 }
 
 .uno-turn {
@@ -446,6 +450,8 @@ body.fullscreen-game .uno-stage {
   font-weight: 900;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 
 .uno-core-meta {
@@ -511,10 +517,12 @@ body.fullscreen-game .uno-stage {
   color: #f0cfb8;
   font-size: 0.5rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   white-space: nowrap;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
   transform: translateX(-50%);
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 
 .uno-pile-label b {
@@ -531,6 +539,61 @@ body.fullscreen-game .uno-stage {
   top: 32%;
   left: 31%;
   perspective: 620px;
+}
+
+/* هالة السحب: عنصر منفصل يتحرك بـ transform/opacity فقط بدل تحريك box-shadow. */
+.uno-draw-glow {
+  position: absolute;
+  inset: -14% -16%;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 216, 131, 0.55), rgba(255, 151, 55, 0.16) 46%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.82);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.uno-draw-cta {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  z-index: 3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #ffd98f;
+  color: #3b1602;
+  font-size: max(7px, calc(var(--cw) * 0.155));
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.uno-pile-draw.is-hint .uno-draw-glow {
+  opacity: 1;
+  animation: uno-hint-pulse 1.5s ease-in-out infinite;
+}
+
+.uno-pile-draw.is-hint .uno-draw-cta { opacity: 1; }
+
+.uno-pile-draw.is-hint .uno-card-back {
+  box-shadow:
+    0 0 0 2px rgba(255, 214, 130, 0.72),
+    3px 3px 0 -1px #070b12,
+    6px 6px 0 -2px rgba(255, 236, 200, 0.2),
+    16px 24px 34px -18px rgba(0, 0, 0, 0.98),
+    0 0 36px -6px rgba(255, 180, 80, 0.82);
+}
+
+.uno-pile-draw.is-hint .uno-pile-label {
+  color: #ffe4a8;
+  text-shadow: 0 0 12px rgba(255, 180, 80, 0.9), 0 2px 8px rgba(0, 0, 0, 0.95);
+  animation: uno-hint-text 1.5s ease-in-out infinite;
 }
 
 .uno-pile-draw::before,
@@ -583,10 +646,6 @@ body.fullscreen-game .uno-stage {
     0 0 30px -10px rgba(255, 170, 90, 0.58);
 }
 
-.uno-pile-draw .uno-card-back:not(:disabled) {
-  animation: uno-draw-breathe 3s ease-in-out infinite;
-}
-
 /* الكومة المكشوفة: أكبر عنصر في منتصف الطاولة تمامًا، مع هالة ضوء وثقل بصري */
 .uno-pile-discard {
   --discard-w: clamp(104px, 10.2vw, 140px);
@@ -614,7 +673,6 @@ body.fullscreen-game .uno-stage {
   place-items: center;
   width: var(--discard-w);
   height: calc(var(--discard-w) * 1.46);
-  filter: drop-shadow(0 26px 30px rgba(0, 0, 0, 0.5));
 }
 
 .uno-discard-stack::before,
@@ -637,9 +695,11 @@ body.fullscreen-game .uno-stage {
   z-index: 2;
   transform: rotate(-4deg) translateY(-1px);
   transform-origin: 50% 68%;
-  filter:
-    drop-shadow(0 28px 34px rgba(0, 0, 0, 0.6))
-    drop-shadow(0 0 30px rgba(255, 176, 92, 0.28));
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 30px 36px -22px rgba(0, 0, 0, 0.88),
+    0 0 30px -8px rgba(255, 176, 92, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 /* ------------------------------ اليد السفلية ------------------------------ */
@@ -671,6 +731,8 @@ body.fullscreen-game .uno-stage {
   font-weight: 700;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
 }
 
 .uno-hand-meta b,
@@ -682,6 +744,11 @@ body.fullscreen-game .uno-stage {
 .uno-hand-drawn {
   color: #ffd59a;
   font-weight: 800;
+}
+
+.uno-hand-drawn.is-draw {
+  color: #ffe3a8;
+  text-shadow: 0 0 12px rgba(255, 180, 80, 0.75);
 }
 
 /* حاوية المروحة: البطاقات مطلقة داخلها، وكل بطاقة تأخذ إزاحتها وزاويتها من JS. */
@@ -745,12 +812,13 @@ body.fullscreen-game .uno-stage {
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid rgba(255, 205, 160, 0.2);
-  background: linear-gradient(160deg, rgba(40, 10, 15, 0.82), rgba(14, 3, 6, 0.88));
+  background: linear-gradient(160deg, rgba(40, 10, 15, 0.93), rgba(14, 3, 6, 0.96));
   color: #ffe8d2;
   font-size: 0.58rem;
   font-weight: 800;
   box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.95);
-  backdrop-filter: blur(8px);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .uno-hand-tools .bg-btn.primary {
@@ -765,11 +833,12 @@ body.fullscreen-game .uno-stage {
   padding: 0 9px;
   border-radius: 999px;
   border: 1px solid rgba(255, 208, 160, 0.22);
-  background: rgba(22, 4, 8, 0.68);
+  background: rgba(22, 4, 8, 0.9);
   color: #ffdcb8;
   font-size: 0.49rem;
   font-weight: 800;
-  backdrop-filter: blur(6px);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .uno-hand-hint {
@@ -796,7 +865,7 @@ body.fullscreen-game .uno-stage {
 
 .uno-hand-veiled .uno-card-back {
   pointer-events: none;
-  filter: brightness(0.72) saturate(0.8);
+  opacity: 0.7;
 }
 
 .uno-card.is-hand-veil {
@@ -848,7 +917,7 @@ body.fullscreen-game .uno-stage {
   inset: 0;
   z-index: 1;
   background: linear-gradient(118deg, rgba(255, 255, 255, 0.34), transparent 30%, transparent 68%, rgba(255, 255, 255, 0.08));
-  mix-blend-mode: screen;
+  opacity: 0.9;
   pointer-events: none;
 }
 
@@ -930,10 +999,11 @@ body.fullscreen-game .uno-stage {
     3px 3px 0 -1px #070b12,
     6px 6px 0 -2px rgba(255, 236, 200, 0.2),
     14px 20px 30px -18px rgba(0, 0, 0, 0.98);
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.16s ease,
-    opacity 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .uno-card-back::before { display: none; }
@@ -979,9 +1049,10 @@ body.fullscreen-game .uno-stage {
   color: #ffd995;
   font-size: calc(var(--cw) * 0.2);
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
   transform: rotate(20deg);
+  unicode-bidi: plaintext;
 }
 
 .uno-back-shine {
@@ -998,10 +1069,12 @@ body.fullscreen-game .uno-stage {
   z-index: var(--z, 1);
   cursor: pointer;
   transition:
-    transform 0.2s cubic-bezier(0.2, 0.85, 0.3, 1),
-    box-shadow 0.2s ease,
-    filter 0.2s ease,
-    opacity 0.2s ease;
+    transform 0.16s cubic-bezier(0.2, 0.85, 0.3, 1),
+    opacity 0.16s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .uno-card.is-hand:not(.is-blocked) {
@@ -1013,7 +1086,13 @@ body.fullscreen-game .uno-stage {
 
 .uno-card.is-hand.is-blocked {
   opacity: 0.5;
-  filter: saturate(0.55) brightness(0.82);
+}
+
+/* تعتيم البطاقة غير القابلة للعب دون filter مكلف. */
+.uno-card.is-hand.is-blocked::after {
+  z-index: 4;
+  background: rgba(8, 11, 18, 0.45);
+  opacity: 1;
 }
 
 .uno-card.is-hand.is-drawn {
@@ -1033,7 +1112,6 @@ body.fullscreen-game .uno-stage {
   .uno-card.is-hand:hover {
     z-index: 99;
     opacity: 1;
-    filter: none;
     transform:
       translateX(calc(-50% + (var(--i, 0) - var(--mid, 0)) * var(--fan-gap, 0.65) * var(--cw)))
       translateY(calc(var(--fan-y, 0px) - 27px))
@@ -1044,8 +1122,11 @@ body.fullscreen-game .uno-stage {
       0 0 32px -5px var(--card-glow),
       0 30px 34px -18px rgba(0, 0, 0, 0.98);
   }
-  .uno-seat:hover {
-    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--p) 46%, transparent));
+  .uno-seat:hover .uno-seat-avatar {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--p) 46%, transparent),
+      0 0 18px -2px var(--p),
+      0 8px 16px -9px rgba(0, 0, 0, 0.92);
   }
 }
 
@@ -1055,6 +1136,31 @@ body.fullscreen-game .uno-stage {
     translateY(calc(var(--fan-y, 0px) - 16px))
     rotate(0deg)
     scale(1.03);
+}
+
+/* حماية من طبقة motion.css: تُحمَّل بعدنا وتفرض انتقال filter/box-shadow،
+   وتحوّل :active إلى translateY فقط فتقفز البطاقة أفقيًا بعيدًا عن الإصبع
+   قبل اكتمال النقرة. نُثبّت هنا انتقال transform/opacity فقط، ونُبقي البطاقة
+   في مكانها تمامًا أثناء الضغط كي تصل النقرة/اللمسة دائمًا. */
+.game-mount .uno-stage .uno-card.is-hand {
+  transition: transform 0.16s cubic-bezier(0.2, 0.85, 0.3, 1), opacity 0.16s ease;
+}
+
+.game-mount .uno-stage .uno-card.is-hand:active:not(:disabled) {
+  transform:
+    translateX(calc(-50% + (var(--i, 0) - var(--mid, 0)) * var(--fan-gap, 0.65) * var(--cw)))
+    translateY(var(--fan-y, 0px))
+    rotate(calc((var(--i, 0) - var(--mid, 0)) * var(--fan-step, 8deg))) !important;
+}
+
+@media (hover: hover) {
+  .game-mount .uno-stage .uno-card.is-hand:hover:active:not(:disabled) {
+    transform:
+      translateX(calc(-50% + (var(--i, 0) - var(--mid, 0)) * var(--fan-gap, 0.65) * var(--cw)))
+      translateY(calc(var(--fan-y, 0px) - 27px))
+      rotate(0deg)
+      scale(1.07) !important;
+  }
 }
 
 /* ------------------------------ النوافذ ------------------------------ */
@@ -1117,9 +1223,15 @@ body.fullscreen-game .uno-stage {
   50% { transform: translateY(-3px); }
 }
 
-@keyframes uno-draw-breathe {
-  0%, 100% { box-shadow: 3px 3px 0 -1px #070b12, 6px 6px 0 -2px rgba(255, 236, 200, 0.2), 14px 20px 30px -18px rgba(0, 0, 0, 0.98); }
-  50% { box-shadow: 3px 3px 0 -1px #070b12, 6px 6px 0 -2px rgba(255, 236, 200, 0.28), 14px 20px 30px -18px rgba(0, 0, 0, 0.98), 0 0 26px -8px rgba(255, 180, 92, 0.62); }
+/* نبض تعليمات السحب: transform/opacity فقط (GPU) بلا box-shadow متحرك. */
+@keyframes uno-hint-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes uno-hint-text {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
 }
 
 /* ------------------------------ الاستجابة ------------------------------ */
@@ -1241,10 +1353,14 @@ body.fullscreen-game .uno-stage {
 @media (prefers-reduced-motion: reduce) {
   .uno-ring,
   .uno-seat-uno,
-  .uno-pile-draw .uno-card-back:not(:disabled) {
+  .uno-draw-glow,
+  .uno-pile-draw.is-hint .uno-pile-label {
     animation: none;
   }
   .uno-seat { animation: none; }
   .uno-card.is-hand,
-  .uno-card.is-hand-veil { transition: none; }
+  .uno-card.is-hand-veil,
+  .uno-card-back,
+  .uno-draw-glow,
+  .uno-draw-cta { transition: none; }
 }

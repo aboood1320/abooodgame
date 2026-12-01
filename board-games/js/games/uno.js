@@ -325,9 +325,7 @@
     if (FX) {
       FX.after(() => {
         const discard = rootRef && rootRef.querySelector(".uno-card.is-discard");
-        if (discard) { FX.pop(discard); FX.pulse(discard); }
-        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
-        if (active) FX.pulse(active);
+        if (discard) FX.pop(discard);
       }, 30);
     }
     return true;
@@ -426,16 +424,7 @@
     state.notice = playable
       ? "سحبت بطاقة قابلة للعب. يمكنك لعبها الآن أو إنهاء الدور."
       : "سحبت بطاقة غير مطابقة. يمكنك إنهاء الدور.";
-    if (FX) {
-      FX.sound("card");
-      FX.after(() => {
-        if (!rootRef) return;
-        const pile = rootRef.querySelector(".uno-card-back");
-        if (pile) FX.pulse(pile);
-        const hand = rootRef.querySelector(".uno-hand");
-        if (hand) FX.pulse(hand);
-      }, 30);
-    }
+    if (FX) FX.sound("card");
     render();
   }
 
@@ -452,12 +441,6 @@
     state.pendingDraw = 0;
     setTurnNotice("");
     render();
-    if (FX) {
-      FX.after(() => {
-        const active = rootRef && rootRef.querySelector(".uno-seat.is-active");
-        if (active) FX.pulse(active);
-      }, 30);
-    }
   }
 
   function openColorPicker(card) {
@@ -823,8 +806,9 @@
   }
 
   function canDrawNow() {
-    return !state.over && state.phase === "play" && state.handRevealed &&
-      (!isOnline() || viewerIndex() === state.current);
+    if (state.over || state.phase !== "play" || !state.handRevealed) return false;
+    if (isOnline()) return viewerIndex() === state.current;
+    return !AI.isCpu(cur());
   }
 
   /** توزيع الخصوم على قوس نصف دائري واسع على الحافة العلوية للطاولة. */
@@ -883,6 +867,9 @@
     const pending = state.pendingDraw > 0
       ? '<span class="uno-core-pending">عقوبة +' + state.pendingDraw + "</span>"
       : "";
+    const canDraw = canDrawNow();
+    const mustDraw = canDraw && (state.pendingDraw > 0 || !player.hand.some((card) => isPlayable(card, state.current)));
+    const drawLabel = state.pendingDraw > 0 ? "اسحب +" + state.pendingDraw : "اسحب بطاقة";
     const kicker = state.over
       ? "انتهت المباراة"
       : state.phase === "roundover"
@@ -907,12 +894,16 @@
       "</span>" +
       pending +
       "</div>" +
-      '<div class="uno-pile uno-pile-draw">' +
-      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب — ' + state.deck.length + ' بطاقة متبقية"' + (canDrawNow() ? "" : " disabled") + ">" +
+      '<div class="uno-pile uno-pile-draw' + (mustDraw ? " is-hint" : "") + '">' +
+      '<span class="uno-draw-glow" aria-hidden="true"></span>' +
+      '<button type="button" class="uno-card uno-card-back" data-act="draw" aria-label="اسحب بطاقة من كومة السحب — ' + state.deck.length + ' بطاقة متبقية"' + (canDraw ? "" : " disabled") + ">" +
       '<span class="uno-back-oval" aria-hidden="true"><b>أونو</b></span>' +
       '<span class="uno-back-shine" aria-hidden="true"></span>' +
+      '<span class="uno-draw-cta" aria-hidden="true">' + (state.pendingDraw > 0 ? "اسحب +" + state.pendingDraw : "اسحب") + "</span>" +
       "</button>" +
-      '<span class="uno-pile-label">السحب <b>' + state.deck.length + "</b></span>" +
+      '<span class="uno-pile-label">' +
+      (mustDraw ? '<b class="uno-draw-label">' + drawLabel + "</b>" : "السحب <b>" + state.deck.length + "</b>") +
+      "</span>" +
       "</div>" +
       '<div class="uno-pile uno-pile-discard">' +
       '<div class="uno-discard-stack">' +
@@ -1031,7 +1022,11 @@
             ? '<span class="uno-hand-drawn">' +
               (drawn ? U.escape(cardLabel(drawn)) + (matches(drawn) ? " · قابلة للعب" : " · غير مطابقة") : "بعد السحب") +
               "</span>"
-            : "<b>" + playable + " قابلة للعب</b>"
+            : state.pendingDraw > 0
+              ? '<span class="uno-hand-drawn is-draw">اسحب +' + state.pendingDraw + (playable ? " أو كدّس" : "") + "</span>"
+              : playable
+                ? "<b>" + playable + " قابلة للعب</b>"
+                : '<span class="uno-hand-drawn is-draw">لا حركة — اسحب بطاقة</span>'
         : '<span class="uno-hand-drawn">' + (AI.isCpu(state.players[state.current]) ? "دور الكمبيوتر" : "بانتظار دورك") + "</span>";
     const cardsHTML = cards.map((card, index) => {
       return cardHTML(card, {
@@ -1173,7 +1168,22 @@
     }
     if (state && !state.over && state.phase !== "roundover" && AI.isCpu(cur())) return;
     if (isOnline() && viewerIndex() !== state.current) return;
-    const card = event.target.closest("[data-card]");
+    let card = event.target.closest("[data-card]");
+    /* البطاقات تتداخل في المروحة؛ نختار الأقرب لمركز نقرة الإصبع بدل أعلى طبقة فقط. */
+    const hand = event.target.closest(".uno-hand");
+    if (hand && event.detail > 0 && Number.isFinite(event.clientX)) {
+      let nearest = null;
+      let best = Infinity;
+      hand.querySelectorAll("[data-card]").forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        const distance = Math.abs(rect.left + rect.width / 2 - event.clientX);
+        if (distance < best) {
+          best = distance;
+          nearest = element;
+        }
+      });
+      if (nearest) card = nearest;
+    }
     if (card) {
       handleCard(card.getAttribute("data-card"));
       return;
