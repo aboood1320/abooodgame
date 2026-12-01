@@ -216,8 +216,8 @@ body.fullscreen-game .uno-stage {
 
 .uno-seat-count {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
+  right: -6px;
+  bottom: -6px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -234,19 +234,7 @@ body.fullscreen-game .uno-stage {
   box-shadow: 0 3px 8px -3px rgba(0, 0, 0, 0.9);
 }
 
-/* يد الخصم: تظهر كأوراق أونو مقلوبة بحدود بيضاء واضحة، ملتصقة بالأفاتار. */
-.uno-seat-cards,
-.opponent-cards {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  margin-inline-start: -13px;
-  margin-inline-end: 3px;
-  pointer-events: none;
-}
+.uno-seat.is-active .uno-seat-copy strong { color: #ffe1a4; }
 
 .uno-seat-copy {
   display: flex;
@@ -268,8 +256,6 @@ body.fullscreen-game .uno-stage {
   unicode-bidi: plaintext;
 }
 
-.uno-seat.is-active .uno-seat-copy strong { color: #ffe1a4; }
-
 .uno-seat-copy small {
   max-width: 118px;
   overflow: hidden;
@@ -282,57 +268,97 @@ body.fullscreen-game .uno-stage {
   unicode-bidi: plaintext;
 }
 
-.uno-seat-stack,
+/* ---------------- أيدي الخصوم: مراوح كبيرة على سطح الطاولة ---------------- */
+
+.uno-opponent-hands {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .opponent-hand {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding-inline-start: 0;
-  transform: rotateZ(-2deg);
+  --oh-w: clamp(56px, 7vw, 92px);
+  position: absolute;
+  left: var(--hx, 50%);
+  top: var(--hy, 50%);
+  width: var(--oh-w);
+  height: calc(var(--oh-w) * 1.46);
+  direction: ltr;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  transform-origin: 50% 62%;
+  animation: uno-hand-fade 0.45s ease both;
+  animation-delay: var(--hand-delay, 0ms);
+  pointer-events: none;
+}
+
+/* انعكاس لامع خفيف تحت حافة الأوراق على القماش. */
+.opponent-hand::after {
+  content: "";
+  position: absolute;
+  bottom: -19%;
+  left: 50%;
+  z-index: 0;
+  width: var(--fan-w, 100%);
+  height: 52%;
+  border-radius: 10% 10% 48% 48% / 8% 8% 92% 92%;
+  background:
+    radial-gradient(58% 82% at 50% 0%, rgba(255, 238, 214, 0.18), transparent 72%),
+    linear-gradient(to bottom, rgba(224, 46, 72, 0.14), rgba(255, 220, 180, 0.05) 42%, transparent 80%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 8%, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000 8%, transparent 82%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ظل تلامس ناعم يثبّت المروحة على الطاولة. */
+.opponent-hand::before {
+  content: "";
+  position: absolute;
+  bottom: -7%;
+  left: 50%;
+  z-index: 0;
+  width: var(--fan-w, 100%);
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(58% 100% at 50% 40%, rgba(18, 0, 5, 0.62), transparent 76%);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .opponent-hand .opponent-card {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: calc(var(--ci, 0) + 1);
   display: block;
-  flex: 0 0 auto;
-  width: 25px;
-  height: 36px;
-  margin-inline-start: -15px;
+  width: var(--oh-w);
+  height: calc(var(--oh-w) * 1.46);
   overflow: hidden;
-  border-radius: 4px;
-  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  border: max(1px, calc(var(--oh-w) * 0.022)) solid rgba(255, 255, 255, 0.94);
+  border-radius: calc(var(--oh-w) * 0.085);
   background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0 2px, transparent 2px 6px),
-    linear-gradient(150deg, #33415e, #070b14 78%);
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 7px),
+    radial-gradient(70% 52% at 50% 30%, rgba(255, 235, 205, 0.11), transparent 72%),
+    linear-gradient(150deg, #35415d, #070b14 78%);
   box-shadow:
-    0 5px 10px -4px rgba(0, 0, 0, 0.95),
-    0 0 0 1px rgba(0, 0, 0, 0.42),
-    0 0 12px -5px rgba(255, 210, 140, 0.5);
-  transform-origin: 50% 88%;
-  transform: rotate(calc((var(--ci, 1) - 1) * 11deg)) translateY(calc(var(--ci, 1) * 1px));
+    0 calc(var(--oh-w) * 0.06) calc(var(--oh-w) * 0.16) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 0 calc(var(--oh-w) * 0.18) calc(var(--oh-w) * -0.1) rgba(255, 210, 140, 0.45);
+  transform: translateX(calc(-50% + var(--dx, 0%))) translateY(calc(var(--oh-w) * var(--lift, 0)))
+    rotate(var(--rot, 0deg));
+  transform-origin: 50% 100%;
 }
-
-.opponent-hand .opponent-card:first-child { margin-inline-start: 0; }
-
-.opponent-hand:not(.is-stack) .opponent-card:first-child {
-  transform: rotate(-3deg);
-}
-
-.opponent-hand.is-stack .opponent-card:nth-child(1) { transform: rotate(-11deg) translateY(2px); }
-.opponent-hand.is-stack .opponent-card:nth-child(2) { transform: rotate(0deg) translateY(-1px); }
-.opponent-hand.is-stack .opponent-card:nth-child(3) { transform: rotate(11deg) translateY(2px); }
 
 /* وجه البطاقة المقلوبة: بيضة حمراء وحدود بيضاء تجعلها تُقرأ كبطاقة أونو فورًا. */
 .opponent-hand .opponent-card::before {
   content: "";
   position: absolute;
-  inset: 15% 13%;
+  inset: 14% 11%;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: max(1px, calc(var(--oh-w) * 0.018)) solid rgba(255, 255, 255, 0.84);
   background: radial-gradient(120% 100% at 32% 26%, #ff6f7f, #d01636 58%, #8d0a22);
-  box-shadow: inset 0 0 7px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 12% rgba(0, 0, 0, 0.35);
   transform: rotate(-20deg);
 }
 
@@ -344,18 +370,19 @@ body.fullscreen-game .uno-stage {
   place-items: center;
   color: #ffe07a;
   font-family: inherit;
-  font-size: 5px;
+  font-size: calc(var(--oh-w) * 0.18);
   font-style: italic;
   font-weight: 900;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+  letter-spacing: -0.03em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   transform: rotate(-20deg);
 }
 
-.uno-seat.is-active .opponent-hand .opponent-card {
-  border-color: rgba(255, 235, 190, 1);
+.opponent-hand.is-active .opponent-card {
+  border-color: rgba(255, 240, 205, 1);
   box-shadow:
-    0 5px 10px -4px rgba(0, 0, 0, 0.95),
-    0 0 14px -3px rgba(255, 210, 140, 0.8);
+    0 calc(var(--oh-w) * 0.06) calc(var(--oh-w) * 0.16) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.95),
+    0 0 calc(var(--oh-w) * 0.24) calc(var(--oh-w) * -0.08) rgba(255, 214, 150, 0.85);
 }
 
 .uno-seat-uno {
@@ -1255,6 +1282,11 @@ body.fullscreen-game .uno-stage {
   to { opacity: 1; }
 }
 
+@keyframes uno-hand-fade {
+  from { opacity: 0; transform: translate(-50%, -46%) rotate(var(--tilt, 0deg)); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)); }
+}
+
 @keyframes uno-seat-pulse {
   0%, 100% { opacity: 0.35; transform: scale(1); }
   50% { opacity: 0.85; transform: scale(1.045); }
@@ -1297,7 +1329,7 @@ body.fullscreen-game .uno-stage {
     overflow: visible;
   }
   .uno-notice { top: 0; max-width: 92%; font-size: 0.56rem; }
-  .uno-turn-badge { top: 30%; gap: 5px; max-width: 74%; padding: 3px 10px; }
+  .uno-turn-badge { top: 31%; gap: 5px; max-width: 74%; padding: 3px 10px; }
   .uno-turn > strong, .uno-core-name { max-width: 112px; font-size: 0.72rem; }
   .uno-core-kicker { font-size: 0.42rem; }
   .uno-core-meta { font-size: 0.49rem; }
@@ -1322,14 +1354,12 @@ body.fullscreen-game .uno-stage {
   .uno-seat .uno-seat-avatar { width: 32px; height: 32px; }
   .uno-seat-copy strong { max-width: 62px; font-size: 0.53rem; }
   .uno-seat-copy small { display: none; }
-  .uno-seat-cards,
-  .opponent-cards { margin: -8px 0 0; }
   .uno-seat-count { min-width: 16px; height: 16px; right: -6px; bottom: auto; top: -5px; font-size: 0.48rem; }
-  .uno-seat-stack,
-  .opponent-hand { height: 30px; transform: rotateZ(-1deg); }
-  .opponent-hand .opponent-card { width: 20px; height: 29px; margin-inline-start: -12px; border-width: 1px; }
-  .opponent-hand .opponent-card:first-child { margin-inline-start: 0; }
-  .opponent-hand .opponent-card::after { font-size: 4px; }
+  .opponent-hand {
+    --oh-w: clamp(52px, 14vw, 62px);
+    top: var(--hy-m, var(--hy));
+  }
+  .uno-stage .uno-seat { top: var(--sy-m, var(--sy)); }
   .uno-seat-uno { inset-block-start: -7px; inset-inline-end: -2px; padding: 1px 4px; font-size: 0.38rem; }
   .uno-seat::before { inset: -8px -10px; }
 }
@@ -1345,7 +1375,7 @@ body.fullscreen-game .uno-stage {
   .uno-table { top: 19px; width: calc(100% - 16px); height: calc(100% - 86px); }
   .game-mount.is-mono-mobile .uno-stage .uno-table { width: calc(100% - 16px); }
   .uno-notice { font-size: 0.5rem; }
-  .uno-turn-badge { top: 29%; padding: 2px 8px; }
+  .uno-turn-badge { top: 31%; padding: 2px 8px; }
   .uno-turn > strong, .uno-core-name { max-width: 88px; font-size: 0.64rem; }
   .uno-color-dot { width: 7px; height: 7px; }
   .uno-ring { width: clamp(154px, 46vw, 200px); }
@@ -1367,7 +1397,7 @@ body.fullscreen-game .uno-stage {
 
 @media (max-width: 360px) {
   .uno-stage { height: clamp(500px, calc(100dvh - 160px), 620px); }
-  .uno-turn-badge { top: 22%; max-width: 80%; }
+  .uno-turn-badge { top: 31%; max-width: 80%; }
   .uno-core-meta { display: none; }
   .uno-stage .uno-seat { width: 56px; max-width: 56px; }
   .uno-seat-copy strong { max-width: 56px; }
@@ -1393,6 +1423,7 @@ body.fullscreen-game .uno-stage {
   .game-mount.is-mono-mobile .uno-stage .uno-table {
     width: min(calc(100% - 8px), calc(100dvh - 368px), 700px);
   }
+  .opponent-hand { top: var(--hy-md, var(--hy)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1403,6 +1434,7 @@ body.fullscreen-game .uno-stage {
     animation: none;
   }
   .uno-seat { animation: none; }
+  .opponent-hand { animation: none; }
   .uno-card.is-hand,
   .uno-card.is-hand-veil,
   .uno-card-back,

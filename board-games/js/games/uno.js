@@ -811,27 +811,33 @@
     return !AI.isCpu(cur());
   }
 
-  /** توزيع الخصوم على قوس نصف دائري واسع على الحافة العلوية للطاولة. */
-  function seatPlacement(slot, total) {
-    const spread = total <= 1 ? 0 : 140;
-    const angle = total <= 1 ? 270 : 270 - spread / 2 + (spread * slot) / (total - 1);
-    const rad = angle * Math.PI / 180;
-    return {
-      x: (50 + Math.cos(rad) * 40).toFixed(2),
-      y: (50 + Math.sin(rad) * 40).toFixed(2),
-      delay: Math.round(slot * 55),
-    };
+  /** مقاعد الخصوم: صور وأسماء وعدادات فقط على حواف الطاولة، منفصلة عن الأيدي. */
+  const SEAT_SPOTS = {
+    1: [[50, 2]],
+    2: [[4, 38], [96, 38]],
+    3: [[4, 38], [50, 2], [96, 38]],
+    4: [[4, 38], [27, 2], [73, 2], [96, 38]],
+    5: [[4, 42], [14, 2], [50, 2], [86, 2], [96, 42]],
+  };
+
+  /** مواقع مراوح الأيدي على سطح الطاولة أمام كل مقعد. */
+  const HAND_SPOTS = {
+    1: [[50, 18]],
+    2: [[13, 58], [87, 58]],
+    3: [[13, 58], [50, 18], [87, 58]],
+    4: [[13, 56], [27, 18], [73, 18], [87, 56]],
+    5: [[13, 58], [13.5, 18], [50, 18], [86.5, 18], [87, 58]],
+  };
+
+  function tableSpot(spots, slot, total) {
+    const list = spots[total] || spots[1];
+    return list[Math.min(slot, list.length - 1)];
   }
 
   function seatHTML(player, slot, total) {
     const active = !state.over && player.index === state.current;
     const uno = player.hand.length === 1;
-    const place = seatPlacement(slot, total);
-    const stackCount = Math.min(player.hand.length, 3);
-    const backs = Array.from(
-      { length: stackCount },
-      (_, index) => '<span class="opponent-card" style="--ci:' + index + '"></span>'
-    ).join("");
+    const place = tableSpot(SEAT_SPOTS, slot, total);
     const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
     const countLabel = cardCountText(player.hand.length);
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
@@ -839,21 +845,43 @@
       '<div class="uno-seat' + (active ? " is-active" : "") +
       (player.isCpu ? " is-cpu" : "") + (uno ? " is-uno" : "") +
       '" data-seat="' + player.index + '"' +
-      ' style="--p:' + player.color + ';--sx:' + place.x + '%;--sy:' + place.y + '%;--seat-delay:' + place.delay + 'ms"' +
-      ' role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
+      ' style="--p:' + player.color + ';--sx:' + place[0] + '%;--sy:' + place[1] +
+      '%;--sy-m:' + (place[1] <= 10 ? 6 : place[1]) + '%;--seat-delay:' + (slot * 55) +
+      'ms" role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
       '<span class="uno-seat-avatar-wrap">' +
       BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
-      "</span>" +
-      '<span class="uno-seat-cards opponent-cards" aria-hidden="true">' +
-      (backs
-        ? '<span class="uno-seat-stack opponent-hand' + (stackCount > 1 ? " is-stack" : "") + '">' + backs + "</span>"
-        : "") +
       '<b class="uno-seat-count" aria-hidden="true">' + player.hand.length + "</b>" +
       "</span>" +
       '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
       (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
       (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
       "</div>"
+    );
+  }
+
+  /** مروحة يد خصم مقلوبة على الطاولة: خمس بطاقات كحد أقصى، مع انعكاس خفيف. */
+  function opponentHandHTML(player, slot, total) {
+    const visible = Math.min(player.hand.length, 5);
+    if (!visible) return "";
+    const place = tableSpot(HAND_SPOTS, slot, total);
+    const step = total >= 5 ? 0.15 : total === 4 ? 0.2 : total === 3 ? 0.24 : total <= 2 ? 0.28 : 0.24;
+    const turn = total >= 5 ? 4 : total === 4 ? 5 : 6;
+    const mid = (visible - 1) / 2;
+    const tilt = place[0] < 40 ? -3 : place[0] > 60 ? 3 : 0;
+    const mobileY = place[1] >= 50 ? 61 : 20;
+    const mediumY = place[1] >= 50 ? 58 : place[1];
+    const cards = Array.from({ length: visible }, (_, index) => {
+      const offset = index - mid;
+      return '<span class="opponent-card" style="--ci:' + index +
+        ";--dx:" + (offset * step * 100).toFixed(2) + "%;--rot:" + (offset * turn).toFixed(1) +
+        "deg;--lift:" + (Math.abs(offset) * 0.04).toFixed(3) + '"></span>';
+    }).join("");
+    return (
+      '<div class="opponent-hand' + (!state.over && player.index === state.current ? " is-active" : "") +
+      '" aria-hidden="true" data-hand="' + player.index + '"' +
+      ' style="--hx:' + place[0] + '%;--hy:' + place[1] + '%;--hy-m:' + mobileY +
+      '%;--hy-md:' + mediumY + '%;--fan-w:' + ((1 + (visible - 1) * step) * 100).toFixed(1) +
+      '%;--tilt:' + tilt + 'deg;--hand-delay:' + (slot * 55) + 'ms">' + cards + "</div>"
     );
   }
 
@@ -864,6 +892,7 @@
     const opponents = state.players.filter((item) => item.index !== hero);
     const total = opponents.length;
     const seats = opponents.map((item, slot) => seatHTML(item, slot, total)).join("");
+    const hands = opponents.map((item, slot) => opponentHandHTML(item, slot, total)).join("");
     const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
     const dirIcon = state.dir > 0 ? "↻" : "↺";
     const dirClass = state.dir > 0 ? "is-cw" : "is-ccw";
@@ -887,6 +916,7 @@
       '<div class="uno-table ' + dirClass + (state.over ? " is-over" : "") +
       '" style="--uc:' + COLORS[state.color].hex + ';--pc:' + playerColor + '">' +
       '<div class="uno-seats" role="list" aria-label="اللاعبون حول الطاولة">' + seats + "</div>" +
+      '<div class="uno-opponent-hands" aria-hidden="true">' + hands + "</div>" +
       '<div class="uno-center">' +
       '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
       '<div class="uno-turn-badge" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
