@@ -190,6 +190,7 @@ body.fullscreen-game .uno-stage {
 
 .uno-seat-avatar-wrap {
   position: relative;
+  z-index: 2;
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
@@ -217,6 +218,7 @@ body.fullscreen-game .uno-stage {
   position: absolute;
   right: -7px;
   bottom: -7px;
+  z-index: 3;
   display: grid;
   place-items: center;
   min-width: 19px;
@@ -232,13 +234,18 @@ body.fullscreen-game .uno-stage {
   box-shadow: 0 3px 8px -3px rgba(0, 0, 0, 0.9);
 }
 
-.uno-seat-cards {
+/* يد الخصم: تظهر كأوراق أونو مقلوبة بحدود بيضاء واضحة، ملتصقة بالأفاتار. */
+.uno-seat-cards,
+.opponent-cards {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  margin-inline-start: 2px;
-  perspective: 120px;
+  justify-content: center;
+  margin-inline-start: -13px;
+  margin-inline-end: 3px;
+  pointer-events: none;
 }
 
 .uno-seat-copy {
@@ -275,46 +282,81 @@ body.fullscreen-game .uno-stage {
   unicode-bidi: plaintext;
 }
 
-.uno-seat-stack {
+.uno-seat-stack,
+.opponent-hand {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  padding-inline-start: 2px;
-  transform: rotateX(8deg) rotateZ(-2deg);
+  justify-content: center;
+  height: 38px;
+  padding-inline-start: 0;
+  transform: rotateZ(-2deg);
 }
 
-.uno-seat-stack i {
+.opponent-hand .opponent-card {
   position: relative;
   display: block;
-  width: 15px;
-  height: 21px;
-  margin-inline-start: -7px;
+  flex: 0 0 auto;
+  width: 25px;
+  height: 36px;
+  margin-inline-start: -15px;
   overflow: hidden;
-  border-radius: 3px;
-  border: 1px solid rgba(255, 230, 190, 0.7);
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
   background:
-    repeating-linear-gradient(135deg, rgba(255, 236, 200, 0.07) 0 2px, transparent 2px 5px),
-    radial-gradient(70% 52% at 50% 30%, rgba(255, 220, 160, 0.16), transparent 70%),
-    linear-gradient(150deg, #2a3650, #080d17 78%);
-  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.58), 0 0 10px -3px rgba(255, 205, 130, 0.4);
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0 2px, transparent 2px 6px),
+    linear-gradient(150deg, #33415e, #070b14 78%);
+  box-shadow:
+    0 5px 10px -4px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.42),
+    0 0 12px -5px rgba(255, 210, 140, 0.5);
   transform-origin: 50% 88%;
-  transform: rotate(-13deg) translateY(1px);
+  transform: rotate(calc((var(--ci, 1) - 1) * 11deg)) translateY(calc(var(--ci, 1) * 1px));
 }
 
-/* بيضة أونو مصغّرة على ظهر كل بطاقة، فتُقرأ كبطاقة سحب لا كمستطيل داكن. */
-.uno-seat-stack i::after {
+.opponent-hand .opponent-card:first-child { margin-inline-start: 0; }
+
+.opponent-hand:not(.is-stack) .opponent-card:first-child {
+  transform: rotate(-3deg);
+}
+
+.opponent-hand.is-stack .opponent-card:nth-child(1) { transform: rotate(-11deg) translateY(2px); }
+.opponent-hand.is-stack .opponent-card:nth-child(2) { transform: rotate(0deg) translateY(-1px); }
+.opponent-hand.is-stack .opponent-card:nth-child(3) { transform: rotate(11deg) translateY(2px); }
+
+/* وجه البطاقة المقلوبة: بيضة حمراء وحدود بيضاء تجعلها تُقرأ كبطاقة أونو فورًا. */
+.opponent-hand .opponent-card::before {
   content: "";
   position: absolute;
-  inset: 20% 12%;
+  inset: 15% 13%;
   border-radius: 50%;
-  border: 1px solid rgba(255, 226, 180, 0.62);
-  background: radial-gradient(circle at 50% 45%, rgba(255, 226, 180, 0.14), transparent 70%);
-  transform: rotate(-18deg);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: radial-gradient(120% 100% at 32% 26%, #ff6f7f, #d01636 58%, #8d0a22);
+  box-shadow: inset 0 0 7px rgba(0, 0, 0, 0.35);
+  transform: rotate(-20deg);
 }
 
-.uno-seat-stack i:first-child { margin-inline-start: 0; }
-.uno-seat-stack i:nth-child(2n) { transform: rotate(1deg) translateY(-1px); }
-.uno-seat-stack i:nth-child(3n) { transform: rotate(13deg) translateY(1px); }
-.uno-seat.is-active .uno-seat-stack i { border-color: rgba(255, 224, 164, 0.9); }
+.opponent-hand .opponent-card::after {
+  content: "UNO";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffe07a;
+  font-family: inherit;
+  font-size: 5px;
+  font-style: italic;
+  font-weight: 900;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+  transform: rotate(-20deg);
+}
+
+.uno-seat.is-active .opponent-hand .opponent-card {
+  border-color: rgba(255, 235, 190, 1);
+  box-shadow:
+    0 5px 10px -4px rgba(0, 0, 0, 0.95),
+    0 0 14px -3px rgba(255, 210, 140, 0.8);
+}
 
 .uno-seat-uno {
   position: absolute;
@@ -1280,11 +1322,14 @@ body.fullscreen-game .uno-stage {
   .uno-seat .uno-seat-avatar { width: 32px; height: 32px; }
   .uno-seat-copy strong { max-width: 62px; font-size: 0.53rem; }
   .uno-seat-copy small { display: none; }
-  .uno-seat-cards { margin: 0; }
-  .uno-seat-count { min-width: 16px; height: 16px; right: -5px; bottom: -5px; font-size: 0.48rem; }
-  .uno-seat-stack { padding: 0; transform: rotateX(6deg); }
-  .uno-seat-stack i { width: 12px; height: 17px; margin-inline-start: -6px; }
-  .uno-seat-stack i:first-child { margin-inline-start: 0; }
+  .uno-seat-cards,
+  .opponent-cards { margin: -8px 0 0; }
+  .uno-seat-count { min-width: 16px; height: 16px; right: -6px; bottom: auto; top: -5px; font-size: 0.48rem; }
+  .uno-seat-stack,
+  .opponent-hand { height: 30px; transform: rotateZ(-1deg); }
+  .opponent-hand .opponent-card { width: 20px; height: 29px; margin-inline-start: -12px; border-width: 1px; }
+  .opponent-hand .opponent-card:first-child { margin-inline-start: 0; }
+  .opponent-hand .opponent-card::after { font-size: 4px; }
   .uno-seat-uno { inset-block-start: -7px; inset-inline-end: -2px; padding: 1px 4px; font-size: 0.38rem; }
   .uno-seat::before { inset: -8px -10px; }
 }
