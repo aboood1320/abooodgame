@@ -811,22 +811,22 @@
     return !AI.isCpu(cur());
   }
 
-  /** مقاعد الخصوم: صور وأسماء وعدادات فقط على حواف الطاولة، منفصلة عن الأيدي. */
+  /** مقاعد الخصوم: صور وأسماء وعدادات فقط على حواف المسرح، منفصلة عن الأيدي. */
   const SEAT_SPOTS = {
-    1: [[50, 2]],
-    2: [[4, 38], [96, 38]],
-    3: [[4, 38], [50, 2], [96, 38]],
-    4: [[4, 38], [27, 2], [73, 2], [96, 38]],
-    5: [[4, 42], [14, 2], [50, 2], [86, 2], [96, 42]],
+    1: [[50, 6.5]],
+    2: [[1.5, 36], [98.5, 36]],
+    3: [[1.5, 36], [50, 6.5], [98.5, 36]],
+    4: [[1.5, 36], [25, 6.5], [75, 6.5], [98.5, 36]],
+    5: [[1.5, 42], [13, 6.5], [50, 6.5], [87, 6.5], [98.5, 42]],
   };
 
   /** مواقع مراوح الأيدي على سطح الطاولة أمام كل مقعد. */
   const HAND_SPOTS = {
-    1: [[50, 18]],
-    2: [[13, 58], [87, 58]],
-    3: [[13, 58], [50, 18], [87, 58]],
-    4: [[13, 56], [27, 18], [73, 18], [87, 56]],
-    5: [[13, 58], [13.5, 18], [50, 18], [86.5, 18], [87, 58]],
+    1: [[50, 16]],
+    2: [[10, 57], [90, 57]],
+    3: [[10, 57], [50, 16], [90, 57]],
+    4: [[10, 55], [24, 16], [76, 16], [90, 55]],
+    5: [[10, 57], [8.5, 16], [50, 16], [91.5, 16], [90, 57]],
   };
 
   function tableSpot(spots, slot, total) {
@@ -846,7 +846,7 @@
       (player.isCpu ? " is-cpu" : "") + (uno ? " is-uno" : "") +
       '" data-seat="' + player.index + '"' +
       ' style="--p:' + player.color + ';--sx:' + place[0] + '%;--sy:' + place[1] +
-      '%;--sy-m:' + (place[1] <= 10 ? 6 : place[1]) + '%;--seat-delay:' + (slot * 55) +
+      '%;--sy-m:' + (place[1] <= 10 ? 10 : place[1]) + '%;--seat-delay:' + (slot * 55) +
       'ms" role="listitem" aria-label="' + U.escape(label) + '"' + (active ? ' aria-current="true"' : "") + ">" +
       '<span class="uno-seat-avatar-wrap">' +
       BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
@@ -867,7 +867,10 @@
     const step = total >= 5 ? 0.15 : total === 4 ? 0.2 : total === 3 ? 0.24 : total <= 2 ? 0.28 : 0.24;
     const turn = total >= 5 ? 4 : total === 4 ? 5 : 6;
     const mid = (visible - 1) / 2;
-    const tilt = place[0] < 40 ? -3 : place[0] > 60 ? 3 : 0;
+    /* اليد تميل نحو مركز الطاولة: يسارها للأمام يمينًا، ويمينها للأمام يسارًا،
+       بينما أيدي أعلى الطاولة تبقى مستقيمة. */
+    const tilt = place[1] < 30 ? 0 : place[0] < 50 ? 6 : place[0] > 50 ? -6 : 0;
+    const fanScale = 1 + (visible - 1) * step;
     const mobileY = place[1] >= 50 ? 61 : 20;
     const mediumY = place[1] >= 50 ? 58 : place[1];
     const cards = Array.from({ length: visible }, (_, index) => {
@@ -880,8 +883,9 @@
       '<div class="opponent-hand' + (!state.over && player.index === state.current ? " is-active" : "") +
       '" aria-hidden="true" data-hand="' + player.index + '"' +
       ' style="--hx:' + place[0] + '%;--hy:' + place[1] + '%;--hy-m:' + mobileY +
-      '%;--hy-md:' + mediumY + '%;--fan-w:' + ((1 + (visible - 1) * step) * 100).toFixed(1) +
-      '%;--tilt:' + tilt + 'deg;--hand-delay:' + (slot * 55) + 'ms">' + cards + "</div>"
+      '%;--hy-md:' + mediumY + '%;--fan-w:' + (fanScale * 100).toFixed(1) +
+      '%;--fan-scale:' + fanScale.toFixed(3) +
+      ';--tilt:' + tilt + 'deg;--hand-delay:' + (slot * 55) + 'ms">' + cards + "</div>"
     );
   }
 
@@ -912,13 +916,22 @@
           ? "تحدي +4"
           : "دور";
     const turnName = state.over ? (state.players[state.winner] || player).name : player.name;
+    /* آخر ثلاث بطاقات لُعبت تظهر كطبقات مائلة تحت البطاقة العليا، بألوانها الحقيقية. */
+    const previousDiscard = state.discard.slice(-4, -1);
+    const underCards = Array.from({ length: 3 }, (_, index) => {
+      const card = previousDiscard[index];
+      return '<span class="uno-discard-under' + (card ? " is-" + card.color : "") +
+        '" aria-hidden="true"></span>';
+    }).join("");
     return (
       '<div class="uno-table ' + dirClass + (state.over ? " is-over" : "") +
+      '" data-players="' + state.players.length +
       '" style="--uc:' + COLORS[state.color].hex + ';--pc:' + playerColor + '">' +
-      '<div class="uno-seats" role="list" aria-label="اللاعبون حول الطاولة">' + seats + "</div>" +
+      '<div class="uno-table-plane" aria-hidden="true">' +
+      '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
+      "</div>" +
       '<div class="uno-opponent-hands" aria-hidden="true">' + hands + "</div>" +
       '<div class="uno-center">' +
-      '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
       '<div class="uno-turn-badge" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
       '<span class="uno-core-kicker">' + kicker + "</span>" +
       '<span class="uno-turn"><strong class="uno-core-name">' + U.escape(turnName) + "</strong></span>" +
@@ -942,12 +955,14 @@
       "</div>" +
       '<div class="uno-pile uno-pile-discard">' +
       '<div class="uno-discard-stack">' +
+      underCards +
       (top ? cardHTML(top, { discard: true, piece: "uno-top-" + top.id, enter: "deal" }) : "") +
       "</div>" +
       '<span class="uno-pile-label">المكشوفة <b>' + state.discard.length + "</b></span>" +
       "</div>" +
       "</div>" +
-      "</div>"
+      "</div>" +
+      '<div class="uno-seats" role="list" aria-label="اللاعبون حول الطاولة">' + seats + "</div>"
     );
   }
 
