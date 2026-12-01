@@ -827,8 +827,11 @@
     const active = !state.over && player.index === state.current;
     const uno = player.hand.length === 1;
     const place = seatPlacement(slot, total);
-    const stackCount = player.hand.length ? Math.min(Math.max(player.hand.length, 2), 3) : 0;
-    const backs = Array.from({ length: stackCount }, () => "<i></i>").join("");
+    const stackCount = Math.min(player.hand.length, 3);
+    const backs = Array.from(
+      { length: stackCount },
+      (_, index) => '<span class="opponent-card" style="--ci:' + index + '"></span>'
+    ).join("");
     const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
     const countLabel = cardCountText(player.hand.length);
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
@@ -841,12 +844,14 @@
       '<span class="uno-seat-avatar-wrap">' +
       BG.playerProfile.playerHTML(player, "uno-seat-avatar") +
       "</span>" +
+      '<span class="uno-seat-cards opponent-cards" aria-hidden="true">' +
+      (backs
+        ? '<span class="uno-seat-stack opponent-hand' + (stackCount > 1 ? " is-stack" : "") + '">' + backs + "</span>"
+        : "") +
+      '<b class="uno-seat-count" aria-hidden="true">' + player.hand.length + "</b>" +
+      "</span>" +
       '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
       (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
-      '<span class="uno-seat-cards" aria-hidden="true">' +
-      (backs ? '<span class="uno-seat-stack">' + backs + "</span>" : "") +
-      '<b class="uno-seat-count">' + player.hand.length + "</b>" +
-      "</span>" +
       (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
       "</div>"
     );
