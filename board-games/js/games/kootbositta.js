@@ -138,8 +138,35 @@
       return Number.isInteger(apiRef.net.seat) && apiRef.net.seat >= 0 ? apiRef.net.seat : -1;
     }
     if (state.phase === "roundEnd" || state.phase === "over" || state.over) return -1;
-    const player = state.players[state.current];
-    return player && !player.isCpu ? state.current : -1;
+    /* يد اللاعب المحلي تبقى ظاهرة دائمًا، حتى أثناء تفكير الكمبيوتر. */
+    return state.players.findIndex((player) => !player.isCpu);
+  }
+  /* مقعد المشاهد هو نقطة الارتكاز: يظهر دائمًا أسفل الطاولة، وبقية المقاعد
+     تتوزّع حوله. في الأونلاين يدور الترتيب مع مقعد كل لاعب كي يرى نفسه
+     في الأسفل، وفي اللعب المحلي يبقى اللاعب الأول هو الأسفل. */
+  function seatAnchor() {
+    if (!state) return 0;
+    if (isOnline()) {
+      const seat = Number(apiRef && apiRef.net && apiRef.net.seat);
+      if (Number.isInteger(seat) && seat >= 0 && seat < state.count) return seat;
+    }
+    return 0;
+  }
+  function relativeSeat(index) {
+    return (index - seatAnchor() + state.count) % state.count;
+  }
+  const SEAT_POSITIONS_4 = ["bottom", "left", "top", "right"];
+  const SEAT_POSITIONS_6 = ["bottom", "bottom-left", "top-left", "top", "top-right", "bottom-right"];
+  function seatPosition(index) {
+    const list = state.count === 4 ? SEAT_POSITIONS_4 : SEAT_POSITIONS_6;
+    return list[relativeSeat(index)] || "bottom";
+  }
+  function trickTilt(position) {
+    if (position === "left" || position === "bottom-left") return -7;
+    if (position === "right" || position === "bottom-right") return 7;
+    if (position === "top-left") return -4;
+    if (position === "top-right") return 4;
+    return 0;
   }
   function viewerPlayer() {
     const index = viewerIndex();
@@ -205,6 +232,8 @@
       type: player.type === "cpu" ? "cpu" : "human",
       level: AI.level(player.level),
       isCpu: AI.isCpu(player),
+      profile: player.profile || null,
+      profileColor: player.profileColor || "",
       team: index % numTeams,
       hand: [],
       passed: false,
@@ -885,9 +914,11 @@
     if (options.small) classes.push("is-small");
     if (options.playable) classes.push("is-playable");
     if (options.dim) classes.push("is-dim");
+    if (options.extraClass) classes.push(options.extraClass);
     if (!options.back && state && card && card.kind === "card" && card.suit === state.trump) {
       classes.push("is-trump");
     }
+    const styleAttr = options.style ? ' style="' + esc(options.style) + '"' : "";
     const label = options.back ? "ورقة مقلوبة" : cardLabel(card);
     const badge = options.badge
       ? '<span class="wq-card-badge">' + esc(options.badge) + "</span>"
@@ -895,14 +926,16 @@
     const face = options.back ? cardBackHTML() : cardFaceHTML(card);
     if (options.interactive && card) {
       return (
-        '<button type="button" class="' + classes.join(" ") + '" data-ko-card="' + esc(card.id) +
+        '<button type="button" class="' + classes.join(" ") + '"' + styleAttr +
+        ' data-ko-card="' + esc(card.id) +
         '" aria-label="' + esc(label) + '">' +
         '<span class="wq-card-face" aria-hidden="true">' + face + "</span>" + badge +
         "</button>"
       );
     }
     return (
-      '<span class="' + classes.join(" ") + '" role="img" aria-label="' + esc(label) + '">' +
+      '<span class="' + classes.join(" ") + '"' + styleAttr +
+      ' role="img" aria-label="' + esc(label) + '">' +
       '<span class="wq-card-face" aria-hidden="true">' + face + "</span>" + badge +
       "</span>"
     );
@@ -929,13 +962,24 @@
       return '<p class="ko-empty">لا أوراق في اليد — انتهت الجولة.</p>';
     }
     const acting = canAct() && player.index === activeSeat();
-    const cards = sortHand(player.hand).map((card) => {
+    const ordered = sortHand(player.hand);
+    const mid = (ordered.length - 1) / 2;
+    const step = ordered.length >= 8 ? 3.3 : 4.1;
+    const cards = ordered.map((card, index) => {
       const legal = acting && isLegal(player, card);
-      return cardHTML(card, {
-        interactive: legal,
-        dim: acting && !legal,
-        badge: card.suit === state.trump ? "حكم" : "",
-      });
+      const offset = index - mid;
+      const style =
+        "--hr:" + (offset * step).toFixed(2) + "deg;" +
+        "--hy:" + (Math.abs(offset) * 0.038).toFixed(3) + ";" +
+        "z-index:" + (20 - Math.round(Math.abs(offset)));
+      return '<span class="ko-hand-card" style="' + style + '">' +
+        cardHTML(card, {
+          interactive: legal,
+          playable: legal,
+          dim: acting && !legal,
+          badge: card.suit === state.trump ? "حكم" : "",
+        }) +
+        "</span>";
     });
     const hint = acting
       ? mustFollowHint(player)
@@ -951,7 +995,8 @@
   function seatHTML(player) {
     const active = activeSeat() === player.index && !state.over;
     const teamLetter = ["a", "b", "c"][player.team] || "x";
-    const classes = ["ko-seat", "team-" + teamLetter];
+    const position = seatPosition(player.index);
+    const classes = ["ko-seat", "team-" + teamLetter, "pos-" + position];
     if (active) classes.push("is-active");
     if (player.passed) classes.push("is-passed");
     if (player.index === state.bidder) classes.push("is-bidder");
@@ -962,12 +1007,36 @@
     if (player.index === state.bidder) tags.push("طالب");
     if (player.bid) tags.push("طلب " + ar(player.bid));
     else if (player.passed) tags.push("طاف");
+    const anchorSeat = relativeSeat(player.index) === 0;
+    const fanCount = anchorSeat ? 0 : Math.min(player.hand.length, state.count === 4 ? 5 : 4);
+    let fan = "";
+    if (fanCount) {
+      const mid = (fanCount - 1) / 2;
+      fan = '<div class="ko-seat-fan fan-' + position + '" aria-hidden="true">' +
+        Array.from({ length: fanCount }, (_, index) => {
+          const offset = index - mid;
+          const style =
+            "--fr:" + (offset * 7).toFixed(1) + "deg;" +
+            "--fy:" + (Math.abs(offset) * 0.05).toFixed(3) + ";" +
+            "z-index:" + (10 - Math.round(Math.abs(offset)));
+          return cardHTML(null, { back: true, extraClass: "ko-fan-card", style: style });
+        }).join("") +
+        "</div>";
+    }
+    const aria = player.name + " — " + teamLabel(player.team) + (active ? " — الدور الحالي" : "");
     return (
-      '<div class="' + classes.join(" ") + '">' +
+      '<div class="' + classes.join(" ") + '" data-seat="' + player.index +
+      '" data-pos="' + position + '" role="group" aria-label="' + esc(aria) + '"' +
+      (active ? ' aria-current="true"' : "") + ">" +
+      '<div class="ko-avatar-wrap">' +
+      BG.playerProfile.playerHTML(player, "ko-seat-avatar") +
+      '<span class="ko-seat-ring" aria-hidden="true"></span>' +
       '<span class="ko-seat-index" aria-hidden="true">' + ar(player.index + 1) + "</span>" +
+      '<span class="ko-seat-cards" title="الأوراق المتبقية">' + ar(player.hand.length) + "</span>" +
+      "</div>" +
       '<div class="ko-seat-copy"><strong>' + esc(player.name) + "</strong>" +
       "<small>" + teamLabel(player.team) + (tags.length ? " · " + tags.join(" · ") : "") + "</small></div>" +
-      '<span class="ko-seat-cards" title="الأوراق المتبقية">' + ar(player.hand.length) + "</span>" +
+      fan +
       "</div>"
     );
   }
@@ -987,10 +1056,20 @@
     const entries = visibleTrick();
     const live = state.trick.length > 0;
     if (!entries.length) {
+      const label = state.phase === "bidding"
+        ? "المزايدة"
+        : state.phase === "trump"
+          ? "اختيار الحكم"
+          : "الطاولة";
+      const note = state.phase === "bidding"
+        ? "بانتظار أعلى طلب هذه الجولة."
+        : state.phase === "trump"
+          ? "الطالب يختار نوع الحكم."
+          : "لم تُلعب ورقة بعد في هذه اللمة.";
       return (
         '<div class="ko-trick is-empty">' +
-        '<span class="ko-trick-label">الطاولة</span>' +
-        '<p>لم تُلعب ورقة بعد في هذه اللمة.</p>' +
+        '<span class="ko-trick-label">' + label + "</span>" +
+        "<p>" + note + "</p>" +
         "</div>"
       );
     }
@@ -1001,9 +1080,11 @@
       '<div class="ko-trick-cards">' +
       entries.map((entry) => {
         const owner = state.players[entry.p];
+        const position = seatPosition(entry.p);
         const isWinner = !live && entry.p === state.trickWinner;
         return (
-          '<div class="ko-trick-card' + (isWinner ? " is-winner" : "") + '">' +
+          '<div class="ko-trick-card at-' + position + (isWinner ? " is-winner" : "") +
+          '" style="--tilt:' + trickTilt(position) + 'deg">' +
           cardHTML(entry.card, { small: true }) +
           "<span>" + esc(owner ? owner.name : "—") + "</span>" +
           "</div>"
@@ -1018,37 +1099,49 @@
   function teamsHTML() {
     const bidder = state.bidder >= 0 ? state.players[state.bidder] : null;
     const bidTeam = bidder ? bidder.team : -1;
+    const cards = state.scores.map((score, team) => {
+      const bidding = team === bidTeam;
+      return (
+        '<div class="ko-team team-' + (team === 0 ? "a" : "b") + (bidding ? " is-bidding" : "") + '">' +
+        '<span class="ko-team-name">' + teamLabel(team) + "</span>" +
+        '<b class="ko-team-score">' + ar(score) + "</b>" +
+        '<small class="ko-team-meta">اللمات: ' + ar(state.tricksWon[team]) + (bidding ? " · يطلب " + ar(state.bid) : "") + "</small>" +
+        "</div>"
+      );
+    });
+    /* ترتيب RTL: الفريق أ يمينًا، عدّاد الجولة في المنتصف، الفريق ب يسارًا. */
     return (
       '<div class="ko-teams">' +
-      state.scores.map((score, team) => {
-        const bidding = team === bidTeam;
-        return (
-          '<div class="ko-team' + (bidding ? " is-bidding" : "") + '">' +
-          '<span>' + teamLabel(team) + "</span>" +
-          "<b>" + ar(state.scores[team]) + "</b>" +
-          "<small>اللمات: " + ar(state.tricksWon[team]) + (bidding ? " · يطلب " + ar(state.bid) : "") + "</small>" +
-          "</div>"
-        );
-      }).join("") +
+      cards.slice(0, 1).join("") +
       '<div class="ko-turn">' +
       '<small>الجولة</small><b>' + ar(state.round) + "</b><small>هدف " + ar(state.target) + "</small>" +
       "</div>" +
+      cards.slice(1).join("") +
       "</div>"
     );
   }
 
   function boardHTML() {
+    const trump = state.trump ? SUITS[state.trump] : null;
     return (
-      '<section class="ko-board">' +
+      '<section class="ko-board ko-arena">' +
+      '<div class="ko-hud">' +
       '<div class="ko-board-head">' +
       '<span class="cg-kicker">🃏 كوت بو ' + (state.count === 4 ? "أربعة" : "ستة") + "</span>" +
-      '<span class="ko-board-meta">' +
-      (state.trump ? "الحكم " + SUITS[state.trump].sym + " " + esc(SUITS[state.trump].name) : "لم يُعلن الحكم بعد") +
+      '<span class="ko-board-meta' + (trump ? " has-trump" : "") + '">' +
+      (trump ? "الحكم " + trump.sym + " " + esc(trump.name) : "لم يُعلن الحكم بعد") +
       "</span>" +
       "</div>" +
       teamsHTML() +
+      "</div>" +
+      '<div class="ko-stage seats-' + state.count + '">' +
+      '<div class="ko-table-wrap">' +
+      '<div class="ko-table">' +
+      '<div class="ko-felt">' + trickHTML() + "</div>" +
+      "</div>" +
+      "</div>" +
       seatsHTML() +
-      trickHTML() +
+      "</div>" +
       '<p class="ko-notice">' + esc(state.notice) + "</p>" +
       "</section>"
     );
@@ -1287,7 +1380,7 @@
     runFlights(jobs);
 
     if (FX) {
-      const active = rootRef.querySelector(".ko-seat.is-active");
+      const active = rootRef.querySelector(".ko-seat.is-active .ko-seat-avatar");
       if (active) FX.pulse(active);
     }
   }
