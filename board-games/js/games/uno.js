@@ -955,15 +955,6 @@
     5: [[1.5, 42], [13, 6.5], [50, 6.5], [87, 6.5], [98.5, 42]],
   };
 
-  /** مواقع مراوح الأيدي على سطح الطاولة أمام كل مقعد. */
-  const HAND_SPOTS = {
-    1: [[50, 15.5]],
-    2: [[8.8, 60], [91.2, 60]],
-    3: [[8.8, 60], [50, 15.5], [91.2, 60]],
-    4: [[8.8, 59], [23, 15.5], [77, 15.5], [91.2, 59]],
-    5: [[8.8, 60], [8.8, 15.5], [50, 15.5], [91.2, 15.5], [91.2, 60]],
-  };
-
   function tableSpot(spots, slot, total) {
     const list = spots[total] || spots[1];
     return list[Math.min(slot, list.length - 1)];
@@ -976,6 +967,9 @@
     const score = unoOption("matchTo500") ? (state.scores[player.index] || 0) + " نقطة" : "";
     const countLabel = cardCountText(player.hand.length);
     const label = player.name + " — " + countLabel + (active ? " — الدور الحالي" : "");
+    /* اليد تُبنى داخل غلاف المقعد نفسه، فتبقى ملتصقة بالصورة على محيط
+       المسرح ولا تدخل منطقة الطاولة المركزية أو الكومتين. */
+    const hand = opponentHandHTML(player, slot, total, place);
     return (
       '<div class="uno-seat' + (active ? " is-active" : "") +
       (player.isCpu ? " is-cpu" : "") + (uno ? " is-uno" : "") +
@@ -991,30 +985,25 @@
       (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
       (active && !state.over ? '<b class="uno-seat-turn">▶ الدور الآن</b>' : "") +
       (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
+      hand +
       "</div>"
     );
   }
 
-  /** مروحة يد خصم مقلوبة على الطاولة: خمس بطاقات كحد أقصى، مع انعكاس خفيف. */
-  function opponentHandHTML(player, slot, total) {
+  /** مروحة يد خصم مرفوعة أسفل صورته على محيط المسرح: خمس بطاقات كحد أقصى. */
+  function opponentHandHTML(player, slot, total, place) {
     const visible = Math.min(player.hand.length, 5);
     if (!visible) return "";
-    const place = tableSpot(HAND_SPOTS, slot, total);
     const step = total >= 5 ? 0.15 : total === 4 ? 0.2 : total === 3 ? 0.24 : total <= 2 ? 0.28 : 0.24;
     const turn = total >= 5 ? 4 : total === 4 ? 5 : 6;
     const mid = (visible - 1) / 2;
-    /* اليد تميل نحو مركز الطاولة: يسارها للأمام يمينًا، ويمينها للأمام يسارًا،
-       بينما أيدي أعلى الطاولة تبقى مستقيمة. */
+    /* أيدي الجانبين تميل قليلًا نحو الطاولة، وأيدي الأعلى تبقى أفقية. */
     const tilt = place[1] < 30 ? 0 : place[0] < 50 ? 8 : place[0] > 50 ? -8 : 0;
     /* زاوية Y توجّه المروحة نحو مركز الطاولة كي تبدو ممسوكة في فضاء ثلاثي
-       الأبعاد، لا ملصقة بشكل مسطح على السطح. الحافة الداخلية تقترب من المشاهد،
-       وهو ما يجعل أيدي الجانبين تبدو ملتفّة حول الطاولة. */
+       الأبعاد، لا ملصقة بشكل مسطح على السطح. */
     const faceY = Math.max(-24, Math.min(24, Math.round((place[0] - 50) * 0.8)));
+    const side = place[1] < 30 ? "top" : place[0] < 50 ? "left" : "right";
     const fanScale = 1 + (visible - 1) * step;
-    const mobileY = place[1] >= 50 ? 61 : 20;
-    /* على الشاشات المتوسطة القصيرة تكبر يد اللاعب، فنرفع أيدي الجانبين قليلًا
-       كي تبقى منفصلة عنها تمامًا. */
-    const mediumY = place[1] >= 50 ? 55 : place[1];
     const cards = Array.from({ length: visible }, (_, index) => {
       const offset = index - mid;
       return '<span class="opponent-card" style="--ci:' + index +
@@ -1022,12 +1011,11 @@
         "deg;--lift:" + (Math.abs(offset) * 0.04).toFixed(3) + '"></span>';
     }).join("");
     return (
-      '<div class="opponent-hand' + (!state.over && player.index === state.current ? " is-active" : "") +
-      '" aria-hidden="true" data-hand="' + player.index + '"' +
-      ' style="--hx:' + place[0] + '%;--hy:' + place[1] + '%;--hy-m:' + mobileY +
-      '%;--hy-md:' + mediumY + '%;--fan-w:' + (fanScale * 100).toFixed(1) +
-      '%;--fan-scale:' + fanScale.toFixed(3) +
-      ';--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
+      '<div class="opponent-hand is-' + side +
+      (!state.over && player.index === state.current ? " is-active" : "") +
+      '" aria-hidden="true" data-hand="' + player.index + '" data-side="' + side +
+      '" style="--fan-scale:' + fanScale.toFixed(3) +
+      ';--rx:20deg;--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
       '<span class="opponent-fan">' + cards + "</span></div>"
     );
   }
@@ -1039,7 +1027,6 @@
     const opponents = state.players.filter((item) => item.index !== hero);
     const total = opponents.length;
     const seats = opponents.map((item, slot) => seatHTML(item, slot, total)).join("");
-    const hands = opponents.map((item, slot) => opponentHandHTML(item, slot, total)).join("");
     const dirLabel = state.dir > 0 ? "مع عقارب الساعة" : "عكس عقارب الساعة";
     const dirIcon = state.dir > 0 ? "↻" : "↺";
     const dirClass = state.dir > 0 ? "is-cw" : "is-ccw";
@@ -1073,7 +1060,6 @@
       '<div class="uno-table-plane" aria-hidden="true">' +
       '<div class="uno-ring ' + dirClass + '" aria-hidden="true">' + arrows + "</div>" +
       "</div>" +
-      '<div class="uno-opponent-hands" aria-hidden="true">' + hands + "</div>" +
       '<div class="uno-center">' +
       '<div class="uno-turn-badge" role="status" aria-live="polite" style="--p:' + playerColor + '">' +
       '<span class="uno-core-kicker">' + kicker + "</span>" +
