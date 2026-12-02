@@ -161,13 +161,6 @@
     const list = state.count === 4 ? SEAT_POSITIONS_4 : SEAT_POSITIONS_6;
     return list[relativeSeat(index)] || "bottom";
   }
-  function trickTilt(position) {
-    if (position === "left" || position === "bottom-left") return -7;
-    if (position === "right" || position === "bottom-right") return 7;
-    if (position === "top-left") return -4;
-    if (position === "top-right") return 4;
-    return 0;
-  }
   function viewerPlayer() {
     const index = viewerIndex();
     return state && index >= 0 && state.players[index] ? state.players[index] : null;
@@ -1080,8 +1073,7 @@
         const position = seatPosition(entry.p);
         const isWinner = !live && entry.p === state.trickWinner;
         return (
-          '<div class="ko-trick-card at-' + position + (isWinner ? " is-winner" : "") +
-          '" style="--tilt:' + trickTilt(position) + 'deg">' +
+          '<div class="ko-trick-card at-' + position + (isWinner ? " is-winner" : "") + '">' +
           cardHTML(entry.card, { small: true }) +
           "<span>" + esc(owner ? owner.name : "—") + "</span>" +
           "</div>"
@@ -1135,8 +1127,9 @@
       '<div class="ko-stage seats-' + state.count + '">' +
       '<div class="ko-table-wrap">' +
       '<div class="ko-table">' +
-      '<div class="ko-felt">' + trickHTML() + "</div>" +
+      '<div class="ko-felt"></div>' +
       "</div>" +
+      trickHTML() +
       "</div>" +
       seatsHTML() +
       "</div>" +

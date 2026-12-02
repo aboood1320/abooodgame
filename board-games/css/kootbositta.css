@@ -190,8 +190,6 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   position: absolute;
   inset: 0;
   z-index: 1;
-  perspective: 1000px;
-  perspective-origin: 50% 42%;
   isolation: isolate;
 }
 .ko-stage::before {
@@ -211,7 +209,11 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   top: 48%;
   width: min(74%, 1180px, calc((100dvh - 320px) * 1.5));
   transform: translate(-50%, -50%);
-  transform-style: preserve-3d;
+  /* المنظور على الحاوية مباشرة: الطاولة وحدها تميل، وطبقة اللمة تبقى
+     مسطّحة فوقها بدل أن تتقاطع معها في فضاء ثلاثي الأبعاد. */
+  perspective: 1000px;
+  perspective-origin: 50% 50%;
+  transform-style: flat;
   z-index: 1;
 }
 
@@ -493,7 +495,7 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
 
 .ko-trick {
   position: absolute;
-  inset: 0;
+  inset: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -552,17 +554,22 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   padding: 0;
   border: 0;
   background: transparent;
-  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
-  transform-origin: 50% 60%;
+  transform: translate(-50%, -50%);
 }
-.ko-trick-card .ko-card {
-  --cw: clamp(46px, 4.7vw, 64px);
+/* بطاقات اللمة تعيش فوق الطاولة المائلة، لا داخلها، كي تبقى مستقيمة
+   ومسطّحة بنسبة أوراق اللعب الطبيعية دون أي ضغط أو تشويه ثلاثي الأبعاد. */
+.ko-trick-card .ko-card.is-small {
+  --cw: clamp(62px, 5.6vw, 80px);
+  width: var(--cw);
+  height: calc(var(--cw) * 1.43);
+  aspect-ratio: 1 / 1.43;
+  border-radius: calc(var(--cw) * 0.12);
   box-shadow:
     0 18px 26px -16px rgba(0, 0, 0, 0.95),
     0 2px 0 rgba(255, 255, 255, 0.16) inset;
 }
 .ko-trick-card > span {
-  max-width: 74px;
+  max-width: 92px;
   overflow: hidden;
   padding: 1px 6px;
   border-radius: 999px;
@@ -738,7 +745,18 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   pointer-events: none;
 }
 .ko-hand-dock > * { pointer-events: auto; }
-.ko-hand-dock .ko-notice { pointer-events: none; }
+.ko-hand-dock .ko-notice { pointer-events: none; transition: opacity 0.18s ease; }
+/* عند وجود بطاقات على الطاولة يكفي توهّج المقعد النشط وملصق الفائز،
+   فنخفي إشعار الدور بصريًا كي لا يزاحم البطاقات (يبقى لقارئات الشاشة). */
+.ko-layout:has(.ko-trick.is-live) .ko-notice,
+.ko-layout:has(.ko-trick.is-done) .ko-notice { opacity: 0; }
+.ko-hand-hint { transition: opacity 0.18s ease; }
+/* على الشاشات الضيقة تقترب اليد من صف اللمة السفلي، فنخفي شارة «دورك»
+   بصريًا أثناء وجود البطاقات كي لا تغطيها (تبقى الشارة متاحة عند الاتساع). */
+@media (max-width: 380px) {
+  .ko-layout:has(.ko-trick.is-live) .ko-hand-hint,
+  .ko-layout:has(.ko-trick.is-done) .ko-hand-hint { opacity: 0; }
+}
 
 /* لوحة المزايدة/الحكم الزجاجية: تظهر فوق اليد وتختفي في اللعب. */
 .ko-float-actions {
@@ -1119,6 +1137,15 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   .ko-trump-value { font-size: 0.74rem; }
 }
 
+/* في نطاق الأجهزة اللوحية يبقى مقعد الخصم العلوي أفقيًا كي لا يمتد
+   تحت بطاقة اللمة العلوية، بينما تظل بقية المقاعد عمودية مضغوطة. */
+@media (min-width: 701px) and (max-width: 980px) {
+  .ko-seat.pos-top {
+    flex-direction: row;
+    max-width: min(34vw, 260px);
+  }
+}
+
 @media (max-width: 700px) {
   .ko-layout { height: clamp(480px, calc(100dvh - 158px), 760px); }
   .ko-topbar { top: 6px; inset-inline: 6px; gap: 4px; }
@@ -1149,27 +1176,24 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   .ko-seat-fan .ko-fan-card { --cw: 23px; margin-left: -11px; }
   .ko-seat-index { width: 16px; height: 16px; top: -4px; left: -4px; font-size: 0.48rem; }
   .ko-seat-cards { min-width: 18px; height: 18px; right: -4px; bottom: -3px; font-size: 0.52rem; }
-  .ko-trick-card .ko-card { --cw: clamp(38px, 10.5vw, 50px); }
-  .ko-trick-card > span { max-width: 62px; font-size: 0.46rem; }
+  .ko-trick-card .ko-card.is-small { --cw: clamp(44px, 12vw, 56px); }
+  .ko-trick-card > span { max-width: 70px; font-size: 0.46rem; }
   .ko-trick-label { font-size: 0.5rem; padding: 1px 7px; }
   .ko-trick.is-live .ko-trick-label,
   .ko-trick.is-done .ko-trick-label { display: none; }
   .ko-trick.is-empty .ko-trick-label { font-size: 0.62rem; }
   .ko-trick.is-empty p { font-size: 0.56rem; max-width: 22ch; }
-  .ko-trick-card.at-bottom { top: 69%; }
-  .ko-trick-card.at-bottom-left { left: 35%; }
+  .ko-trick-card.at-bottom { top: 66%; }
+  .ko-trick-card.at-bottom-left { left: 35%; top: 66%; }
   .ko-trick-card.at-top-left { left: 35%; }
   .ko-trick-card.at-top-right { left: 65%; }
-  .ko-trick-card.at-bottom-right { left: 65%; }
+  .ko-trick-card.at-bottom-right { left: 65%; top: 66%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-left { left: 28%; top: 30%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-right { left: 72%; top: 30%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 28%; top: 69%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { left: 72%; top: 69%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 28%; top: 66%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { left: 72%; top: 66%; }
   .ko-trick-winner {
-    top: auto;
-    bottom: 0;
     padding: 1px 7px;
-    transform: translateX(-50%);
     font-size: 0.46rem;
   }
   .ko-notice { font-size: 0.54rem; margin-bottom: 4px; }
@@ -1209,11 +1233,11 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   .ko-table { aspect-ratio: 1.04 / 1; }
   .ko-trick-card > span:last-child { display: none; }
   .ko-trick-card.at-top { top: 31%; }
-  .ko-trick-card.at-bottom { top: 69%; }
+  .ko-trick-card.at-bottom { top: 66%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-left { top: 31%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-right { top: 31%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { top: 69%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { top: 69%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { top: 66%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { top: 66%; }
   .ko-hand { --cw: clamp(46px, 13.8vw, 58px); }
   .ko-float-actions.is-wait { padding: 6px 11px; }
   .ko-float-actions.is-wait p { font-size: 0.54rem; }
@@ -1257,13 +1281,14 @@ body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
   .ko-table { aspect-ratio: 1 / 1; padding: 9px; }
   .ko-felt { inset: 9px; }
   .ko-felt::after { font-size: clamp(64px, 22vw, 94px); }
-  .ko-trick-card .ko-card { --cw: clamp(30px, 9vw, 38px); }
+  .ko-trick { inset: 9px; }
+  .ko-trick-card .ko-card.is-small { --cw: clamp(38px, 11vw, 46px); }
   .ko-trick-card.at-top { top: 30%; }
-  .ko-trick-card.at-bottom { top: 70%; }
+  .ko-trick-card.at-bottom { top: 64%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-left { left: 27%; top: 30%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-right { left: 73%; top: 30%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 27%; top: 70%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { left: 73%; top: 70%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 27%; top: 64%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { left: 73%; top: 64%; }
   .ko-trick-winner { padding: 0 6px; font-size: 0.42rem; }
   .ko-notice { font-size: 0.5rem; }
   .ko-hand { --cw: clamp(44px, 13.4vw, 52px); }
