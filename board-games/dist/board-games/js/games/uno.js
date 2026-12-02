@@ -1007,7 +1007,7 @@
     const cards = Array.from({ length: visible }, (_, index) => {
       const offset = index - mid;
       return '<span class="opponent-card" style="--ci:' + index +
-        ";--mid:" + mid.toFixed(2) + ";--dx:" + (offset * step * 100).toFixed(2) + "%;--rot:" + (offset * turn).toFixed(1) +
+        ";--mid:" + mid.toFixed(2) + ";--dx:" + (offset * step * 100 * 0.12).toFixed(2) + "%;--rot:" + (offset * turn * 1.45).toFixed(1) +
         "deg;--lift:" + (Math.abs(offset) * 0.04).toFixed(3) + '"></span>';
     }).join("");
     return (
@@ -1015,7 +1015,7 @@
       (!state.over && player.index === state.current ? " is-active" : "") +
       '" aria-hidden="true" data-hand="' + player.index + '" data-side="' + side +
       '" style="--fan-scale:' + fanScale.toFixed(3) +
-      ';--rx:20deg;--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
+      ';--rx:-52deg;--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
       '<span class="opponent-fan">' + cards + "</span></div>"
     );
   }
