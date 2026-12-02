@@ -351,33 +351,27 @@ body.fullscreen-game .uno-stage {
   unicode-bidi: plaintext;
 }
 
-/* ---------------- أيدي الخصوم: مراوح كبيرة على سطح الطاولة ---------------- */
+/* ---------------- أيدي الخصوم: مراوح مرفوعة بجانب صور اللاعبين ---------------- */
 
-.uno-opponent-hands {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
+/* اليد الآن ابن مباشر لغلاف المقعد الموجود على محيط المسرح، لا داخل الطاولة.
+   تبدأ أسفل الصورة والاسم مباشرة فتبدو ممسوكة باليد، وتبقى الكومتان
+   المركزيتان وحدهما داخل دائرة الطاولة. */
 .opponent-hand {
   --oh-w: clamp(38px, 4.55vw, 60px);
   position: absolute;
-  left: var(--hx, 50%);
-  top: var(--hy, 50%);
+  top: calc(100% + 10px);
+  left: 50%;
   width: calc(var(--oh-w) * var(--fan-scale, 1));
   height: calc(var(--oh-w) * 1.46);
   direction: ltr;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   transform-origin: 50% 100%;
   perspective: 900px;
-  perspective-origin: 50% 38%;
+  perspective-origin: 50% 40%;
   transform-style: preserve-3d;
   animation: uno-hand-fade 0.45s ease both;
   animation-delay: var(--hand-delay, 0ms);
   pointer-events: none;
-  /* انعكاس لامع حقيقي للبطاقات الواقفة على سطح الطاولة. */
-  -webkit-box-reflect: below 3px linear-gradient(to bottom, transparent 38%, rgba(255, 255, 255, 0.17) 70%, rgba(255, 255, 255, 0.04) 90%, transparent);
 }
 
 /* المروحة نفسها تنهض في فضاء ثلاثي الأبعاد: rotateX تجعل الأوراق تميل للخلف
@@ -387,44 +381,11 @@ body.fullscreen-game .uno-stage {
   position: absolute;
   inset: 0;
   display: block;
-  transform: rotateX(var(--rx, 25deg)) rotateY(var(--ry, 0deg)) rotate(var(--tilt, 0deg));
+  transform: translateY(-10px) rotateX(var(--rx, 20deg)) rotateY(var(--ry, 0deg))
+    rotate(var(--tilt, 0deg)) scale(0.9);
   transform-origin: 50% 100%;
   transform-style: preserve-3d;
   will-change: transform;
-}
-
-/* انعكاس لامع خفيف تحت حافة الأوراق على القماش. */
-.opponent-hand::after {
-  content: "";
-  position: absolute;
-  bottom: -19%;
-  left: 50%;
-  z-index: 0;
-  width: 100%;
-  height: 52%;
-  border-radius: 10% 10% 48% 48% / 8% 8% 92% 92%;
-  background:
-    radial-gradient(58% 82% at 50% 0%, rgba(255, 238, 214, 0.2), transparent 72%),
-    linear-gradient(to bottom, rgba(224, 46, 72, 0.14), rgba(255, 220, 180, 0.05) 42%, transparent 80%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 8%, transparent 82%);
-  mask-image: linear-gradient(to bottom, #000 8%, transparent 82%);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-/* ظل تلامس ناعم يثبّت المروحة على الطاولة. */
-.opponent-hand::before {
-  content: "";
-  position: absolute;
-  bottom: -7%;
-  left: 50%;
-  z-index: 0;
-  width: 100%;
-  height: 22%;
-  border-radius: 50%;
-  background: radial-gradient(58% 100% at 50% 40%, rgba(18, 0, 5, 0.62), transparent 76%);
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .opponent-hand .opponent-card {
@@ -484,10 +445,6 @@ body.fullscreen-game .uno-stage {
   letter-spacing: -0.03em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   transform: rotate(-20deg);
-}
-
-.opponent-hand.is-active::before {
-  background: radial-gradient(58% 100% at 50% 40%, rgba(255, 188, 92, 0.34), rgba(22, 0, 6, 0.5) 58%, transparent 78%);
 }
 
 .opponent-hand.is-active .opponent-card {
@@ -1664,8 +1621,8 @@ body.fullscreen-game .uno-stage {
 }
 
 @keyframes uno-hand-fade {
-  from { opacity: 0; transform: translate(-50%, -46%); }
-  to { opacity: 1; transform: translate(-50%, -50%); }
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 @keyframes uno-seat-ring {
@@ -1769,7 +1726,7 @@ body.fullscreen-game .uno-stage {
   .uno-seat-count { min-width: 16px; height: 16px; right: -6px; bottom: auto; top: -5px; font-size: 0.48rem; }
   .opponent-hand {
     --oh-w: clamp(32px, 8.6vw, 40px);
-    top: var(--hy-m, var(--hy));
+    top: calc(100% + 6px);
   }
   .uno-stage .uno-seat { top: var(--sy-m, var(--sy)); }
   .uno-seat-uno { inset-block-start: -7px; inset-inline-end: -2px; padding: 1px 4px; font-size: 0.38rem; }
@@ -1845,7 +1802,6 @@ body.fullscreen-game .uno-stage {
   .game-mount.is-mono-mobile .uno-stage .uno-table {
     width: min(calc(100% - 8px), calc(100dvh - 368px), 740px);
   }
-  .opponent-hand { top: var(--hy-md, var(--hy)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
