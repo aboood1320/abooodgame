@@ -374,18 +374,34 @@ body.fullscreen-game .uno-stage {
   pointer-events: none;
 }
 
-/* المروحة نفسها تنهض في فضاء ثلاثي الأبعاد: rotateX تجعل الأوراق تميل للخلف
-   كأنها ممسوكة بيد لاعب، وrotateY توجّه كل يد نحو مركز الطاولة بدل أن تبقى
-   ملصقات مسطحة. المحور عند قاعدة الأوراق كي تبقى الحافة السفلية ثابتة. */
+/* المروحة تقف upright فوق الطاولة: سطح الطاولة نفسه مائل نحو +28deg، لذا
+   استخدام زاوية موجبة هنا يجعل الأوراق موازية للقماش وتبدو نائمة. الميل
+   السالب (--rx) يرفع الحافة العليا نحو الكاميرا فيبدو الدور كيد مرفوعة
+   فعلاً. rotateY يوجّه كل مروحة نحو مركز الطاولة، والمحور عند القاعدة. */
 .opponent-fan {
   position: absolute;
   inset: 0;
   display: block;
-  transform: translateY(-10px) rotateX(var(--rx, 20deg)) rotateY(var(--ry, 0deg))
-    rotate(var(--tilt, 0deg)) scale(0.9);
+  transform: translateY(-20px) rotateX(var(--rx, -52deg)) rotateY(var(--ry, 0deg))
+    rotate(var(--tilt, 0deg)) scale(0.93);
   transform-origin: 50% 100%;
   transform-style: preserve-3d;
   will-change: transform;
+}
+
+/* ظل ناعم تحت المروحة يفصلها عن القماش ويؤكد أنها مرفوعة في الهواء. */
+.opponent-hand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  width: 86%;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.18) 55%, transparent 75%);
+  filter: blur(5px);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .opponent-hand .opponent-card {
@@ -415,8 +431,10 @@ body.fullscreen-game .uno-stage {
     0 0 calc(var(--oh-w) * 0.18) calc(var(--oh-w) * -0.1) rgba(255, 210, 140, 0.45);
   transform: translateX(calc(-50% + var(--dx, 0%))) translateY(calc(var(--oh-w) * var(--lift, 0)))
     translateZ(calc(var(--ci, 0) * 1.1px)) rotate(var(--rot, 0deg))
-    rotateY(calc((var(--ci, 0) - var(--mid, 0)) * var(--wrap, 3.2deg)));
-  transform-origin: 50% 100%;
+    rotateY(calc((var(--ci, 0) - var(--mid, 0)) * 1.2deg));
+  /* المحور أسفل البطاقة بكثير، فتجتمع قيعان الأوراق عند نقطة القبض بينما
+     تتباعد قممها كالمروحة الحقيقية بدل أن تبدو صفًا مسطحًا على الطاولة. */
+  transform-origin: 50% 300%;
 }
 
 /* وجه البطاقة المقلوبة: بيضة حمراء وحدود بيضاء تجعلها تُقرأ كبطاقة أونو فورًا. */
