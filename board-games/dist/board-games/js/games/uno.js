@@ -17,6 +17,7 @@
   };
   const COLOR_KEYS = ["red", "yellow", "green", "blue"];
   const PCOLORS = ["#ef8074", "#5fa8f5", "#f2c75c", "#69cd8d", "#b98cd9", "#f0a35e"];
+  const UNO_PENALTY = 2;
 
   /* ------------------------------ البطاقات ------------------------------ */
 
@@ -72,6 +73,10 @@
   let apiRef = null;
   let state = null;
   let aiRunner = null;
+  let unoTimer = null;
+  let unoFlashTimer = null;
+  const UNO_GRACE_MS = 2800;
+  const UNO_FLASH_MS = 2600;
 
   function cur() {
     return state.players[state.current];
@@ -83,7 +88,7 @@
 
   function unoOption(key) {
     const opts = (apiRef && apiRef.options) || {};
-    const defaults = { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true };
+    const defaults = { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true, requireUnoCallout: true };
     if (Object.prototype.hasOwnProperty.call(opts, key)) return !!opts[key];
     return !!defaults[key];
   }
@@ -194,6 +199,10 @@
       state.players[playerIndex].hand.push(state.deck.shift());
       got += 1;
     }
+    if (got && state.players[playerIndex].hand.length > 1) {
+      if (Array.isArray(state.unoCalled)) state.unoCalled[playerIndex] = false;
+      if (state.unoPending && state.unoPending.player === playerIndex) state.unoPending = null;
+    }
     return got;
   }
 
@@ -214,18 +223,121 @@
 
   function setTurnNotice(extra) {
     const player = cur();
+    const pendingUno = state.unoPending && state.players[state.unoPending.player]
+      ? "أونو! على " + state.players[state.unoPending.player].name + " الضغط الآن وإلا سحب بطاقتين. "
+      : "";
     state.notice =
       (extra ? extra + ". " : "") +
+      pendingUno +
       (state.pendingDraw > 0
         ? "دور " + player.name + " — عليه سحب " + state.pendingDraw + " بطاقات: كدّس +2/+4 مماثلة أو اسحب العقوبة."
         : "دور " + player.name + " — العب بطاقة مطابقة أو اسحب بطاقة.");
     if (apiRef) apiRef.setStatus("دور " + AI.statusName(player));
   }
 
+  /* ------------------------------ إعلان أونو ------------------------------ */
+
+  function clearUnoTimers() {
+    if (unoTimer) { clearTimeout(unoTimer); unoTimer = null; }
+    if (unoFlashTimer) { clearTimeout(unoFlashTimer); unoFlashTimer = null; }
+  }
+
+  /** مهلة سماح قصيرة بعد الوصول لبطاقة واحدة قبل تطبيق عقوبة النسيان. */
+  function scheduleUnoPenalty() {
+    if (unoTimer) { clearTimeout(unoTimer); unoTimer = null; }
+    if (!state || !state.unoPending) return;
+    const playerIndex = state.unoPending.player;
+    unoTimer = setTimeout(() => {
+      unoTimer = null;
+      if (!state || !state.unoPending || state.unoPending.player !== playerIndex) return;
+      if (unoCalledFor(playerIndex)) { state.unoPending = null; return; }
+      if (resolveUnoPending()) render();
+    }, UNO_GRACE_MS);
+  }
+
+  function unoCalledFor(playerIndex) {
+    return !!(state && Array.isArray(state.unoCalled) && state.unoCalled[playerIndex]);
+  }
+
+  /** يزيل لافتة الإعلان بعد مدتها، سواء وُلدت محليًا أو وصلت من الشبكة. */
+  function scheduleUnoFlashClear(flashId) {
+    if (unoFlashTimer) clearTimeout(unoFlashTimer);
+    unoFlashTimer = setTimeout(() => {
+      unoFlashTimer = null;
+      if (!state || !state.unoFlash || state.unoFlash.id !== flashId) return;
+      state.unoFlash = null;
+      if (rootRef) render();
+    }, UNO_FLASH_MS);
+  }
+
+  /** حدث مرئي قصير لكل إعلان أو عقوبة؛ التكرار يُدار عبر المعرّف في العرض. */
+  function flashUno(playerIndex, kind) {
+    if (!state) return;
+    const player = state.players[playerIndex];
+    state.unoFlashSeq = (Number(state.unoFlashSeq) || 0) + 1;
+    const flashId = state.unoFlashSeq;
+    state.unoFlash = {
+      id: flashId,
+      player: playerIndex,
+      name: player ? player.name : "",
+      kind: kind || "call",
+    };
+    scheduleUnoFlashClear(flashId);
+  }
+
+  /** تسجيل إعلان «أونو» مع منع التكرار. automatic للكمبيوتر أو الوضع التلقائي. */
+  function declareUno(playerIndex, opts) {
+    const o = opts || {};
+    if (!state || state.over || state.phase === "roundover") return false;
+    const player = state.players[playerIndex];
+    if (!player || player.hand.length < 1 || player.hand.length > 2) return false;
+    if (player.isCpu && !o.automatic) return false;
+    state.unoCalled = Array.isArray(state.unoCalled) ? state.unoCalled : state.players.map(() => false);
+    state.unoCalled[playerIndex] = true;
+    if (state.unoPending && state.unoPending.player === playerIndex) {
+      state.unoPending = null;
+      if (unoTimer) { clearTimeout(unoTimer); unoTimer = null; }
+    }
+    const oneLeft = player.hand.length === 1;
+    flashUno(playerIndex, o.kind || (o.automatic ? "auto" : "call"));
+    state.notice = oneLeft
+      ? "أونو! " + player.name + " أعلن بقاء بطاقة واحدة."
+      : "أونو! " + player.name + " أعلن مسبقًا أنه سيبقى ببطاقة واحدة.";
+    if (apiRef) {
+      apiRef.log("🔥 <strong>" + U.escape(player.name) + "</strong> أعلن «أونو!» — " +
+        (oneLeft ? "بقيت بطاقة واحدة." : "استعد لإعلانها قبل بطاقته الأخيرة."), "good");
+    }
+    if (FX) FX.sound("point");
+    if (o.render !== false) render();
+    return true;
+  }
+
+  /** إن نسي اللاعب الإعلان قبل أن يتحرك اللاعب التالي، يسحب بطاقتين عقوبة. */
+  function resolveUnoPending() {
+    if (!state || !state.unoPending) return false;
+    if (unoTimer) { clearTimeout(unoTimer); unoTimer = null; }
+    const playerIndex = Number(state.unoPending.player);
+    const player = state.players[playerIndex];
+    state.unoPending = null;
+    if (!player || unoCalledFor(playerIndex) || player.hand.length !== 1) return false;
+    if (!unoOption("requireUnoCallout")) return false;
+    const got = drawInto(playerIndex, UNO_PENALTY);
+    state.unoCalled[playerIndex] = false;
+    flashUno(playerIndex, "penalty");
+    state.notice = "نسي " + player.name + " إعلان أونو! — سحب " + drawPhrase(got) + " كعقوبة.";
+    if (apiRef) {
+      apiRef.log("⚠️ <strong>" + U.escape(player.name) + "</strong> نسي إعلان «أونو!» فسحب " +
+        got + " بطاقات عقوبة.", "warn");
+    }
+    if (FX) FX.sound("error");
+    return true;
+  }
+
   /* ------------------------------ سير الدور ------------------------------ */
 
   function playCard(card, chosenColor) {
     if (!state || state.over) return false;
+    resolveUnoPending();
     const player = cur();
     const actual = player.hand.find((item) => item.id === card.id);
     if (!actual || !isPlayable(actual, state.current)) return false;
@@ -257,9 +369,21 @@
     }
 
     if (player.hand.length === 1) {
-      if (apiRef) apiRef.log("<strong>" + U.escape(player.name) + "</strong> أعلن «أونو!» — بقيت بطاقة واحدة.", "good");
-      BG.toast("أونو! بقيت بطاقة واحدة لـ" + player.name, "good");
-      if (FX) FX.sound("point");
+      const requireCall = unoOption("requireUnoCallout");
+      if (!requireCall) {
+        /* الوضع التلقائي: يظهر الاحتفال فورًا دون مطالبة اللاعب بالضغط. */
+        declareUno(state.current, { automatic: true, kind: "auto", render: false });
+      } else if (player.isCpu) {
+        /* الكمبيوتر لا ينسى الإعلان؛ البشر فقط يطالبون بالزر. */
+        declareUno(state.current, { automatic: true, kind: "auto", render: false });
+      } else if (!unoCalledFor(state.current)) {
+        state.unoPending = { player: state.current };
+        state.notice = "بقيت بطاقة واحدة لـ" + player.name + " — اضغط «أونو!» الآن وإلا سحب بطاقتين عقوبة.";
+        if (apiRef) {
+          apiRef.log("⚠️ <strong>" + U.escape(player.name) + "</strong> على بطاقة واحدة — يجب إعلان «أونو!» الآن.", "warn");
+        }
+        if (FX) FX.sound("point");
+      }
     }
 
     let skip = false;
@@ -321,6 +445,7 @@
     if (!keepPending) state.pendingDraw = 0;
     setTurnNotice(effect);
     render();
+    if (state.unoPending) scheduleUnoPenalty();
 
     if (FX) {
       FX.after(() => {
@@ -334,6 +459,7 @@
   /** تحدي بطاقة +4: النجاح يعاقب صاحب البطاقة، والفشل يكلّف المتحدّي 6 بطاقات. */
   function resolveChallenge(accept) {
     if (!state || state.over || state.phase !== "challenge" || !state.challenge) return;
+    resolveUnoPending();
     const challenge = state.challenge;
     const offender = state.players[challenge.offender];
     const target = state.players[challenge.target];
@@ -377,6 +503,7 @@
 
   function drawCard() {
     if (!state || state.over || state.phase !== "play") return;
+    resolveUnoPending();
     if (state.pendingDraw > 0) {
       const n = state.pendingDraw;
       state.pendingDraw = 0;
@@ -430,6 +557,7 @@
 
   function passTurn() {
     if (!state || state.over || state.phase !== "drawn") return;
+    resolveUnoPending();
     const player = cur();
     if (apiRef) apiRef.log("<strong>" + U.escape(player.name) + "</strong> أنهى دوره بعد السحب.", "");
     if (FX) FX.sound("pass");
@@ -535,6 +663,11 @@
     state.drawnCard = null;
     state.pendingDraw = 0;
     state.challenge = null;
+    clearUnoTimers();
+    state.unoCalled = state.players.map(() => false);
+    state.unoPending = null;
+    state.unoFlash = null;
+    state.unoFlashSeq = 0;
     state.phase = "play";
     state.current = startIndex;
     state.lastCard = first;
@@ -725,6 +858,8 @@
     if (!aiRunner) return;
     aiRunner.clear();
     if (!state || state.over) return;
+    /* نمنح اللاعب البشري مهلة إعلان «أونو» قبل أن يتحرك الكمبيوتر. */
+    if (state.unoPending && state.players[state.unoPending.player] && !state.players[state.unoPending.player].isCpu) return;
     const seat = cur();
     if (!AI.isCpu(seat)) return;
     if (!AI.autoAllowed(apiRef, seat)) return;
@@ -854,6 +989,7 @@
       "</span>" +
       '<span class="uno-seat-copy"><strong>' + U.escape(player.name) + "</strong>" +
       (score ? "<small>" + U.escape(score) + "</small>" : "") + "</span>" +
+      (active && !state.over ? '<b class="uno-seat-turn">▶ الدور الآن</b>' : "") +
       (uno ? '<b class="uno-seat-uno">أونو!</b>' : "") +
       "</div>"
     );
@@ -870,6 +1006,8 @@
     /* اليد تميل نحو مركز الطاولة: يسارها للأمام يمينًا، ويمينها للأمام يسارًا،
        بينما أيدي أعلى الطاولة تبقى مستقيمة. */
     const tilt = place[1] < 30 ? 0 : place[0] < 50 ? 6 : place[0] > 50 ? -6 : 0;
+    /* زاوية Y تقرّب المروحة من مركز الطاولة كي تبدو واقفة في فضاء ثلاثي الأبعاد. */
+    const faceY = place[1] < 30 ? 0 : place[0] < 50 ? 17 : place[0] > 50 ? -17 : 0;
     const fanScale = 1 + (visible - 1) * step;
     const mobileY = place[1] >= 50 ? 61 : 20;
     const mediumY = place[1] >= 50 ? 58 : place[1];
@@ -885,7 +1023,8 @@
       ' style="--hx:' + place[0] + '%;--hy:' + place[1] + '%;--hy-m:' + mobileY +
       '%;--hy-md:' + mediumY + '%;--fan-w:' + (fanScale * 100).toFixed(1) +
       '%;--fan-scale:' + fanScale.toFixed(3) +
-      ';--tilt:' + tilt + 'deg;--hand-delay:' + (slot * 55) + 'ms">' + cards + "</div>"
+      ';--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
+      '<span class="opponent-fan">' + cards + "</span></div>"
     );
   }
 
@@ -997,6 +1136,55 @@
     return "";
   }
 
+  /** زر «أونو!» يظهر عند بطاقتين (إعلان مسبق) أو عند بطاقة واحدة قبل انتهاء المهلة. */
+  function unoButtonVisible(player) {
+    if (!state || !player || state.over || state.phase === "roundover") return false;
+    if (!unoOption("requireUnoCallout") || player.isCpu) return false;
+    if (unoCalledFor(player.index)) return false;
+    if (player.hand.length < 1 || player.hand.length > 2) return false;
+    if (player.index === state.current && (state.phase === "play" || state.phase === "drawn")) return true;
+    return !!(state.unoPending && state.unoPending.player === player.index);
+  }
+
+  function unoCallHTML(player) {
+    if (!unoButtonVisible(player)) return "";
+    return (
+      '<div class="uno-call-row">' +
+      '<button type="button" class="uno-call-btn" data-act="call-uno" aria-label="أعلن أونو الآن — بقيت بطاقة واحدة">' +
+      '<span class="uno-call-word">أونو!</span>' +
+      '<span class="uno-call-en">UNO!</span>' +
+      "</button>" +
+      "</div>"
+    );
+  }
+
+  /** لافتة احتفال/عقوبة فوق مقعد صاحب الإعلان أو فوق يد اللاعب. */
+  function unoFlashHTML(docked) {
+    const flash = state && state.unoFlash;
+    if (!flash || !flash.name) return "";
+    const hero = heroIndex();
+    const isHero = flash.player === hero;
+    let x = 50;
+    let yStyle = "42%";
+    if (!isHero) {
+      const opponents = state.players.filter((item) => item.index !== hero);
+      const slot = opponents.findIndex((item) => item.index === flash.player);
+      const place = tableSpot(SEAT_SPOTS, Math.max(0, slot), opponents.length);
+      x = place[0];
+      yStyle = (place[1] < 20 ? place[1] + 17 : place[1] - 6) + "%";
+    }
+    const style = docked ? "" : "--fx-x:" + x + "%;--fx-y:" + yStyle + ";";
+    const penalty = flash.kind === "penalty";
+    return (
+      '<div class="uno-callout' + (penalty ? " is-penalty" : "") + (isHero ? " is-hero" : "") +
+      (docked ? " is-docked" : "") +
+      '" data-flash="' + flash.id + '" style="' + style + '" role="status" aria-live="assertive">' +
+      '<span class="uno-callout-word">' + (penalty ? "نسي أونو! 💥" : "أونو! 🔥") + "</span>" +
+      '<span class="uno-callout-name">' + U.escape(flash.name) + "</span>" +
+      "</div>"
+    );
+  }
+
   /** ارتفاع قوس المروحة (بمضاعفات عرض البطاقة) لضبط ارتفاع حاوية اليد. */
   function fanDrop(total) {
     return Math.min(((total - 1) / 2) * (total > 9 ? 0.075 : 0.12), 0.36);
@@ -1014,7 +1202,8 @@
       "--fan-y:calc(var(--cw) * " + lift.toFixed(3) + ");--z:" + (10 + index);
   }
 
-  function handHTML() {
+  function handHTML(flashHTML) {
+    const flash = flashHTML || "";
     const player = viewerPlayer();
     if (!player) {
       return (
@@ -1025,6 +1214,8 @@
     }
     const canHide = !!BG.prefs.hideSecrets && !isOnline();
     const revealed = !!state.handRevealed;
+    const myTurn = !state.over && player.index === state.current;
+    const turnBadge = myTurn ? '<b class="uno-hand-turn">▶ دورك الآن</b>' : "";
     const toggle = canHide
       ? '<button type="button" class="bg-btn small secret-toggle uno-secret-toggle" data-act="toggle-hand" aria-pressed="' +
         (revealed ? "true" : "false") + '"><span>' + (revealed ? "🙈 إخفاء" : "👁 إظهار") + "</span></button>"
@@ -1040,7 +1231,9 @@
       ).join("");
       return (
         '<div class="uno-hand-dock is-veiled">' +
-        '<div class="uno-hand-meta"><span>' + U.escape(player.name) + "</span><b>يدك مخفية</b>" + toggle + "</div>" +
+        flash +
+        '<div class="uno-hand-meta"><span>' + U.escape(player.name) + "</span><b>يدك مخفية</b>" + turnBadge + toggle + "</div>" +
+        unoCallHTML(player) +
         '<div class="uno-hand uno-hand-veiled" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')" aria-hidden="true">' + veil + "</div>" +
         '<p class="uno-hand-hint">أظهر يدك لتتمكن من اللعب أو السحب.</p>' +
         tools +
@@ -1051,6 +1244,7 @@
     if (!player.hand.length) {
       return (
         '<div class="uno-hand-dock">' +
+        flash +
         '<div class="uno-hand-meta"><b>لا بطاقات في يدك</b>' + toggle + "</div>" +
         tools +
         "</div>"
@@ -1090,7 +1284,9 @@
     }).join("");
     return (
       '<div class="uno-hand-dock">' +
-      '<div class="uno-hand-meta"><span>' + cardCountText(cards.length) + "</span>" + status + toggle + "</div>" +
+      flash +
+      '<div class="uno-hand-meta"><span>' + cardCountText(cards.length) + "</span>" + status + turnBadge + toggle + "</div>" +
+      unoCallHTML(player) +
       '<div class="uno-hand' + size + '" style="--fan-drop:calc(var(--fan-cw) * ' + maxDrop.toFixed(3) + ')">' + cardsHTML + "</div>" +
       '<p class="uno-hand-hint">البطاقات الباهتة غير مطابقة · البرّية تلعب دائمًا.</p>' +
       tools +
@@ -1187,10 +1383,12 @@
     stage.className = "uno-stage" + (state.over ? " is-over" : "");
     stage.style.setProperty("--uc", COLORS[state.color].hex);
     stage.style.setProperty("--pc", player ? player.color : PCOLORS[0]);
+    const heroFlash = state.unoFlash && state.unoFlash.player === heroIndex() ? unoFlashHTML(true) : "";
     stage.innerHTML =
       '<p class="uno-notice" role="status" aria-live="polite">' + U.escape(state.notice) + "</p>" +
       tableHTML() +
-      handHTML();
+      (heroFlash ? "" : unoFlashHTML()) +
+      handHTML(heroFlash);
     const snap = fxSnapshot();
     const jobs = planFlights(snap);
     rootRef.innerHTML = "";
@@ -1214,6 +1412,15 @@
     const act = action ? action.getAttribute("data-act") : "";
     if (act === "toggle-hand") {
       toggleHand();
+      return;
+    }
+    if (act === "call-uno") {
+      if (!state) return;
+      const caller = viewerPlayer();
+      if (!caller) return;
+      if (caller.index === state.current || (state.unoPending && state.unoPending.player === caller.index)) {
+        declareUno(caller.index, { kind: "call" });
+      }
       return;
     }
     if (state && !state.over && state.phase !== "roundover" && AI.isCpu(cur())) return;
@@ -1265,9 +1472,10 @@
 
     options: {
       hint: "خيارات قوانين إضافية. يمكن تخصيصها قبل بدء المباراة.",
-      defaults: { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true },
+      defaults: { drawUntilPlayable: false, stackDraw: false, challengeWild4: true, matchTo500: true, requireUnoCallout: true },
       fields: [
         { key: "matchTo500", label: "مباراة كاملة حتى 500 نقطة", type: "toggle", hint: "جولات متتالية حتى يبلغ أحد اللاعبين 500 نقطة، كما في القواعد الرسمية." },
+        { key: "requireUnoCallout", label: "قاعدة قول أونو / Require UNO Callout", type: "toggle", hint: "عند التفعيل يظهر زر «أونو!» عند بقاء بطاقتين أو بطاقة، ومن ينسى الإعلان يسحب بطاقتين عقوبة. عند التعطيل يُعلن أونو تلقائيًا للجميع." },
         { key: "challengeWild4", label: "السماح بتحدي بطاقة +4", type: "toggle", hint: "المستهدف يقرر التحدي أو القبول؛ النجاح يعاقب صاحب البطاقة." },
         { key: "drawUntilPlayable", label: "سحب حتى الحصول على بطاقة قابلة للعب", type: "toggle", hint: "قاعدة منزلية: السحب يستمر حتى تظهر بطاقة قابلة للعب." },
         { key: "stackDraw", label: "تكديس +2/+4", type: "toggle", hint: "قاعدة منزلية: السماح بتكديس +2 على +2 و+4 على +4." },
@@ -1278,6 +1486,7 @@
         if (options.challengeWild4 !== false) parts.push("تحدي +4");
         if (options.drawUntilPlayable) parts.push("سحب متكرر");
         if (options.stackDraw) parts.push("تكديس +2/+4");
+        if (options.requireUnoCallout !== false) parts.push("إعلان أونو يدوي");
         return parts.join(", ") || "القواعد القياسية";
       },
     },
@@ -1305,7 +1514,7 @@
         "<strong>برّية (★):</strong> تُلعب على أي بطاقة، ويختار لاعبها اللون الجديد من الألوان الأربعة. لا يمكن ردّها ببطاقة عادية.",
         "<strong>برّية +4:</strong> تُلعب على أي بطاقة، ويختار لاعبها اللون الجديد. يحق للاعب التالي أن يتحدى: إن كان صاحب البطاقة يملك لونًا مطابقًا للون السابق يسحب هو ٤ بطاقات، وإن فشل التحدي يسحب المتحدّي ٦ بطاقات (٤ + عقوبة ٢) ويخسر دوره. القبول يعني سحب ٤ بطاقات فقط وخسارة الدور.",
         "<strong>السحب:</strong> إن لم تملك بطاقة مطابقة، اسحب بطاقة واحدة. إن كانت قابلة للعب يمكنك لعبها فورًا، وإلا فأنهِ دورك. لا يُسمح بسحب أكثر من بطاقة في الدور نفسه.",
-        "<strong>أونو:</strong> عند بقاء بطاقة واحدة في يدك يجب أن تعلن «أونو!». في النسخة الرقمية يُعلن ذلك تلقائيًا ويظهر تنبيه للجميع.",
+        "<strong>أونو:</strong> عند بقاء بطاقتين يمكنك الإعلان مسبقًا، وعند وصولك لبطاقة واحدة اضغط زر «أونو!» قبل أن يلعب التالي. من ينسى الإعلان يسحب بطاقتين عقوبة عند تفعيل الخيار، وعند تعطيله يُعلن أونو تلقائيًا للجميع.",
         "<strong>نفاد كومة السحب:</strong> تُخلط البطاقات المكشوفة ما عدا البطاقة العليا لتشكيل كومة سحب جديدة، ثم يستمر اللعب.",
       ],
       winning: "يفوز أول لاعب يتخلّص من كل بطاقاته في الجولة. تُحسب نقاط الجولة للفائز من أيدي الخصوم: البطاقات الرقمية بقيمتها، وبطاقات تخطٍّ وعكس و+2 بعشرين نقطة لكل بطاقة، والبرّية والبرّية +4 بخمسين نقطة. تُلعب جولات متتالية حتى يبلغ أحد اللاعبين 500 نقطة (أو حتى نهاية الجولة الواحدة إذا عُطّل الخيار).",
@@ -1314,7 +1523,7 @@
         "لا تُراكم بطاقات +2 أو +4 افتراضيًا: كل بطاقة عقابية تُطبّق على اللاعب التالي فقط. التكديس قاعدة منزلية اختيارية.",
         "بطاقة +4 قابلة للتحدي افتراضيًا: يتحقق التحدي من وجود لون مطابق في يد صاحب البطاقة وقت لعبها.",
         "أول بطاقة مكشوفة تُطبَّق قواعدها الرسمية، بما فيها +2 والتخطي والعكس والبرّية، وتُعاد +4 إلى الكومة.",
-        "إعلان «أونو» تلقائي عند بقاء بطاقة واحدة؛ لا توجد عقوبة نسيان في اللعب المحلي.",
+        "إعلان «أونو» يدوي افتراضيًا عبر زر يظهر قرب اليد عند بطاقتين أو بطاقة واحدة، مع عقوبة سحب بطاقتين عند النسيان؛ يمكن تعطيل الخيار لجعله تلقائيًا.",
         "يد اللاعب الحالي مخفية حتى يضغط «إظهار»، وتُخفى تلقائيًا عند انتقال الدور.",
       ],
     },
@@ -1351,6 +1560,10 @@
         handRevealed: !BG.prefs.hideSecrets || isOnline(),
         pendingDraw: 0,
         challenge: null,
+        unoCalled: players.map(() => false),
+        unoPending: null,
+        unoFlash: null,
+        unoFlashSeq: 0,
         lastCard: null,
         notice: "",
         over: false,
@@ -1404,6 +1617,12 @@
           state.scores = Array.isArray(state.scores) ? state.scores : state.players.map(() => 0);
           state.deck = Array.isArray(state.deck) ? state.deck : [];
           state.discard = Array.isArray(state.discard) ? state.discard : [];
+          state.unoCalled = state.players.map((_, index) =>
+            !!(Array.isArray(state.unoCalled) && state.unoCalled[index]));
+          state.unoPending = state.unoPending && state.players[state.unoPending.player] ? state.unoPending : null;
+          state.unoFlash = state.unoFlash && state.players[state.unoFlash.player] ? state.unoFlash : null;
+          state.unoFlashSeq = Number(state.unoFlashSeq) || 0;
+          if (state.unoFlash) scheduleUnoFlashClear(state.unoFlash.id);
           render();
         },
         netSeat() {
@@ -1419,6 +1638,7 @@
         },
         destroy() {
           if (FX && FX.cancelFlights) FX.cancelFlights();
+          clearUnoTimers();
           lastSnap = null;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
