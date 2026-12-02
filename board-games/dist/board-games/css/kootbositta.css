@@ -1,190 +1,195 @@
 /* ==========================================================================
-   كوت بو ستة — طاولة الفريقين
-   طاولة ثلاثية الأبعاد، مقاعد على المحيط، مروحة يد بارزة، ولمة في المنتصف.
+   كوت بو ستة — ساحة مفتوحة بأسلوب أونو
+   طاولة ثلاثية الأبعاد تملأ الشاشة، شارات عائمة، مروحة يد سفلية بلا صندوق،
+   ولوحة مزايدة زجاجية تظهر فوق اليد أثناء المزايدة فقط.
    ========================================================================== */
 
+/* ------------------------------ الساحة ------------------------------ */
+
 .ko-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 336px;
-  gap: 14px;
-  align-items: start;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: clamp(540px, calc(100dvh - 196px), 980px);
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text, #f6f2e8);
+  isolation: isolate;
 }
 
-.ko-main {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* ملء الشاشة: المسرح يحسب ارتفاعه بنفسه، فتأخذ الساحة كامل المساحة. */
+body.fullscreen-game .ko-layout { height: 100%; }
+
+/* الساحة تمتد إلى حواف الشاشة فعليًا، متجاوزة حشوة التطبيق والمسرح. */
+body.game-mode .game-stage:has(.ko-layout) {
+  width: auto;
+  max-width: none;
+  margin-inline: calc(50% - 50vw);
+  padding: 0;
+  overflow: visible;
+}
+body.game-mode:has(.ko-layout) .bg-app { padding-bottom: 0; }
+#gameView[data-game="kootbositta"] #gameLogCard { display: none !important; }
+.game-mount.is-mobile-scaled:has(.ko-layout),
+body.fullscreen-game .game-mount.is-mobile-scaled:has(.ko-layout) {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+  overflow: visible;
+}
+.game-mount.is-mobile-scaled:has(.ko-layout) > .ko-layout {
   min-width: 0;
+  max-width: none;
 }
 
-/* ------------------------------ بطاقة المكتبة ------------------------------ */
-
-.card-koot .game-art {
+.ko-board.ko-arena {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background:
-    radial-gradient(115% 140% at 24% 8%, rgba(217, 119, 87, 0.32), transparent 62%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 12px),
-    linear-gradient(155deg, #2a1c16, #120c0a 78%);
+    radial-gradient(72% 62% at 50% 46%, rgba(217, 119, 87, 0.12), transparent 72%),
+    radial-gradient(110% 82% at 50% 112%, rgba(92, 18, 16, 0.34), transparent 68%);
+  box-shadow: none;
 }
-.card-koot .game-emblem .ic {
-  width: 54px;
-  height: 54px;
-  transform: rotate(-6deg);
+
+/* ------------------------------ شارات أعلى الساحة ------------------------------ */
+
+.ko-topbar {
+  position: absolute;
+  z-index: 30;
+  top: clamp(8px, 1.4vh, 16px);
+  inset-inline: clamp(8px, 1.2vw, 18px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(5px, 0.9vw, 12px);
+  direction: rtl;
+  pointer-events: none;
+}
+
+.ko-score-badge {
+  justify-self: start;
+  min-width: 0;
+  padding: 5px 11px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 235, 205, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(10, 6, 5, 0.22));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 26px -22px rgba(0, 0, 0, 0.9);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.ko-score-badge.team-b {
+  justify-self: end;
+  text-align: end;
+}
+.ko-score-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ko-score-badge.team-b .ko-score-main { flex-direction: row-reverse; }
+.ko-score-name {
+  overflow: hidden;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #d9bfa7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ko-score-value {
+  font-size: 1.36rem;
+  line-height: 1;
+  color: #fff5e8;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+}
+.ko-score-meta {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: rgba(230, 203, 180, 0.66);
+  font-size: 0.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ko-score-badge.is-bidding {
+  border-color: rgba(225, 180, 92, 0.44);
+  box-shadow: 0 0 24px -12px rgba(225, 180, 92, 0.75);
+}
+.ko-score-badge.is-bidding .ko-score-name { color: #ffe3ae; }
+
+.ko-trump-badge {
+  justify-self: center;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "label value"
+    "meta meta";
+  align-items: baseline;
+  gap: 0 7px;
+  min-width: 0;
+  padding: 5px 12px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 235, 205, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(10, 6, 5, 0.24));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 26px -22px rgba(0, 0, 0, 0.9);
+  text-align: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.ko-trump-label {
+  grid-area: label;
+  color: #c9a98e;
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.ko-trump-value {
+  grid-area: value;
+  overflow: hidden;
+  color: #f4e6d6;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ko-trump-meta {
+  grid-area: meta;
+  overflow: hidden;
+  color: rgba(230, 203, 180, 0.62);
+  font-size: 0.48rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ko-trump-sym {
+  font-size: 1rem;
+  line-height: 1;
+  vertical-align: -1px;
+}
+.ko-trump-sym.hearts,
+.ko-trump-sym.diamonds { color: #ff8f86; }
+.ko-trump-badge.has-trump {
+  border-color: rgba(225, 180, 92, 0.48);
+  background: linear-gradient(160deg, rgba(225, 180, 92, 0.16), rgba(20, 10, 6, 0.3));
+  box-shadow:
+    0 0 28px -14px rgba(225, 180, 92, 0.9),
+    0 12px 26px -22px rgba(0, 0, 0, 0.9);
 }
 
 /* ------------------------------ المسرح والطاولة ------------------------------ */
 
-.ko-board {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-  padding: 12px;
-  border-radius: 24px;
-  border: 1px solid rgba(246, 242, 232, 0.12);
-  background:
-    radial-gradient(90% 75% at 50% 0%, rgba(217, 119, 87, 0.16), transparent 68%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.011) 0 2px, transparent 2px 12px),
-    linear-gradient(160deg, #241a16, #0d0908 80%);
-  box-shadow:
-    0 40px 80px -46px rgba(0, 0, 0, 0.98),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.ko-hud {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ko-board-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 4px;
-}
-.ko-board-head .cg-kicker {
-  color: #f0d8bd;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-}
-.ko-board-meta {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(246, 242, 232, 0.1);
-  background: rgba(0, 0, 0, 0.28);
-  font-size: 0.62rem;
-  color: #cbb29b;
-}
-.ko-board-meta.has-trump {
-  border-color: rgba(225, 180, 92, 0.5);
-  background: rgba(225, 180, 92, 0.1);
-  color: #ffe3ae;
-  box-shadow: 0 0 20px -6px rgba(225, 180, 92, 0.55);
-}
-
-/* ------------------------------ لوحة الفرق ------------------------------ */
-
-.ko-teams {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
-  gap: 6px;
-}
-.ko-team {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name score"
-    "meta score";
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 1px;
-  min-width: 0;
-  padding: 6px 11px 6px 13px;
-  overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid rgba(246, 242, 232, 0.09);
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.18));
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-.ko-team::before {
-  content: "";
-  position: absolute;
-  inset-block: 7px;
-  inset-inline-start: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: rgba(229, 115, 115, 0.8);
-}
-/* الفريق ب مرآة للفريق أ: النتيجة قرب عدّاد الجولة والاسم عند الحافة. */
-.ko-team.team-b {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "score name"
-    "score meta";
-}
-.ko-team.team-b::before {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-  border-radius: 3px 0 0 3px;
-  background: rgba(100, 181, 246, 0.8);
-}
-.ko-team.team-b .ko-team-name,
-.ko-team.team-b .ko-team-meta { text-align: end; }
-.ko-team-name {
-  grid-area: name;
-  overflow: hidden;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ko-team-score {
-  grid-area: score;
-  font-size: 1.34rem;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
-}
-.ko-team-meta {
-  grid-area: meta;
-  overflow: hidden;
-  font-size: 0.52rem;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ko-team.is-bidding {
-  border-color: rgba(225, 180, 92, 0.55);
-  background: linear-gradient(150deg, rgba(225, 180, 92, 0.15), rgba(0, 0, 0, 0.2));
-  box-shadow: 0 0 26px -10px rgba(225, 180, 92, 0.65);
-}
-.ko-team.is-bidding .ko-team-name { color: #ffe3ae; }
-.ko-turn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  min-width: 66px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  border: 1px dashed rgba(246, 242, 232, 0.14);
-  background: rgba(0, 0, 0, 0.3);
-}
-.ko-turn > small { font-size: 0.52rem; color: var(--dim); }
-.ko-turn > b { font-size: 1.08rem; line-height: 1.1; color: var(--accent); }
-
-/* ------------------------------ مسرح الأبعاد الثلاثة ------------------------------ */
-
 .ko-stage {
-  position: relative;
-  width: 100%;
-  height: clamp(300px, calc(100dvh - 560px), 420px);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   perspective: 1000px;
   perspective-origin: 50% 42%;
   isolation: isolate;
@@ -192,10 +197,10 @@
 .ko-stage::before {
   content: "";
   position: absolute;
-  inset: 8% 10% 4%;
+  inset: 8% 8% 2%;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(217, 119, 87, 0.16), transparent 72%);
-  filter: blur(26px);
+  filter: blur(30px);
   pointer-events: none;
   z-index: 0;
 }
@@ -203,8 +208,8 @@
 .ko-table-wrap {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: min(64%, 520px);
+  top: 48%;
+  width: min(74%, 1180px, calc((100dvh - 320px) * 1.5));
   transform: translate(-50%, -50%);
   transform-style: preserve-3d;
   z-index: 1;
@@ -213,10 +218,10 @@
 .ko-table {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.42 / 1;
+  aspect-ratio: 1.5 / 1;
   padding: 14px;
   border-radius: 50% / 46%;
-  transform: rotateX(25deg);
+  transform: rotateX(24deg);
   transform-style: preserve-3d;
   background:
     radial-gradient(110% 80% at 50% 0%, rgba(255, 255, 255, 0.14), transparent 52%),
@@ -288,7 +293,7 @@
   align-items: center;
   gap: 7px;
   width: max-content;
-  max-width: 300px;
+  max-width: min(34vw, 320px);
   padding: 0;
   border: 0;
   background: transparent;
@@ -297,23 +302,18 @@
   pointer-events: auto;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.ko-seat.pos-bottom { left: 0; right: 0; bottom: 0; width: 58px; margin-inline: auto; }
-.ko-seat.pos-top { left: 0; right: 0; top: 0; margin-inline: auto; }
-.ko-seat.pos-left { left: 0; top: 48%; transform: translateY(-50%); }
-.ko-seat.pos-right { right: 0; top: 48%; transform: translateY(-50%); flex-direction: row-reverse; }
-.ko-seat.pos-bottom-left { left: 2%; bottom: 1%; }
-.ko-seat.pos-top-left { left: 2%; top: 1%; }
-.ko-seat.pos-top-right { right: 2%; top: 1%; flex-direction: row-reverse; }
-.ko-seat.pos-bottom-right { right: 2%; bottom: 1%; flex-direction: row-reverse; }
+.ko-seat.pos-bottom { left: 0; right: 0; bottom: 2%; width: max-content; margin-inline: auto; }
+.ko-seat.pos-top { left: 50%; top: clamp(58px, 8.5vh, 78px); transform: translateX(-50%); }
+.ko-seat.pos-left { left: max(1.2%, env(safe-area-inset-left, 0px)); top: 48%; transform: translateY(-50%); }
+.ko-seat.pos-right { right: max(1.2%, env(safe-area-inset-right, 0px)); top: 48%; transform: translateY(-50%); flex-direction: row-reverse; }
+.ko-seat.pos-bottom-left { left: 1.5%; bottom: 17%; }
+.ko-seat.pos-top-left { left: 1.5%; top: clamp(64px, 9vh, 84px); }
+.ko-seat.pos-top-right { right: 1.5%; top: clamp(64px, 9vh, 84px); flex-direction: row-reverse; }
+.ko-seat.pos-bottom-right { right: 1.5%; bottom: 17%; flex-direction: row-reverse; }
 
-/* مقعد اللاعب البشري: الصورة في المنتصف تمامًا والاسم يطفو بجانبها. */
-.ko-seat.pos-bottom .ko-seat-copy {
-  position: absolute;
-  left: calc(100% + 7px);
-  top: 50%;
-  max-width: 150px;
-  transform: translateY(-50%);
-}
+.ko-seat.pos-right .ko-seat-copy,
+.ko-seat.pos-top-right .ko-seat-copy,
+.ko-seat.pos-bottom-right .ko-seat-copy { text-align: end; }
 
 .ko-avatar-wrap {
   position: relative;
@@ -396,17 +396,17 @@
   z-index: 3;
 }
 
+/* أسماء اللاعبين عائمة بلا صندوق داكن. */
 .ko-seat-copy {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  max-width: 112px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: linear-gradient(150deg, rgba(22, 13, 11, 0.9), rgba(8, 4, 4, 0.72));
-  box-shadow: 0 10px 18px -14px rgba(0, 0, 0, 0.95);
+  max-width: 132px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   direction: rtl;
 }
 .ko-seat-copy strong {
@@ -415,26 +415,24 @@
   font-weight: 800;
   color: #f4e6d6;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.95),
+    0 0 3px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
 .ko-seat-copy small {
   overflow: hidden;
   font-size: 0.53rem;
-  color: #c9a98e;
+  color: #d8bda6;
   text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
   white-space: nowrap;
-}
-.ko-seat.is-active .ko-seat-copy {
-  border-color: rgba(255, 210, 122, 0.4);
-  background: linear-gradient(150deg, rgba(64, 42, 22, 0.92), rgba(16, 9, 7, 0.8));
 }
 .ko-seat.is-active .ko-seat-copy strong { color: #ffe4ad; }
 .ko-seat.is-passed { opacity: 0.56; }
-.ko-seat.is-bidder .ko-seat-copy { border-color: rgba(217, 119, 87, 0.45); }
-.ko-seat.is-mine .ko-seat-copy { outline: 1px dashed rgba(225, 180, 92, 0.35); outline-offset: -2px; }
+.ko-seat.is-bidder .ko-seat-copy strong { color: #ffc9a8; }
 
-/* ------------------------------ مروحة الخصم العمودية ------------------------------ */
+/* ------------------------------ مروحة الخصم ------------------------------ */
 
 .ko-seat-fan {
   position: relative;
@@ -442,7 +440,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 48px;
+  height: 50px;
   padding: 0 4px 2px;
   direction: ltr;
   perspective: 600px;
@@ -461,9 +459,9 @@
   transform: translateX(-50%);
 }
 .ko-seat-fan .ko-fan-card {
-  --cw: 32px;
+  --cw: 34px;
   flex: 0 0 auto;
-  margin-left: -13px;
+  margin-left: -14px;
   border-width: 1px;
   transform-origin: 50% 160%;
   transform:
@@ -558,7 +556,7 @@
   transform-origin: 50% 60%;
 }
 .ko-trick-card .ko-card {
-  --cw: clamp(42px, 4.2vw, 58px);
+  --cw: clamp(46px, 4.7vw, 64px);
   box-shadow:
     0 18px 26px -16px rgba(0, 0, 0, 0.95),
     0 2px 0 rgba(255, 255, 255, 0.16) inset;
@@ -611,20 +609,23 @@
   box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.9);
 }
 
-/* ------------------------------ شريط الحالة ------------------------------ */
+/* ------------------------------ شريط الحالة العائم ------------------------------ */
 
 .ko-notice {
-  margin: 0;
-  min-height: 18px;
-  padding: 7px 12px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  background: rgba(0, 0, 0, 0.26);
-  color: #d8c1ae;
-  font-size: 0.66rem;
+  margin: 0 0 5px;
+  max-width: min(92%, 760px);
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #e2c6ae;
+  font-size: 0.6rem;
   line-height: 1.5;
   text-align: center;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.95),
+    0 0 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  text-wrap: balance;
 }
 
 /* ------------------------------ الأوراق ------------------------------ */
@@ -706,9 +707,7 @@
     0 0 0 3px rgba(241, 205, 137, 0.12),
     0 0 0 5px rgba(0, 0, 0, 0.12);
 }
-.ko-card.is-playable {
-  cursor: pointer;
-}
+.ko-card.is-playable { cursor: pointer; }
 .ko-card.is-dim { filter: brightness(0.84) saturate(0.9); }
 .ko-card .wq-card-badge {
   position: absolute;
@@ -723,75 +722,204 @@
   z-index: 2;
 }
 
-/* ------------------------------ يد اللاعب البارزة ------------------------------ */
+/* ------------------------------ رصيف اليد السفلي ------------------------------ */
 
-.ko-hand-slot {
-  min-width: 0;
-}
-.ko-hand-slot .secret-panel {
-  overflow: visible;
-  border-radius: 20px;
-  border: 1px solid rgba(225, 180, 92, 0.24);
-  background:
-    radial-gradient(90% 120% at 50% 0%, rgba(217, 119, 87, 0.13), transparent 62%),
-    linear-gradient(160deg, rgba(51, 30, 24, 0.9), rgba(10, 6, 5, 0.94));
-  box-shadow:
-    0 28px 54px -34px rgba(0, 0, 0, 0.98),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.ko-hand-slot .secret-head {
-  padding: 5px 12px;
-  border-bottom-color: rgba(225, 180, 92, 0.14);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.12));
-}
-.ko-hand-slot .secret-title { font-size: 0.68rem; color: #f1d9be; }
-.ko-hand-slot .secret-owner { font-size: 0.58rem; }
-.ko-hand-slot .secret-body {
-  padding: 6px 12px 8px;
-  border-radius: 0 0 20px 20px;
-}
-.ko-hand-slot .secret-hint {
-  padding: 20px 14px;
-  font-size: 0.68rem;
-}
-
-.ko-hand {
-  --cw: clamp(54px, 5.9vw, 74px);
+.ko-hand-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 25;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 1100px);
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ko-hand-dock > * { pointer-events: auto; }
+.ko-hand-dock .ko-notice { pointer-events: none; }
+
+/* لوحة المزايدة/الحكم الزجاجية: تظهر فوق اليد وتختفي في اللعب. */
+.ko-float-actions {
+  width: min(92vw, 500px);
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 225, 180, 0.2);
+  background: linear-gradient(160deg, rgba(35, 21, 15, 0.66), rgba(10, 6, 5, 0.54));
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    0 24px 60px -32px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ko-float-actions.is-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: min(92vw, 440px);
+  padding: 7px 14px;
+  border-radius: 999px;
+}
+.ko-float-actions.is-wait p {
+  margin: 0;
+  overflow: hidden;
+  color: #d9bda6;
+  font-size: 0.6rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ko-wait-label {
+  flex: 0 0 auto;
+  color: #f0cfa0;
+  font-size: 0.55rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ko-action-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 7px;
+  color: #f0d2b6;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+.ko-action-title span {
+  overflow: hidden;
+  color: #c9a98e;
+  font-size: 0.52rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ko-bid-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.ko-bid-btn,
+.ko-pass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  flex-wrap: nowrap;
   gap: 0;
-  min-height: calc(var(--cw) * 1.43 + 42px);
-  padding: 12px 12px 0;
-  border: 0;
-  background: transparent;
+  min-height: 40px;
+  padding: 5px 2px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f6ede1;
+  line-height: 1.1;
+}
+.ko-bid-btn b,
+.ko-pass b { font-size: 0.86rem; }
+.ko-bid-btn small,
+.ko-pass small {
+  color: #c9a98e;
+  font-size: 0.44rem;
+}
+.ko-bid-btn:not(:disabled):hover,
+.ko-pass:hover {
+  border-color: rgba(217, 119, 87, 0.6);
+  background: rgba(217, 119, 87, 0.18);
+}
+.ko-bid-btn:disabled { opacity: 0.32; }
+.ko-bid-btn.is-boun:not(:disabled) {
+  border-color: rgba(225, 180, 92, 0.45);
+  color: #f4d79a;
+}
+.ko-pass {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.ko-suit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.ko-suit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 3px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f6ede1;
+  line-height: 1.1;
+}
+.ko-suit:hover {
+  border-color: rgba(225, 180, 92, 0.55);
+  background: rgba(225, 180, 92, 0.12);
+}
+.ko-suit-sym { font-size: 1.15rem; line-height: 1; }
+.ko-suit.hearts .ko-suit-sym,
+.ko-suit.diamonds .ko-suit-sym { color: #ef7f78; }
+.ko-suit b { font-size: 0.58rem; }
+.ko-suit small { color: #c9a98e; font-size: 0.44rem; }
+
+/* المروحة السفلية: أوراق مطلقة على قوس واسع، بلا صندوق أو عنوان. */
+.ko-hand {
+  --cw: clamp(58px, 8vw, 100px);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--cw) * 1.95 + 30px);
+  margin: 0;
+  padding: 0;
   direction: ltr;
   overflow: visible;
+  pointer-events: none;
+  isolation: isolate;
+}
+.ko-hand.is-active::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -8px;
+  height: 58%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 196, 96, 0.2), transparent 76%);
+  filter: blur(18px);
+  pointer-events: none;
+  z-index: -1;
 }
 .ko-hand-card {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  transform-origin: 50% 135%;
-  transform: translateY(calc(var(--cw) * var(--hy, 0))) rotate(var(--hr, 0deg));
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  display: block;
+  transform-origin: 50% 100%;
+  transform:
+    translateX(calc(-50% + (var(--i, 0) - var(--mid, 0)) * var(--fan-gap, 0.56) * var(--cw)))
+    translateY(var(--fan-y, 0px))
+    rotate(calc((var(--i, 0) - var(--mid, 0)) * var(--fan-step, 6deg)));
+  z-index: var(--z, 10);
   transition: transform 0.18s ease;
+  pointer-events: none;
 }
-.ko-hand-card + .ko-hand-card { margin-left: calc(var(--cw) * -0.48); }
+.ko-hand-card .ko-card { pointer-events: auto; }
 .ko-hand .ko-card {
+  --cw: inherit;
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
-.ko-hand-card:hover { z-index: 40 !important; }
-.ko-hand-card:focus-within { z-index: 40 !important; }
+.ko-hand-card:hover,
+.ko-hand-card:focus-within { z-index: 70 !important; }
 .ko-hand-card:hover .ko-card.is-playable,
 .ko-hand-card:focus-within .ko-card.is-playable {
-  transform: translateY(-22px) scale(1.055);
+  transform: translateY(-24px) scale(1.06);
   box-shadow:
     0 0 0 2px rgba(111, 207, 151, 0.72),
     0 28px 36px -18px rgba(0, 0, 0, 0.98);
-}
-.ko-hand-card:hover .ko-card.is-playable::after {
-  opacity: 1;
 }
 .ko-hand .ko-card.is-playable::after {
   content: "";
@@ -803,166 +931,94 @@
   pointer-events: none;
   transition: opacity 0.18s ease;
 }
+.ko-hand-card:hover .ko-card.is-playable::after { opacity: 1; }
 .ko-hand .ko-card.is-playable:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .ko-hand-hint {
-  margin: 3px 2px 2px;
-  color: var(--dim);
-  font-size: 0.6rem;
+  margin: 0 0 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #e8cdb5;
+  font-size: 0.58rem;
   text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
+.ko-hand-hint.is-turn {
+  background: linear-gradient(160deg, #ffe9ad, #f0a72f);
+  color: #351405;
+  font-weight: 900;
+  box-shadow:
+    0 0 16px rgba(255, 180, 60, 0.45),
+    0 6px 14px -8px rgba(0, 0, 0, 0.95);
+  animation: ko-turn-pill 2.2s ease-in-out infinite;
+}
+@keyframes ko-turn-pill {
+  0%, 100% { box-shadow: 0 0 12px rgba(255, 180, 60, 0.35), 0 6px 14px -8px rgba(0, 0, 0, 0.95); }
+  50% { box-shadow: 0 0 22px rgba(255, 180, 60, 0.65), 0 6px 14px -8px rgba(0, 0, 0, 0.95); }
+}
+
 .ko-empty {
-  margin: 0;
-  padding: 16px;
+  margin: 8px 0;
+  padding: 12px 16px;
   border-radius: 14px;
   border: 1px dashed rgba(246, 242, 232, 0.13);
+  background: rgba(0, 0, 0, 0.2);
   color: var(--dim);
   font-size: 0.7rem;
   text-align: center;
 }
 .ko-watch {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 13px;
-  border-radius: 14px;
-  border: 1px dashed rgba(246, 242, 232, 0.13);
-  background: rgba(0, 0, 0, 0.2);
-}
-.ko-watch b { font-size: 0.76rem; }
-.ko-watch span { font-size: 0.64rem; color: var(--dim); }
-
-/* ------------------------------ اللوحة الجانبية ------------------------------ */
-
-.ko-side { min-width: 0; }
-
-.ko-info .ko-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 0;
-}
-.ko-info .ko-facts > div {
-  display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  margin-bottom: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px dashed rgba(246, 242, 232, 0.16);
+  background: rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
-.ko-info .ko-facts > div:last-child { border-bottom: 0; padding-bottom: 0; }
-.ko-info dt { font-size: 0.6rem; color: var(--dim); }
-.ko-info dd {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-align: left;
-}
-
-.ko-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 11px 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(217, 119, 87, 0.3);
-  background:
-    radial-gradient(90% 120% at 50% 0%, rgba(217, 119, 87, 0.14), transparent 70%),
-    rgba(255, 255, 255, 0.028);
-}
-.ko-action-title {
-  margin: 0;
-  color: #efb9a0;
-  font-size: 0.66rem;
-  font-weight: 800;
-}
-.ko-bid-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
-.ko-bid-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 7px 2px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-}
-.ko-bid-btn b { font-size: 0.86rem; line-height: 1; }
-.ko-bid-btn small { font-size: 0.46rem; color: var(--dim); }
-.ko-bid-btn:not(:disabled):hover {
-  border-color: rgba(217, 119, 87, 0.6);
-  background: rgba(217, 119, 87, 0.18);
-}
-.ko-bid-btn:disabled { opacity: 0.32; }
-.ko-bid-btn.is-boun:not(:disabled) {
-  border-color: rgba(225, 180, 92, 0.45);
-  color: #f4d79a;
-}
-.ko-pass {
-  width: 100%;
-  justify-content: center;
-}
-
-.ko-suit-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.ko-suit {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 9px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-}
-.ko-suit:hover {
-  border-color: rgba(225, 180, 92, 0.55);
-  background: rgba(225, 180, 92, 0.12);
-}
-.ko-suit-sym { font-size: 1.15rem; line-height: 1; }
-.ko-suit.hearts .ko-suit-sym,
-.ko-suit.diamonds .ko-suit-sym { color: #ef7f78; }
-.ko-suit b { font-size: 0.68rem; }
-.ko-suit small { margin-inline-start: auto; font-size: 0.55rem; color: var(--dim); }
-
-.ko-wait { border-style: dashed; }
-.ko-wait p { margin: 0; font-size: 0.68rem; color: var(--muted); }
-.ko-wait.is-live { border-color: rgba(111, 207, 151, 0.4); }
-
-.ko-help p {
-  margin: 0;
-  color: var(--dim);
-  font-size: 0.62rem;
-  line-height: 1.7;
-}
+.ko-watch b { font-size: 0.72rem; }
+.ko-watch span { font-size: 0.6rem; color: var(--dim); }
 
 /* ------------------------------ نتيجة الجولة ------------------------------ */
 
 .ko-result {
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(246, 242, 232, 0.12);
-  background: rgba(255, 255, 255, 0.035);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 60;
+  width: min(92%, 460px);
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 235, 205, 0.16);
+  background: linear-gradient(160deg, rgba(30, 18, 13, 0.88), rgba(8, 5, 4, 0.92));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    0 30px 80px -40px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transform: translate(-50%, -50%);
 }
-.ko-result.is-good { border-color: rgba(111, 207, 151, 0.42); background: rgba(111, 207, 151, 0.09); }
-.ko-result.is-bad { border-color: rgba(239, 111, 104, 0.42); background: rgba(239, 111, 104, 0.09); }
+.ko-result.is-good { border-color: rgba(111, 207, 151, 0.42); }
+.ko-result.is-bad { border-color: rgba(239, 111, 104, 0.42); }
 .ko-result-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
+}
+.ko-result-head .cg-kicker {
+  color: #c9a98e;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
 }
 .ko-result-head b { font-size: 0.8rem; }
 .ko-result.is-good .ko-result-head b { color: var(--good); }
@@ -993,143 +1049,118 @@
 
 /* ------------------------------ الاستجابة ------------------------------ */
 
-@media (max-width: 1220px) {
-  /* على العروض الأضيق نكدّس مقاعد الجوانب عموديًا كي لا تدخل مروحة
-     الخصم في منطقة اللمة الوسطى، بينما يبقى المقعدان العلوي والسفلي
-     أفقيين كي لا تغطي مروحة المقعد العلوي ورقة اللمة. */
+@media (max-width: 1120px) {
+  .ko-table-wrap { width: min(78%, 1040px, calc((100dvh - 320px) * 1.5)); }
+}
+
+@media (max-width: 980px) {
+  /* رأس مضغوط لساحة كوت: أيقونات فقط كي تبقى الطاولة أكبر مساحة ممكنة. */
+  #gameView[data-game="kootbositta"] .game-toolbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  #gameView[data-game="kootbositta"] .game-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-inline-end: 0;
+    overflow: hidden;
+  }
+  #gameView[data-game="kootbositta"] .game-heading-text { min-width: 0; overflow: hidden; }
+  #gameView[data-game="kootbositta"] .game-heading h1 {
+    overflow: hidden;
+    font-size: 0.94rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #gameView[data-game="kootbositta"] .game-sub,
+  #gameView[data-game="kootbositta"] .game-status { display: none; }
+  #gameView[data-game="kootbositta"] .game-toolbar-actions {
+    width: auto;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-inline-start: 0;
+  }
+  #gameView[data-game="kootbositta"] .game-toolbar-actions .bg-btn,
+  #gameView[data-game="kootbositta"] #btnGameBack {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+  #gameView[data-game="kootbositta"] .game-toolbar-actions .bg-btn span,
+  #gameView[data-game="kootbositta"] #btnGameBack span { display: none; }
+
+  .ko-layout { height: clamp(500px, calc(100dvh - 170px), 860px); }
+  .ko-table-wrap { width: min(86%, 900px, calc((100dvh - 300px) * 1.5)); }
+  .ko-seat,
   .ko-seat.pos-left,
   .ko-seat.pos-right,
-  .ko-seat.pos-bottom-left,
   .ko-seat.pos-top-left,
   .ko-seat.pos-top-right,
+  .ko-seat.pos-bottom-left,
   .ko-seat.pos-bottom-right {
     flex-direction: column;
     gap: 3px;
     max-width: 108px;
   }
-  .ko-avatar-wrap { width: 48px; height: 48px; }
-  .ko-seat-copy { max-width: 104px; padding: 3px 7px; text-align: center; }
+  .ko-seat.pos-bottom { flex-direction: column; }
+  .ko-avatar-wrap { width: 46px; height: 46px; }
+  .ko-seat-copy { max-width: 104px; text-align: center; }
+  .ko-seat.pos-right .ko-seat-copy,
+  .ko-seat.pos-top-right .ko-seat-copy,
+  .ko-seat.pos-bottom-right .ko-seat-copy { text-align: center; }
   .ko-seat-copy strong { font-size: 0.64rem; }
-  .ko-seat-fan { height: 38px; }
-  .ko-seat-fan .ko-fan-card { --cw: 26px; margin-left: -12px; }
+  .ko-seat-fan { height: 40px; }
+  .ko-seat-fan .ko-fan-card { --cw: 27px; margin-left: -12px; }
+  .ko-score-value { font-size: 1.16rem; }
+  .ko-trump-value { font-size: 0.74rem; }
 }
 
-@media (max-width: 1120px) {
-  .ko-layout { grid-template-columns: minmax(0, 1fr) 300px; }
-}
-
-@media (max-width: 980px) {
-  .ko-layout { grid-template-columns: minmax(0, 1fr); }
-  .ko-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .ko-side > .ko-help { grid-column: 1 / -1; }
-  .ko-stage { height: clamp(310px, calc(100dvh - 550px), 410px); }
-}
-
-@media (max-width: 720px) {
-  .ko-board { padding: 11px; border-radius: 20px; }
-  .ko-teams { gap: 6px; }
-  .ko-team { padding: 6px 9px 6px 11px; }
-  .ko-team-score { font-size: 1.14rem; }
-  .ko-turn { min-width: 58px; padding: 4px 7px; }
-  .ko-stage { height: clamp(310px, 41vh, 370px); }
-  .ko-table-wrap { width: min(74%, 500px); }
-  .ko-seat-copy small { display: none; }
-  .ko-seat-copy { padding: 3px 6px; }
-  .ko-notice { font-size: 0.62rem; padding: 6px 9px; }
-  .ko-hand { --cw: clamp(50px, 12vw, 64px); }
-}
-
-@media (max-width: 560px) {
-  /* ترتيب الهاتف: الطاولة ← أزرار الدور ← اليد ← التفاصيل */
-  .ko-layout {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .ko-layout > .ko-main,
-  .ko-layout > .ko-side { display: contents; }
-  .ko-board { order: 1; }
-  .ko-actions,
-  .ko-wait { order: 2; }
-  .ko-hand-slot { order: 3; }
-  .ko-info { order: 4; }
-  .ko-result { order: 5; }
-  .ko-help { order: 6; }
-
-  .ko-board { padding: 9px; gap: 7px; border-radius: 18px; }
-  .ko-hud { gap: 6px; }
-  .ko-board-head { padding: 0 2px; }
-  .ko-board-head .cg-kicker { font-size: 0.62rem; }
-  .ko-board-meta { padding: 3px 8px; font-size: 0.56rem; }
-  .ko-team { padding: 5px 7px 5px 9px; border-radius: 11px; column-gap: 6px; }
-  .ko-team-name { font-size: 0.5rem; }
-  .ko-team-score { font-size: 1.05rem; }
-  .ko-team-meta { font-size: 0.48rem; }
-  .ko-turn { min-width: 50px; padding: 3px 6px; border-radius: 11px; }
-  .ko-turn > small { font-size: 0.46rem; }
-  .ko-turn > b { font-size: 0.92rem; }
-
-  .ko-stage { height: clamp(280px, 39vh, 340px); }
-  .ko-table-wrap { width: min(92%, 340px); }
-  .ko-table { padding: 10px; }
-  .ko-felt { inset: 10px; }
-  .ko-felt::after { font-size: clamp(74px, 24vw, 108px); }
-
-  .ko-seat,
-  .ko-seat.pos-left,
-  .ko-seat.pos-right,
-  .ko-seat.pos-top,
-  .ko-seat.pos-bottom,
-  .ko-seat.pos-bottom-left,
+@media (max-width: 700px) {
+  .ko-layout { height: clamp(480px, calc(100dvh - 158px), 760px); }
+  .ko-topbar { top: 6px; inset-inline: 6px; gap: 4px; }
+  .ko-score-badge { padding: 4px 8px 5px; border-radius: 12px; }
+  .ko-score-main { gap: 6px; }
+  .ko-score-name { font-size: 0.52rem; }
+  .ko-score-value { font-size: 1.04rem; }
+  .ko-score-meta { font-size: 0.44rem; }
+  .ko-trump-badge { padding: 4px 8px 5px; border-radius: 12px; gap: 0 5px; }
+  .ko-trump-label { font-size: 0.44rem; }
+  .ko-trump-value { font-size: 0.68rem; }
+  .ko-trump-meta { display: none; }
+  .ko-trump-sym { font-size: 0.9rem; }
+  .ko-table-wrap { top: 58%; width: min(90%, 480px, calc((100dvh - 300px) * 1.1)); }
+  .ko-table { aspect-ratio: 1.08 / 1; }
+  .ko-seat.pos-top { top: 17%; }
   .ko-seat.pos-top-left,
-  .ko-seat.pos-top-right,
-  .ko-seat.pos-bottom-right {
-    flex-direction: column;
-    gap: 2px;
-    max-width: 90px;
-  }
-  .ko-seat.pos-bottom { width: max-content; }
-  .ko-seat.pos-bottom .ko-seat-copy {
-    position: static;
-    left: auto;
-    top: auto;
-    max-width: 88px;
-    transform: none;
-  }
-  .ko-avatar-wrap { width: 42px; height: 42px; }
-  .ko-seat-copy { max-width: 88px; padding: 2px 5px; }
+  .ko-seat.pos-top-right { top: calc(17% + 2px); }
+  .ko-seat.pos-bottom-left,
+  .ko-seat.pos-bottom-right { bottom: 26%; }
+  .ko-seat.pos-left,
+  .ko-seat.pos-right { top: 50%; }
+  .ko-avatar-wrap { width: 40px; height: 40px; }
+  .ko-seat-copy { max-width: 92px; }
   .ko-seat-copy strong { font-size: 0.58rem; }
+  .ko-seat-copy small { font-size: 0.47rem; }
+  .ko-seat-fan { height: 34px; }
+  .ko-seat-fan .ko-fan-card { --cw: 23px; margin-left: -11px; }
   .ko-seat-index { width: 16px; height: 16px; top: -4px; left: -4px; font-size: 0.48rem; }
   .ko-seat-cards { min-width: 18px; height: 18px; right: -4px; bottom: -3px; font-size: 0.52rem; }
-  .ko-seat-fan { height: 31px; padding-bottom: 1px; }
-  .ko-seat-fan .ko-fan-card { --cw: 22px; margin-left: -11px; }
-  .ko-seat-fan::after { height: 7px; bottom: -2px; }
-  .ko-seat.pos-bottom { bottom: -9px; }
-  .ko-seat.pos-top { top: -1px; }
-
-  /* على الهاتف تزدحم المنطقة العلوية بمروحة المقعد، لذا نخفي شارة اللمة
-     أثناء اللعب ونُبقي شارة الفائز أسفل الطاولة. */
+  .ko-trick-card .ko-card { --cw: clamp(38px, 10.5vw, 50px); }
+  .ko-trick-card > span { max-width: 62px; font-size: 0.46rem; }
   .ko-trick-label { font-size: 0.5rem; padding: 1px 7px; }
   .ko-trick.is-live .ko-trick-label,
   .ko-trick.is-done .ko-trick-label { display: none; }
   .ko-trick.is-empty .ko-trick-label { font-size: 0.62rem; }
   .ko-trick.is-empty p { font-size: 0.56rem; max-width: 22ch; }
-  .ko-trick-card .ko-card { --cw: clamp(38px, 10.5vw, 48px); }
-  .ko-trick-card > span { max-width: 62px; font-size: 0.46rem; }
-  .ko-trick-card.at-left { left: 30%; }
-  .ko-trick-card.at-right { left: 70%; }
   .ko-trick-card.at-bottom { top: 69%; }
   .ko-trick-card.at-bottom-left { left: 35%; }
   .ko-trick-card.at-top-left { left: 35%; }
   .ko-trick-card.at-top-right { left: 65%; }
   .ko-trick-card.at-bottom-right { left: 65%; }
-  /* في وضع الستة لاعبين تكون أوراق الزوايا قريبة من المركز، لذا نوسّع
-     مسافاتها أفقيًا على الهاتف كي لا تتراكب. */
   .ko-stage.seats-6 .ko-trick-card.at-top-left { left: 28%; top: 30%; }
   .ko-stage.seats-6 .ko-trick-card.at-top-right { left: 72%; top: 30%; }
   .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 28%; top: 69%; }
@@ -1141,32 +1172,56 @@
     transform: translateX(-50%);
     font-size: 0.46rem;
   }
-
-  .ko-hand { --cw: clamp(46px, 13.5vw, 56px); padding: 12px 8px 2px; }
-  .ko-hand-slot .secret-head { padding: 5px 9px; }
-  .ko-hand-slot .secret-title { font-size: 0.62rem; }
-  .ko-hand-slot .secret-body { padding: 4px 8px 8px; }
-  .ko-hand-hint { font-size: 0.56rem; }
-
-  .ko-notice { font-size: 0.6rem; }
-
-  .ko-actions { padding: 8px 9px; gap: 7px; }
-  .ko-bid-btn { padding: 9px 2px; }
-  .ko-bid-btn b { font-size: 0.9rem; }
-  .ko-bid-btn small { display: none; }
-  .ko-pass { height: 38px; }
+  .ko-notice { font-size: 0.54rem; margin-bottom: 4px; }
+  .ko-hand { --cw: clamp(50px, 14.5vw, 72px); height: calc(var(--cw) * 1.95 + 26px); }
+  .ko-hand-card { top: 14px; }
+  .ko-float-actions { width: min(94vw, 430px); padding: 8px 9px; border-radius: 16px; }
+  .ko-action-title { margin-bottom: 6px; font-size: 0.6rem; }
+  .ko-bid-btn, .ko-pass { min-height: 36px; }
+  .ko-bid-btn small, .ko-pass small { display: none; }
+  .ko-suit { padding: 4px 2px; }
+  .ko-suit small { display: none; }
+  .ko-hand-hint { font-size: 0.54rem; }
+  .ko-result { padding: 12px 13px; border-radius: 18px; }
+  .ko-result-head b { font-size: 0.74rem; }
+  .ko-result p { font-size: 0.62rem; }
 }
 
-@media (max-width: 390px) {
+@media (max-width: 560px) {
+  .ko-score-meta { display: none; }
+  .ko-score-name { font-size: 0.5rem; }
+  .ko-score-value { font-size: 0.98rem; }
+  .ko-trump-label { display: none; }
+  .ko-trump-badge { grid-template-columns: auto; grid-template-areas: "value"; }
+  .ko-trump-value { font-size: 0.64rem; }
+  .ko-seat.pos-top { top: 17%; }
+  .ko-seat.pos-top-left,
+  .ko-seat.pos-top-right { top: calc(17% + 2px); }
+  .ko-seat.pos-bottom-left,
+  .ko-seat.pos-bottom-right { bottom: 26%; }
+  .ko-avatar-wrap { width: 36px; height: 36px; }
+  .ko-seat-copy { max-width: 84px; }
   .ko-seat-copy strong { font-size: 0.54rem; }
-  .ko-seat-fan .ko-fan-card { --cw: 21px; margin-left: -10px; }
-  .ko-hand { --cw: clamp(44px, 13.4vw, 52px); }
-  .ko-team-score { font-size: 1rem; }
+  .ko-seat-copy small { font-size: 0.44rem; }
+  .ko-seat-fan { height: 30px; }
+  .ko-seat-fan .ko-fan-card { --cw: 20px; margin-left: -10px; }
+  .ko-table-wrap { top: 58%; width: min(90%, 450px, calc((100dvh - 290px) * 1.06)); }
+  .ko-table { aspect-ratio: 1.04 / 1; }
+  .ko-trick-card > span:last-child { display: none; }
+  .ko-trick-card.at-top { top: 31%; }
+  .ko-trick-card.at-bottom { top: 69%; }
+  .ko-stage.seats-6 .ko-trick-card.at-top-left { top: 31%; }
+  .ko-stage.seats-6 .ko-trick-card.at-top-right { top: 31%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { top: 69%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { top: 69%; }
+  .ko-hand { --cw: clamp(46px, 13.8vw, 58px); }
+  .ko-float-actions.is-wait { padding: 6px 11px; }
+  .ko-float-actions.is-wait p { font-size: 0.54rem; }
+  .ko-wait-label { font-size: 0.5rem; }
+  .ko-suit b { font-size: 0.54rem; }
 }
 
-/* على أضيق الشاشات، أو على الشاشات القصيرة نسبيًا، نخفي نص زر الرجوع
-   ونضغطه كي لا يدفع شريط اللعبة خارج الإطار. القاعدة مقصورة على كوت
-   بو ستة حتى لا تمس بقية الألعاب. */
+/* على أضيق الشاشات، أو الشاشات القصيرة، نخفي نص زر الرجوع ونضغط الساحة. */
 @media (max-width: 380px), (max-width: 480px) and (max-height: 760px) {
   #gameView[data-game="kootbositta"] .game-toolbar #btnGameBack {
     width: 40px;
@@ -1175,44 +1230,63 @@
   }
   #gameView[data-game="kootbositta"] .game-toolbar #btnGameBack span { display: none; }
 
-  /* طاولة الهاتف الصغير: مساحة الورق ضيقة، لذا نصغّر المقاعد والمروحة
-     وننقل مقعدي الجانب في وضع الأربعة إلى الزوايا السفلية كي لا تدخل
-     الأسماء أو المراوح في منطقة اللمة. */
-  .ko-avatar-wrap { width: 36px; height: 36px; }
-  .ko-seat-copy { max-width: 82px; padding: 2px 5px; }
-  .ko-seat-copy strong { font-size: 0.52rem; }
-  .ko-seat-fan { height: 24px; margin-top: -1px; }
+  .ko-layout { height: max(410px, calc(100dvh - 150px)); }
+  .ko-topbar { top: 5px; inset-inline: 5px; gap: 3px; }
+  .ko-score-badge { padding: 3px 6px 4px; border-radius: 10px; }
+  .ko-score-name { font-size: 0.46rem; }
+  .ko-score-value { font-size: 0.92rem; }
+  .ko-trump-value { font-size: 0.6rem; }
+  .ko-trump-sym { font-size: 0.82rem; }
+
+  .ko-seat.pos-top { top: 17%; }
+  .ko-seat.pos-top-left,
+  .ko-seat.pos-top-right { top: calc(17% + 2px); }
+  .ko-seat.pos-bottom-left,
+  .ko-seat.pos-bottom-right { bottom: 26%; }
+  .ko-avatar-wrap { width: 32px; height: 32px; }
+  .ko-seat-copy { max-width: 78px; }
+  .ko-seat-copy strong { font-size: 0.48rem; }
+  .ko-seat-copy small { display: none; }
+  .ko-seat-fan { height: 26px; }
   .ko-seat-fan .ko-fan-card { --cw: 17px; margin-left: -8px; }
   .ko-seat-fan::after { height: 6px; bottom: -1px; }
+  .ko-seat-index { width: 14px; height: 14px; font-size: 0.42rem; }
+  .ko-seat-cards { min-width: 16px; height: 16px; font-size: 0.46rem; }
 
-  .ko-seat.pos-left {
-    left: 2%;
-    top: auto;
-    bottom: 1%;
-    transform: none;
-  }
-  .ko-seat.pos-right {
-    right: 2%;
-    top: auto;
-    bottom: 1%;
-    transform: none;
-  }
+  .ko-table-wrap { top: 58%; width: min(90%, 400px, calc((100dvh - 270px) * 1.02)); }
+  .ko-table { aspect-ratio: 1 / 1; padding: 9px; }
+  .ko-felt { inset: 9px; }
+  .ko-felt::after { font-size: clamp(64px, 22vw, 94px); }
+  .ko-trick-card .ko-card { --cw: clamp(30px, 9vw, 38px); }
+  .ko-trick-card.at-top { top: 30%; }
+  .ko-trick-card.at-bottom { top: 70%; }
+  .ko-stage.seats-6 .ko-trick-card.at-top-left { left: 27%; top: 30%; }
+  .ko-stage.seats-6 .ko-trick-card.at-top-right { left: 73%; top: 30%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { left: 27%; top: 70%; }
+  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { left: 73%; top: 70%; }
+  .ko-trick-winner { padding: 0 6px; font-size: 0.42rem; }
+  .ko-notice { font-size: 0.5rem; }
+  .ko-hand { --cw: clamp(44px, 13.4vw, 52px); }
+  .ko-hand-hint { font-size: 0.5rem; padding: 1px 8px; }
+  .ko-float-actions { padding: 7px 8px; }
+  .ko-bid-grid, .ko-suit-grid { gap: 3px; }
+  .ko-bid-btn, .ko-pass { min-height: 32px; padding: 3px 1px; }
+  .ko-bid-btn b, .ko-pass b { font-size: 0.78rem; }
+  .ko-result { padding: 10px; border-radius: 16px; }
+  .ko-result-head { margin-bottom: 4px; }
+  .ko-result p { font-size: 0.58rem; margin-bottom: 6px; }
+  .ko-result-scores { gap: 5px; margin-bottom: 7px; }
+}
 
-  /* أوراق اللمة أصغر وبلا أسماء تحتها: الأسماء حول الطاولة تكفي، والمساحة
-     لا تحتمل شريط اسم إضافيًا فوق كل ورقة. */
-  .ko-trick-card .ko-card { --cw: clamp(30px, 9vw, 36px); }
-  .ko-trick-card > span:last-child { display: none; }
-  .ko-trick-card.at-top { top: 31%; }
-  .ko-trick-card.at-bottom { top: 69%; }
-  .ko-stage.seats-6 .ko-trick-card.at-top-left { top: 31%; }
-  .ko-stage.seats-6 .ko-trick-card.at-top-right { top: 31%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-left { top: 69%; }
-  .ko-stage.seats-6 .ko-trick-card.at-bottom-right { top: 69%; }
-
-  .ko-trick-winner {
-    padding: 0 6px;
-    font-size: 0.42rem;
+/* في ستة لاعبين على الشاشات الضيقة، تصبح لوحة المزايدة لوحة مفاتيح صغيرة
+   تتسع بين مقعدي الأسفل بدل أن تغطيهما. */
+@media (max-width: 600px) {
+  .ko-layout.seats-6 .ko-float-actions.is-bidding,
+  .ko-layout.seats-6 .ko-float-actions.is-trump {
+    width: min(58vw, 300px);
   }
+  .ko-layout.seats-6 .ko-bid-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ko-layout.seats-6 .ko-suit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1221,8 +1295,10 @@
   .ko-seat,
   .ko-seat-avatar,
   .ko-trick-card,
-  .ko-team { transition: none; }
-  .ko-seat.is-active .ko-seat-ring { animation: none; }
+  .ko-score-badge,
+  .ko-trump-badge { transition: none; }
+  .ko-seat.is-active .ko-seat-ring,
+  .ko-hand-hint.is-turn { animation: none; }
   .ko-hand-card:hover .ko-card.is-playable,
   .ko-hand-card:focus-within .ko-card.is-playable { transform: none; }
 }

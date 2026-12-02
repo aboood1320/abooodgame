@@ -188,14 +188,6 @@
     if (!isOnline()) return true;
     return !!(apiRef && apiRef.net && apiRef.net.isHost);
   }
-  function handOpen() {
-    if (!state) return false;
-    if (!BG.prefs.hideSecrets) return true;
-    if (state.handRevealed) return true;
-    const index = viewerIndex();
-    return index >= 0 && index === activeSeat();
-  }
-
   /* ------------------------------ بناء الأوراق ------------------------------ */
 
   function buildDeck(count) {
@@ -956,6 +948,16 @@
     });
   }
 
+  function handFanStyle(index, total) {
+    const mid = (total - 1) / 2;
+    const step = total > 1 ? Math.min(9.4, 52 / (total - 1)) : 0;
+    const gap = total > 9 ? 0.46 : total > 7 ? 0.56 : 0.64;
+    const lift = Math.min(Math.abs(index - mid) * (total > 9 ? 0.075 : 0.12), 0.4);
+    return "--i:" + index + ";--mid:" + mid.toFixed(2) + ";" +
+      "--fan-step:" + step.toFixed(2) + "deg;--fan-gap:" + gap.toFixed(3) + ";" +
+      "--fan-y:calc(var(--cw) * " + lift.toFixed(3) + ");--z:" + (10 + index);
+  }
+
   function handHTML(player) {
     if (!player) return "";
     if (!player.hand.length) {
@@ -963,16 +965,9 @@
     }
     const acting = canAct() && player.index === activeSeat();
     const ordered = sortHand(player.hand);
-    const mid = (ordered.length - 1) / 2;
-    const step = ordered.length >= 8 ? 3.3 : 4.1;
     const cards = ordered.map((card, index) => {
       const legal = acting && isLegal(player, card);
-      const offset = index - mid;
-      const style =
-        "--hr:" + (offset * step).toFixed(2) + "deg;" +
-        "--hy:" + (Math.abs(offset) * 0.038).toFixed(3) + ";" +
-        "z-index:" + (20 - Math.round(Math.abs(offset)));
-      return '<span class="ko-hand-card" style="' + style + '">' +
+      return '<span class="ko-hand-card" style="' + handFanStyle(index, ordered.length) + '">' +
         cardHTML(card, {
           interactive: legal,
           playable: legal,
@@ -981,15 +976,15 @@
         }) +
         "</span>";
     });
-    const hint = acting
-      ? mustFollowHint(player)
-        ? "يجب اتباع النوع المطلوب أو لعب جوكر."
-        : "اختر ورقة للعب."
-      : isOnline()
-        ? "يدك سرّية — تُعرض لك وحدك."
-        : "";
-    return '<div class="ko-hand">' + cards.join("") + "</div>" +
-      (hint ? '<p class="ko-hand-hint">' + esc(hint) + "</p>" : "");
+    const hint = acting && state.phase === "play"
+      ? '<p class="ko-hand-hint is-turn">' +
+        (mustFollowHint(player)
+          ? "دورك — اتبع النوع " + SUITS[state.ledSuit].sym + " أو العب جوكر."
+          : "دورك — اختر ورقة من يدك.") +
+        "</p>"
+      : "";
+    return hint + '<div class="ko-hand' + (acting ? " is-active" : "") +
+      (ordered.length > 7 ? " is-tight" : "") + '">' + cards.join("") + "</div>";
   }
 
   function seatHTML(player) {
@@ -1008,6 +1003,8 @@
     if (player.bid) tags.push("طلب " + ar(player.bid));
     else if (player.passed) tags.push("طاف");
     const anchorSeat = relativeSeat(player.index) === 0;
+    /* مقعد اللاعب صاحب الشاشة لا يُرسم: يده المفتوحة في الأسفل هي حضوره. */
+    if (anchorSeat && viewerIndex() >= 0) return "";
     const fanCount = anchorSeat ? 0 : Math.min(player.hand.length, state.count === 4 ? 5 : 4);
     let fan = "";
     if (fanCount) {
@@ -1096,44 +1093,45 @@
     );
   }
 
-  function teamsHTML() {
+  function scoreBadgeHTML(team) {
     const bidder = state.bidder >= 0 ? state.players[state.bidder] : null;
-    const bidTeam = bidder ? bidder.team : -1;
-    const cards = state.scores.map((score, team) => {
-      const bidding = team === bidTeam;
-      return (
-        '<div class="ko-team team-' + (team === 0 ? "a" : "b") + (bidding ? " is-bidding" : "") + '">' +
-        '<span class="ko-team-name">' + teamLabel(team) + "</span>" +
-        '<b class="ko-team-score">' + ar(score) + "</b>" +
-        '<small class="ko-team-meta">اللمات: ' + ar(state.tricksWon[team]) + (bidding ? " · يطلب " + ar(state.bid) : "") + "</small>" +
-        "</div>"
-      );
-    });
-    /* ترتيب RTL: الفريق أ يمينًا، عدّاد الجولة في المنتصف، الفريق ب يسارًا. */
+    const bidding = !!bidder && bidder.team === team;
     return (
-      '<div class="ko-teams">' +
-      cards.slice(0, 1).join("") +
-      '<div class="ko-turn">' +
-      '<small>الجولة</small><b>' + ar(state.round) + "</b><small>هدف " + ar(state.target) + "</small>" +
+      '<div class="ko-score-badge team-' + (team === 0 ? "a" : "b") + (bidding ? " is-bidding" : "") + '">' +
+      '<div class="ko-score-main">' +
+      '<span class="ko-score-name">' + teamLabel(team) + "</span>" +
+      '<b class="ko-score-value">' + ar(state.scores[team]) + "</b>" +
       "</div>" +
-      cards.slice(1).join("") +
+      '<small class="ko-score-meta">لمات ' + ar(state.tricksWon[team]) +
+      (bidding ? " · طلب " + ar(state.bid) : "") + "</small>" +
+      "</div>"
+    );
+  }
+
+  function topbarHTML() {
+    const trump = state.trump ? SUITS[state.trump] : null;
+    return (
+      '<div class="ko-topbar">' +
+      scoreBadgeHTML(0) +
+      '<div class="ko-trump-badge' + (trump ? " has-trump" : "") + '">' +
+      '<span class="ko-trump-label">الحكم</span>' +
+      '<b class="ko-trump-value">' +
+      (trump
+        ? '<span class="ko-trump-sym ' + state.trump + '">' + trump.sym + "</span> " + esc(trump.name)
+        : "لم يُعلن") +
+      "</b>" +
+      '<small class="ko-trump-meta">الجولة ' + ar(state.round) + " · هدف " + ar(state.target) + "</small>" +
+      "</div>" +
+      scoreBadgeHTML(1) +
       "</div>"
     );
   }
 
   function boardHTML() {
-    const trump = state.trump ? SUITS[state.trump] : null;
+    const viewer = viewerPlayer();
     return (
       '<section class="ko-board ko-arena">' +
-      '<div class="ko-hud">' +
-      '<div class="ko-board-head">' +
-      '<span class="cg-kicker">🃏 كوت بو ' + (state.count === 4 ? "أربعة" : "ستة") + "</span>" +
-      '<span class="ko-board-meta' + (trump ? " has-trump" : "") + '">' +
-      (trump ? "الحكم " + trump.sym + " " + esc(trump.name) : "لم يُعلن الحكم بعد") +
-      "</span>" +
-      "</div>" +
-      teamsHTML() +
-      "</div>" +
+      topbarHTML() +
       '<div class="ko-stage seats-' + state.count + '">' +
       '<div class="ko-table-wrap">' +
       '<div class="ko-table">' +
@@ -1142,28 +1140,13 @@
       "</div>" +
       seatsHTML() +
       "</div>" +
-      '<p class="ko-notice">' + esc(state.notice) + "</p>" +
+      '<div class="ko-hand-dock">' +
+      '<p class="ko-notice" aria-live="polite">' + esc(state.notice) + "</p>" +
+      actionHTML() +
+      (viewer ? handHTML(viewer) : watchHTML()) +
+      "</div>" +
+      resultHTML() +
       "</section>"
-    );
-  }
-
-  function infoHTML() {
-    const bidder = state.bidder >= 0 ? state.players[state.bidder] : null;
-    const bidTeam = bidder ? bidder.team : -1;
-    const need = bidder ? Math.max(0, state.bid - state.tricksWon[bidTeam]) : 0;
-    const trump = state.trump ? SUITS[state.trump] : null;
-    return (
-      '<div class="cg-panel ko-info">' +
-      '<div class="cg-side-head"><span class="cg-kicker">بيانات الجولة</span>' +
-      '<span class="cg-count">' + ar(state.count) + " لاعبين</span></div>" +
-      '<dl class="ko-facts">' +
-      "<div><dt>الموزّع</dt><dd>" + esc(state.players[state.dealer].name) + "</dd></div>" +
-      "<div><dt>الطالب</dt><dd>" + (bidder ? esc(bidder.name) : "—") + "</dd></div>" +
-      "<div><dt>الطلب</dt><dd>" + (bidder ? ar(state.bid) + " · " + bidName(state.bid) + (state.forced ? " (ملزوم)" : "") : "—") + "</dd></div>" +
-      "<div><dt>الحكم</dt><dd>" + (trump ? trump.sym + " " + esc(trump.name) : "—") + "</dd></div>" +
-      "<div><dt>المتبقي</dt><dd>" + (bidder ? ar(need) + " لمة" : "—") + "</dd></div>" +
-      "</dl>" +
-      "</div>"
     );
   }
 
@@ -1178,19 +1161,20 @@
       );
     }).join("");
     return (
-      '<div class="ko-actions">' +
+      '<div class="ko-float-actions is-bidding">' +
       '<p class="ko-action-title">اختر طلبك' +
-      (state.bid ? " (الأعلى الحالي " + ar(state.bid) + ")" : "") + "</p>" +
-      '<div class="ko-bid-grid">' + buttons + "</div>" +
-      '<button type="button" class="bg-btn ko-pass" data-ko-pass="1">طاف</button>' +
-      "</div>"
+      (state.bid ? ' <span>الأعلى الحالي ' + ar(state.bid) + "</span>" : "") + "</p>" +
+      '<div class="ko-bid-grid">' + buttons +
+      '<button type="button" class="bg-btn ko-pass" data-ko-pass="1">' +
+      "<b>طاف</b><small>تمرير</small></button>" +
+      "</div></div>"
     );
   }
 
   function trumpButtonsHTML() {
     const bidder = state.players[state.bidder];
     return (
-      '<div class="ko-actions">' +
+      '<div class="ko-float-actions is-trump">' +
       '<p class="ko-action-title">' + esc(bidder.name) + " يختار الحكم</p>" +
       '<div class="ko-suit-grid">' +
       SUIT_KEYS.map((key) => {
@@ -1210,24 +1194,13 @@
   function actionHTML() {
     if (state.phase === "bidding") {
       if (canAct()) return bidButtonsHTML();
-      return '<div class="cg-panel ko-wait"><span class="cg-kicker">المزايدة</span><p>بانتظار طلب <b>' +
-        esc(state.players[state.current].name) + "</b>…</p></div>";
+      return '<div class="ko-float-actions is-wait"><span class="ko-wait-label">المزايدة</span>' +
+        "<p>بانتظار طلب <b>" + esc(state.players[state.current].name) + "</b>…</p></div>";
     }
     if (state.phase === "trump") {
       if (canAct()) return trumpButtonsHTML();
-      return '<div class="cg-panel ko-wait"><span class="cg-kicker">إعلان الحكم</span><p>بانتظار <b>' +
-        esc(state.players[state.bidder].name) + "</b> ليختار الحكم…</p></div>";
-    }
-    if (state.phase === "play") {
-      if (canAct()) {
-        const player = state.players[activeSeat()];
-        return '<div class="cg-panel ko-wait is-live"><span class="cg-kicker">دورك</span><p>' +
-          (mustFollowHint(player) ? "اتبع النوع " + SUITS[state.ledSuit].sym + " أو العب جوكر." : "اختر ورقة من يدك للعب.") +
-          "</p></div>";
-      }
-      const current = state.current >= 0 ? state.players[state.current] : null;
-      return '<div class="cg-panel ko-wait"><span class="cg-kicker">اللعب</span><p>' +
-        (current ? "بانتظار <b>" + esc(current.name) + "</b>…" : "…") + "</p></div>";
+      return '<div class="ko-float-actions is-wait"><span class="ko-wait-label">إعلان الحكم</span>' +
+        "<p>بانتظار <b>" + esc(state.players[state.bidder].name) + "</b> ليختار الحكم…</p></div>";
     }
     return "";
   }
@@ -1263,16 +1236,8 @@
     );
   }
 
-  function sideHTML() {
-    return infoHTML() + actionHTML() + resultHTML() +
-      '<div class="cg-panel ko-help"><span class="cg-kicker">تذكير</span>' +
-      "<p>ترتيب القوة: الجيكر الأحمر ← الميكر الأسود ← آص الحكم ← باقي أوراق الحكم ← الأوراق الرائدة. لا تبدأ بالجوكر إلا بعد نزول J/Q/K/A من الحكم، أو عند طلب ٨ (الأحمر فقط) أو ٩ (الجوكران). في نسخة الستة فريقان من ثلاثة لاعبين؛ في نسخة الأربعة فريقان من لاعبين.</p></div>";
-  }
-
   function watchHTML() {
-    if (state.phase === "roundEnd" || state.over) {
-      return '<div class="ko-watch"><b>انتهت الجولة</b><span>راجع النتيجة ثم انتقل للجولة التالية.</span></div>';
-    }
+    if (state.phase === "roundEnd" || state.over) return "";
     return '<div class="ko-watch"><b>مشاهدة</b><span>الأوراق مخفية في وضع المشاهدة.</span></div>';
   }
 
@@ -1330,51 +1295,40 @@
     });
   }
 
+  /* تثبيت الساحة على كامل المساحة المتاحة أسفل الشريط، بلا تمرير عمودي. */
+  function fitArena() {
+    if (!rootRef) return;
+    const layout = rootRef.querySelector(".ko-layout");
+    if (!layout) return;
+    /* offsetTop لا يتأثر بتحويلات دخول الشاشة، بخلاف getBoundingClientRect. */
+    let top = 0;
+    let node = layout;
+    while (node) {
+      top += node.offsetTop || 0;
+      node = node.offsetParent;
+    }
+    const viewport = window.innerHeight || document.documentElement.clientHeight;
+    const height = Math.max(400, Math.round(viewport - top));
+    layout.style.height = height + "px";
+    layout.style.setProperty("--ko-h", height + "px");
+  }
+
+  function onResize() {
+    fitArena();
+  }
+
   function render() {
     if (!rootRef || !state) return;
     const wrap = document.createElement("div");
-    wrap.className = "ko-layout";
+    wrap.className = "ko-layout seats-" + state.count;
+    wrap.innerHTML = boardHTML();
 
-    const main = document.createElement("div");
-    main.className = "ko-main";
-    main.innerHTML = boardHTML();
-
-    const handSlot = document.createElement("div");
-    handSlot.className = "ko-hand-slot";
-    main.appendChild(handSlot);
-
-    const side = document.createElement("aside");
-    side.className = "cg-side ko-side";
-    side.innerHTML = sideHTML();
-
-    wrap.appendChild(main);
-    wrap.appendChild(side);
-
-    const viewer = viewerPlayer();
     const snap = fxSnapshot();
     const jobs = planFlights(snap);
     rootRef.innerHTML = "";
     rootRef.appendChild(wrap);
-
-    if (viewer) {
-      const secret = BG.secretPanel({
-        title: "🃏 أوراق " + viewer.name,
-        owner: viewer.name,
-        hint: "أوراقك سرّية. أظهرها في دورك فقط، ثم أخفها قبل تمرير الجهاز.",
-        open: handOpen(),
-        autoKey: viewerIndex() >= 0 ? "koot:" + viewerIndex() + ":" + state.turnSeq : "",
-        onToggle(visible) {
-          state.handRevealed = visible;
-          render();
-        },
-        render() {
-          return handHTML(viewer);
-        },
-      });
-      handSlot.appendChild(secret.el);
-    } else {
-      handSlot.innerHTML = watchHTML();
-    }
+    fitArena();
+    requestAnimationFrame(fitArena);
 
     lastSnap = snap;
     runFlights(jobs);
@@ -1530,6 +1484,8 @@
       render();
       maybeAI();
       rootRef.addEventListener("click", onClick);
+      window.addEventListener("resize", onResize);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", onResize);
 
       if (new URLSearchParams(location.search).has("bgdebug")) {
         window.__bgDebug = {
@@ -1606,6 +1562,8 @@
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
           if (rootRef) rootRef.removeEventListener("click", onClick);
+          window.removeEventListener("resize", onResize);
+          if (window.visualViewport) window.visualViewport.removeEventListener("resize", onResize);
           rootRef = null;
           apiRef = null;
           state = null;
