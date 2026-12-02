@@ -243,7 +243,58 @@ body.fullscreen-game .uno-stage {
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--p) 72%, #fff 10%),
     0 0 24px -2px var(--p),
+    0 0 34px 4px rgba(255, 184, 64, 0.55),
     0 8px 16px -9px rgba(0, 0, 0, 0.92);
+}
+
+/* بقعة ضوء ذهبية نابضة خلف مقعد صاحب الدور. */
+.uno-seat.is-active::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -2;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 201, 105, 0.36), rgba(255, 142, 40, 0.11) 48%, transparent 72%);
+  transform: translate(-50%, -50%);
+  animation: uno-seat-pulse 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* حلقة ذهبية حول صورة اللاعب النشط تجعل الدور واضحًا من نظرة. */
+.uno-seat.is-active .uno-seat-avatar-wrap::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 222, 148, 0.92);
+  box-shadow:
+    0 0 16px 2px rgba(255, 184, 64, 0.6),
+    inset 0 0 10px rgba(255, 227, 170, 0.42);
+  animation: uno-seat-ring 1.9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.uno-seat-turn {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  z-index: 5;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #ffe9ad, #f0a72f);
+  color: #351405;
+  font-size: 0.45rem;
+  font-weight: 900;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow:
+    0 0 14px rgba(255, 180, 60, 0.6),
+    0 4px 10px -5px rgba(0, 0, 0, 0.95);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .uno-seat-count {
@@ -317,13 +368,27 @@ body.fullscreen-game .uno-stage {
   width: calc(var(--oh-w) * var(--fan-scale, 1));
   height: calc(var(--oh-w) * 1.46);
   direction: ltr;
-  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  transform: translate(-50%, -50%);
   transform-origin: 50% 62%;
+  perspective: 800px;
+  perspective-origin: 50% 32%;
   animation: uno-hand-fade 0.45s ease both;
   animation-delay: var(--hand-delay, 0ms);
   pointer-events: none;
   /* انعكاس لامع حقيقي للبطاقات الواقفة على سطح الطاولة. */
   -webkit-box-reflect: below 3px linear-gradient(to bottom, transparent 38%, rgba(255, 255, 255, 0.17) 70%, rgba(255, 255, 255, 0.04) 90%, transparent);
+}
+
+/* المروحة نفسها تميل في فضاء ثلاثي الأبعاد: rotateX ترفعها عن السطح،
+   وrotateY توجّه كل يد نحو مركز الطاولة بدل أن تبقى ملصقات مسطحة. */
+.opponent-fan {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: rotateX(var(--rx, 22deg)) rotateY(var(--ry, 0deg)) rotate(var(--tilt, 0deg));
+  transform-origin: 50% 72%;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
 /* انعكاس لامع خفيف تحت حافة الأوراق على القماش. */
@@ -376,11 +441,15 @@ body.fullscreen-game .uno-stage {
     radial-gradient(70% 52% at 50% 30%, rgba(255, 235, 205, 0.11), transparent 72%),
     linear-gradient(150deg, #35415d, #070b14 78%);
   box-shadow:
-    0 calc(var(--oh-w) * 0.06) calc(var(--oh-w) * 0.16) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.95),
+    0 calc(var(--oh-w) * 0.018) 0 rgba(250, 243, 230, 0.98),
+    0 calc(var(--oh-w) * 0.036) 0 #d9cdb9,
+    0 calc(var(--oh-w) * 0.054) 0 #b6a58c,
+    0 calc(var(--oh-w) * 0.072) 0 #7f6e56,
+    0 calc(var(--oh-w) * 0.1) calc(var(--oh-w) * 0.18) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.96),
     0 0 0 1px rgba(0, 0, 0, 0.45),
     0 0 calc(var(--oh-w) * 0.18) calc(var(--oh-w) * -0.1) rgba(255, 210, 140, 0.45);
   transform: translateX(calc(-50% + var(--dx, 0%))) translateY(calc(var(--oh-w) * var(--lift, 0)))
-    rotate(var(--rot, 0deg));
+    translateZ(calc(var(--ci, 0) * 0.7px)) rotate(var(--rot, 0deg));
   transform-origin: 50% 100%;
 }
 
@@ -412,11 +481,19 @@ body.fullscreen-game .uno-stage {
   transform: rotate(-20deg);
 }
 
+.opponent-hand.is-active::before {
+  background: radial-gradient(58% 100% at 50% 40%, rgba(255, 188, 92, 0.34), rgba(22, 0, 6, 0.5) 58%, transparent 78%);
+}
+
 .opponent-hand.is-active .opponent-card {
   border-color: rgba(255, 240, 205, 1);
   box-shadow:
-    0 calc(var(--oh-w) * 0.06) calc(var(--oh-w) * 0.16) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.95),
-    0 0 calc(var(--oh-w) * 0.24) calc(var(--oh-w) * -0.08) rgba(255, 214, 150, 0.85);
+    0 calc(var(--oh-w) * 0.018) 0 rgba(250, 243, 230, 0.98),
+    0 calc(var(--oh-w) * 0.036) 0 #d9cdb9,
+    0 calc(var(--oh-w) * 0.054) 0 #b6a58c,
+    0 calc(var(--oh-w) * 0.072) 0 #7f6e56,
+    0 calc(var(--oh-w) * 0.1) calc(var(--oh-w) * 0.18) calc(var(--oh-w) * -0.07) rgba(0, 0, 0, 0.96),
+    0 0 calc(var(--oh-w) * 0.28) calc(var(--oh-w) * -0.05) rgba(255, 208, 122, 0.95);
 }
 
 .uno-seat-uno {
@@ -947,6 +1024,21 @@ body.fullscreen-game .uno-stage {
   text-shadow: 0 0 12px rgba(255, 180, 80, 0.75);
 }
 
+.uno-hand-turn {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #ffe9ad, #f0a72f);
+  color: #351405;
+  font-size: 0.5rem;
+  font-weight: 900;
+  line-height: 1.6;
+  white-space: nowrap;
+  box-shadow:
+    0 0 14px rgba(255, 180, 60, 0.55),
+    0 4px 10px -6px rgba(0, 0, 0, 0.95);
+  animation: uno-call-pulse 1.8s ease-in-out infinite;
+}
+
 /* حاوية المروحة: البطاقات مطلقة داخلها، وكل بطاقة تأخذ إزاحتها وزاويتها من JS. */
 .uno-hand {
   --fan-cw: clamp(49px, 5.5vw, 74px);
@@ -1048,6 +1140,161 @@ body.fullscreen-game .uno-stage {
 }
 
 .uno-hand-dock.is-veiled .uno-hand-hint { display: block; }
+
+/* زر إعلان «أونو!» قرب اليد: يظهر عند بطاقتين أو أثناء مهلة البطاقة الأخيرة. */
+.uno-call-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0 5px;
+  pointer-events: auto;
+}
+
+.uno-call-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 2px solid #fff0bd;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #fff3c4 0%, #ffd15c 34%, #ff9a1f 70%, #e45712 100%);
+  color: #2c0c02;
+  font-family: inherit;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 0 0 2px rgba(255, 184, 60, 0.22),
+    0 0 30px 2px rgba(255, 164, 44, 0.68),
+    0 12px 22px -12px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 #fffbe4,
+    inset 0 -2px 0 rgba(150, 50, 0, 0.28);
+  animation: uno-call-pulse 1.25s ease-in-out infinite;
+  will-change: transform;
+}
+
+.uno-call-btn::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 2px solid rgba(255, 205, 110, 0.55);
+  border-radius: inherit;
+  animation: uno-callout-ring 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.uno-call-word {
+  font-size: 1.02rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.uno-call-en {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.uno-call-btn:active { transform: scale(0.96); }
+.uno-call-btn:focus-visible { outline: 2px solid #fff3c4; outline-offset: 3px; }
+
+/* لافتة «أونو!» الاحتفالية فوق المقعد أو اليد. */
+.uno-callout {
+  position: absolute;
+  left: clamp(86px, var(--fx-x, 50%), calc(100% - 86px));
+  top: var(--fx-y, 42%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: uno-callout-burst 0.62s cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+
+.uno-callout.is-hero {
+  left: 50%;
+}
+
+/* لافتة اللاعب البشري تُثبَّت فوق مقعد اليد مباشرة، فتتجنب الكومة والعدادات. */
+.uno-callout.is-docked {
+  top: auto;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  animation-name: uno-callout-burst-dock;
+}
+
+/* على الشاشات الواسعة نزيح لافتة اللاعب البشري قليلًا عن مركز الكومة
+   كي لا تغطي البطاقة المكشوفة، مع بقائها فوق اليد مباشرة. */
+@media (min-width: 701px) {
+  .uno-callout.is-docked { left: 30%; }
+}
+
+.uno-callout::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 190px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 202, 104, 0.55), rgba(255, 132, 30, 0.18) 48%, transparent 72%);
+  transform: translate(-50%, -50%);
+  animation: uno-callout-flash 0.7s ease-out both;
+  pointer-events: none;
+}
+
+.uno-callout-word {
+  padding: 6px 18px;
+  border: 2px solid #fff1bf;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #fff4c9, #ffcf55 38%, #ff9a1d 74%, #d94e0e);
+  color: #2b0b02;
+  font-size: 1.08rem;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 0 24px 4px rgba(255, 166, 44, 0.7),
+    0 10px 20px -10px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 #fffbe4;
+}
+
+.uno-callout-name {
+  max-width: 190px;
+  overflow: hidden;
+  color: #ffe6b8;
+  font-size: 0.58rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(255, 140, 40, 0.6);
+  white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+
+.uno-callout.is-penalty .uno-callout-word {
+  border-color: #ffc9bd;
+  background: linear-gradient(160deg, #ffd8cd, #ff7b5c 40%, #d9261f 76%, #7c080c);
+  color: #2b0302;
+  box-shadow:
+    0 0 26px 4px rgba(255, 68, 44, 0.66),
+    0 10px 20px -10px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 #ffe9e2;
+}
+
+.uno-callout.is-penalty::before {
+  background: radial-gradient(circle, rgba(255, 112, 80, 0.5), rgba(190, 20, 20, 0.18) 48%, transparent 72%);
+}
 
 .uno-empty {
   margin: 0;
@@ -1410,8 +1657,40 @@ body.fullscreen-game .uno-stage {
 }
 
 @keyframes uno-hand-fade {
-  from { opacity: 0; transform: translate(-50%, -46%) rotate(var(--tilt, 0deg)); }
-  to { opacity: 1; transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)); }
+  from { opacity: 0; transform: translate(-50%, -46%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+@keyframes uno-seat-ring {
+  0%, 100% { opacity: 0.62; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.09); }
+}
+
+@keyframes uno-call-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes uno-callout-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(-7deg); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(1.16) rotate(2deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
+
+@keyframes uno-callout-burst-dock {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.35) rotate(-7deg); }
+  55% { opacity: 1; transform: translateX(-50%) scale(1.16) rotate(2deg); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+}
+
+@keyframes uno-callout-ring {
+  0% { opacity: 0.9; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+
+@keyframes uno-callout-flash {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.45); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
 }
 
 @keyframes uno-seat-pulse {
@@ -1487,7 +1766,15 @@ body.fullscreen-game .uno-stage {
   }
   .uno-stage .uno-seat { top: var(--sy-m, var(--sy)); }
   .uno-seat-uno { inset-block-start: -7px; inset-inline-end: -2px; padding: 1px 4px; font-size: 0.38rem; }
+  .uno-seat-turn { top: -13px; padding: 0 5px; font-size: 0.38rem; }
+  .uno-seat.is-active .uno-seat-avatar-wrap::after { inset: -5px; }
   .uno-seat::before { inset: -8px -10px; }
+  .uno-call-btn { min-height: 36px; padding: 0 15px; gap: 6px; }
+  .uno-call-word { font-size: 0.9rem; }
+  .uno-callout { left: clamp(64px, var(--fx-x, 50%), calc(100% - 64px)); }
+  .uno-callout.is-hero { left: 50%; }
+  .uno-callout-word { padding: 5px 14px; font-size: 0.92rem; }
+  .uno-callout-name { max-width: 150px; font-size: 0.52rem; }
 }
 
 @media (max-width: 520px) {
@@ -1517,6 +1804,10 @@ body.fullscreen-game .uno-stage {
   .uno-hand-tools .bg-btn { min-height: 26px; padding: 0 8px; font-size: 0.47rem; }
   .uno-hand-hint { font-size: 0.45rem; }
   .uno-empty { font-size: 0.54rem; }
+  .uno-call-btn { min-height: 32px; padding: 0 13px; gap: 5px; }
+  .uno-call-word { font-size: 0.8rem; }
+  .uno-call-en { font-size: 0.46rem; }
+  .uno-callout-word { padding: 4px 12px; font-size: 0.84rem; }
 }
 
 @media (max-width: 360px) {
@@ -1554,7 +1845,14 @@ body.fullscreen-game .uno-stage {
   .uno-ring,
   .uno-seat-uno,
   .uno-draw-glow,
-  .uno-pile-draw.is-hint .uno-pile-label {
+  .uno-pile-draw.is-hint .uno-pile-label,
+  .uno-call-btn,
+  .uno-call-btn::before,
+  .uno-callout,
+  .uno-callout::before,
+  .uno-hand-turn,
+  .uno-seat.is-active::after,
+  .uno-seat.is-active .uno-seat-avatar-wrap::after {
     animation: none;
   }
   .uno-seat { animation: none; }
