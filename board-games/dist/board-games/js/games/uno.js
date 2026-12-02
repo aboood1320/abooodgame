@@ -957,11 +957,11 @@
 
   /** مواقع مراوح الأيدي على سطح الطاولة أمام كل مقعد. */
   const HAND_SPOTS = {
-    1: [[50, 16]],
-    2: [[10, 57], [90, 57]],
-    3: [[10, 57], [50, 16], [90, 57]],
-    4: [[10, 55], [24, 16], [76, 16], [90, 55]],
-    5: [[10, 57], [8.5, 16], [50, 16], [91.5, 16], [90, 57]],
+    1: [[50, 15.5]],
+    2: [[8.8, 60], [91.2, 60]],
+    3: [[8.8, 60], [50, 15.5], [91.2, 60]],
+    4: [[8.8, 59], [23, 15.5], [77, 15.5], [91.2, 59]],
+    5: [[8.8, 60], [8.8, 15.5], [50, 15.5], [91.2, 15.5], [91.2, 60]],
   };
 
   function tableSpot(spots, slot, total) {
@@ -1005,16 +1005,20 @@
     const mid = (visible - 1) / 2;
     /* اليد تميل نحو مركز الطاولة: يسارها للأمام يمينًا، ويمينها للأمام يسارًا،
        بينما أيدي أعلى الطاولة تبقى مستقيمة. */
-    const tilt = place[1] < 30 ? 0 : place[0] < 50 ? 6 : place[0] > 50 ? -6 : 0;
-    /* زاوية Y تقرّب المروحة من مركز الطاولة كي تبدو واقفة في فضاء ثلاثي الأبعاد. */
-    const faceY = place[1] < 30 ? 0 : place[0] < 50 ? 17 : place[0] > 50 ? -17 : 0;
+    const tilt = place[1] < 30 ? 0 : place[0] < 50 ? 8 : place[0] > 50 ? -8 : 0;
+    /* زاوية Y توجّه المروحة نحو مركز الطاولة كي تبدو ممسوكة في فضاء ثلاثي
+       الأبعاد، لا ملصقة بشكل مسطح على السطح. الحافة الداخلية تقترب من المشاهد،
+       وهو ما يجعل أيدي الجانبين تبدو ملتفّة حول الطاولة. */
+    const faceY = Math.max(-24, Math.min(24, Math.round((place[0] - 50) * 0.8)));
     const fanScale = 1 + (visible - 1) * step;
     const mobileY = place[1] >= 50 ? 61 : 20;
-    const mediumY = place[1] >= 50 ? 58 : place[1];
+    /* على الشاشات المتوسطة القصيرة تكبر يد اللاعب، فنرفع أيدي الجانبين قليلًا
+       كي تبقى منفصلة عنها تمامًا. */
+    const mediumY = place[1] >= 50 ? 55 : place[1];
     const cards = Array.from({ length: visible }, (_, index) => {
       const offset = index - mid;
       return '<span class="opponent-card" style="--ci:' + index +
-        ";--dx:" + (offset * step * 100).toFixed(2) + "%;--rot:" + (offset * turn).toFixed(1) +
+        ";--mid:" + mid.toFixed(2) + ";--dx:" + (offset * step * 100).toFixed(2) + "%;--rot:" + (offset * turn).toFixed(1) +
         "deg;--lift:" + (Math.abs(offset) * 0.04).toFixed(3) + '"></span>';
     }).join("");
     return (
@@ -1193,10 +1197,10 @@
   /** متغيرات مروحة اليد: رقم البطاقة ومركزها، وتتولى CSS حساب الإزاحة والدوران. */
   function fanStyle(index, total) {
     const mid = (total - 1) / 2;
-    const step = total > 1 ? Math.min(9, 54 / (total - 1)) : 0;
-    const gap = total > 9 ? 0.5 : total > 7 ? 0.57 : 0.65;
+    const step = total > 1 ? Math.min(10, 54 / (total - 1)) : 0;
+    const gap = total > 9 ? 0.5 : total > 7 ? 0.54 : 0.56;
     const d = index - mid;
-    const lift = Math.min(Math.abs(d) * (total > 9 ? 0.075 : 0.12), 0.36);
+    const lift = Math.min(Math.abs(d) * (total > 9 ? 0.085 : 0.145), 0.44);
     return "--i:" + index + ";--mid:" + mid.toFixed(2) + ";" +
       "--fan-step:" + step.toFixed(2) + "deg;--fan-gap:" + gap.toFixed(3) + ";" +
       "--fan-y:calc(var(--cw) * " + lift.toFixed(3) + ");--z:" + (10 + index);
