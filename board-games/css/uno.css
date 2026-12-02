@@ -366,7 +366,7 @@ body.fullscreen-game .uno-stage {
   direction: ltr;
   transform: translateX(-50%);
   transform-origin: 50% 100%;
-  perspective: 900px;
+  perspective: 800px;
   perspective-origin: 50% 40%;
   transform-style: preserve-3d;
   animation: uno-hand-fade 0.45s ease both;
@@ -374,16 +374,16 @@ body.fullscreen-game .uno-stage {
   pointer-events: none;
 }
 
-/* المروحة تقف upright فوق الطاولة: سطح الطاولة نفسه مائل نحو +28deg، لذا
-   استخدام زاوية موجبة هنا يجعل الأوراق موازية للقماش وتبدو نائمة. الميل
-   السالب (--rx) يرفع الحافة العليا نحو الكاميرا فيبدو الدور كيد مرفوعة
-   فعلاً. rotateY يوجّه كل مروحة نحو مركز الطاولة، والمحور عند القاعدة. */
+/* المروحة تقف upright فوق الطاولة. سطح الطاولة نفسه مائل نحو +28deg، لذا
+   أي ميل موجب يجعل الأوراق موازية للقماش وتبدو نائمة. الميل السالب يعاكس
+   ميل الطاولة ويجعل مستوى الأوراق عموديًا فعليًا، مع ميل بسيط نحو الكاميرا
+   كي تُقرأ كيد مرفوعة. rotateY يوجّه كل مروحة نحو مركز الطاولة. */
 .opponent-fan {
   position: absolute;
   inset: 0;
   display: block;
-  transform: translateY(-20px) rotateX(var(--rx, -52deg)) rotateY(var(--ry, 0deg))
-    rotate(var(--tilt, 0deg)) scale(0.93);
+  transform: translateY(-16px) rotateX(var(--rx, -28deg)) rotateY(var(--ry, 0deg))
+    rotate(var(--tilt, 0deg)) scale(0.95);
   transform-origin: 50% 100%;
   transform-style: preserve-3d;
   will-change: transform;
@@ -1744,7 +1744,11 @@ body.fullscreen-game .uno-stage {
   .uno-seat-count { min-width: 16px; height: 16px; right: -6px; bottom: auto; top: -5px; font-size: 0.48rem; }
   .opponent-hand {
     --oh-w: clamp(32px, 8.6vw, 40px);
-    top: calc(100% + 6px);
+    top: calc(100% + 18px);
+  }
+  .opponent-fan {
+    transform: translateY(-10px) rotateX(var(--rx, -28deg)) rotateY(var(--ry, 0deg))
+      rotate(var(--tilt, 0deg)) scale(0.9);
   }
   .uno-stage .uno-seat { top: var(--sy-m, var(--sy)); }
   .uno-seat-uno { inset-block-start: -7px; inset-inline-end: -2px; padding: 1px 4px; font-size: 0.38rem; }
@@ -1798,6 +1802,7 @@ body.fullscreen-game .uno-stage {
   .uno-core-meta { display: none; }
   .uno-stage .uno-seat { width: 56px; max-width: 56px; }
   .uno-seat-copy strong { max-width: 56px; }
+  .opponent-hand { --oh-w: 30px; }
   .uno-pile-discard { --discard-w: 84px; }
   .uno-pile-draw { top: 31.5%; left: 31%; --back-w: 44px; }
   .uno-hand { --fan-cw: clamp(52px, 16.3vw, 60px); --fan-top: 24px; }

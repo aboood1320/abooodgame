@@ -1015,7 +1015,7 @@
       (!state.over && player.index === state.current ? " is-active" : "") +
       '" aria-hidden="true" data-hand="' + player.index + '" data-side="' + side +
       '" style="--fan-scale:' + fanScale.toFixed(3) +
-      ';--rx:-52deg;--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
+      ';--rx:-28deg;--tilt:' + tilt + 'deg;--ry:' + faceY + 'deg;--hand-delay:' + (slot * 55) + 'ms">' +
       '<span class="opponent-fan">' + cards + "</span></div>"
     );
   }
