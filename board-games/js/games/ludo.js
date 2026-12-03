@@ -598,35 +598,51 @@
     return '<div class="ld-board">' + bases + cells + lanes + center + '<div class="ld-tokens"></div></div>';
   }
 
+  function menuHTML() {
+    return (
+      '<details class="cg-menu">' +
+      '<summary aria-label="قائمة اللعبة" title="قائمة اللعبة">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+      "</svg></summary>" +
+      '<div class="cg-menu-panel" role="menu">' +
+      '<button type="button" role="menuitem" data-bg-cmd="btnGameNew">لعبة جديدة</button>' +
+      '<button type="button" role="menuitem" data-bg-cmd="btnGameRules">القواعد</button>' +
+      '<button type="button" role="menuitem" data-bg-cmd="btnSettings">الإعدادات</button>' +
+      '<button type="button" role="menuitem" data-bg-cmd="btnGameFullscreen">ملء الشاشة</button>' +
+      '<button type="button" role="menuitem" data-bg-cmd="btnGameBack">المكتبة</button>' +
+      "</div></details>"
+    );
+  }
+
   function build() {
     tokenEls.clear();
     tokenPos.clear();
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
-      '<div class="cg-top">' +
-      '<div class="cg-brand"><span class="cg-emblem">🎲</span><div><strong>لودو</strong>' +
-      "<small>أخرج قطعك بـ٦، أسر خصومك، وأوصل الأربع إلى البيت أولًا</small></div></div>" +
-      '<div class="cg-pills">' +
-      '<span class="cg-pill">دور <b data-ld-turn>—</b></span>' +
-      '<span class="cg-pill">النرد <b data-ld-dice>—</b></span>' +
-      '<span class="cg-pill">الرميات <b data-ld-rolls>٠</b></span>' +
-      '<span class="cg-pill is-net" data-ld-net hidden></span>' +
-      "</div></div>" +
-      '<div class="cg-grid">' +
-      '<section class="ld-board-wrap">' +
-      '<div class="ld-board-head"><span class="cg-kicker">لوحة لودو</span>' +
-      '<span class="cg-count">الخانات الآمنة ★ · القطع في القاعدة تحتاج ٦</span></div>' +
+      '<header class="cg-hud ld-hud">' +
+      '<div class="cg-hud-top">' +
+      '<span class="cg-brand-badge"><span class="cg-brand-icon" aria-hidden="true">🎲</span><span class="cg-brand-name">لودو</span></span>' +
+      '<div class="cg-status" role="status" aria-live="polite">' +
+      '<span class="cg-status-item"><span class="cg-status-label">دور</span> <b data-ld-turn>—</b></span>' +
+      '<span class="cg-status-item"><span class="cg-status-label">النرد</span> <b data-ld-dice>—</b></span>' +
+      '<span class="cg-status-item"><span class="cg-status-label">الرميات</span> <b data-ld-rolls>٠</b></span>' +
+      '<span class="cg-status-net" data-ld-net hidden></span>' +
+      "</div>" +
+      menuHTML() +
+      "</div>" +
+      '<div class="cg-players ld-players" data-ld-players aria-label="اللاعبون"></div>' +
+      "</header>" +
+      '<div class="ld-stage">' +
+      '<section class="ld-board-wrap" aria-label="لوحة لودو">' +
       boardHTML() +
-      '<p class="ld-rule-line" data-ld-rule></p>' +
       "</section>" +
-      '<aside class="cg-side">' +
-      '<div class="cg-panel"><div class="cg-side-head"><span class="cg-kicker">اللاعبون</span></div>' +
-      '<div class="ld-players" data-ld-players></div></div>' +
-      '<div data-ld-actions></div>' +
-      '<div class="ld-notice" data-ld-notice></div>' +
-      '<div class="cg-panel ld-legend"><span class="cg-kicker">تذكير سريع</span>' +
-      '<p>٦ لإخراج قطعة · الأسر يعيد الخصم للقاعدة · لا أسر على ★ · الفوز بأربع قطع في البيت.</p></div>' +
-      "</aside></div></div>";
+      "</div>" +
+      '<div class="ld-dock">' +
+      '<div class="ld-dock-actions" data-ld-actions></div>' +
+      '<div class="ld-notice" data-ld-notice role="status" aria-live="polite" aria-atomic="true"></div>' +
+      "</div>" +
+      "</div>";
   }
 
   function q(sel) {
@@ -882,6 +898,20 @@
   /* ------------------------------ الأحداث ------------------------------ */
 
   function onClick(event) {
+    const openMenu = rootRef && rootRef.querySelector(".cg-menu[open]");
+    if (openMenu && !(event.target.closest && event.target.closest(".cg-menu"))) {
+      openMenu.open = false;
+      return;
+    }
+    const cmd = event.target.closest ? event.target.closest("[data-bg-cmd]") : null;
+    if (cmd) {
+      event.preventDefault();
+      const menu = cmd.closest("details");
+      if (menu) menu.open = false;
+      const btn = document.getElementById(cmd.getAttribute("data-bg-cmd"));
+      if (btn && !btn.hidden) btn.click();
+      return;
+    }
     if (!state || state.over) return;
     const roll = event.target.closest ? event.target.closest("[data-ld-roll]") : null;
     if (roll) {
@@ -914,7 +944,16 @@
   }
 
   function onKey(event) {
-    if (!state || state.over || !rootRef) return;
+    if (!rootRef) return;
+    if (event.key === "Escape") {
+      const menu = rootRef.querySelector(".cg-menu[open]");
+      if (menu) {
+        menu.open = false;
+        event.preventDefault();
+      }
+      return;
+    }
+    if (!state || state.over) return;
     if (event.code !== "Space" && event.key !== "Enter") return;
     const tag = event.target && event.target.tagName;
     if (tag === "BUTTON" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "A") return;
