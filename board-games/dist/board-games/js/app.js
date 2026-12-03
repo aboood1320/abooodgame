@@ -354,9 +354,10 @@
     if (body.classList.contains("board-only") && BG.fx && typeof BG.fx.setBoardOnly === "function") {
       try { BG.fx.setBoardOnly(false, false); } catch (err) { /* لا يهم */ }
     }
-    ["game-mode", "board-only", "bo-drawer-open", "net-locked", "fullscreen-game", "fullscreen-native", "fullscreen-fallback"].forEach((name) => {
+    ["game-mode", "is-immersive", "board-only", "bo-drawer-open", "net-locked", "fullscreen-game", "fullscreen-native", "fullscreen-fallback"].forEach((name) => {
       body.classList.remove(name);
     });
+    setImmersiveStyles(false);
     [body, document.documentElement].forEach((node) => {
       ["overflow", "overflow-x", "overflow-y", "height", "pointer-events"].forEach((prop) => {
         node.style.removeProperty(prop);
@@ -941,6 +942,35 @@
     syncTurnBeacon();
   }
 
+  // الواجهة الغامرة محصورة في ألعاب اللوحات/الشبكات الخالصة التي لا تعتمد
+  // على نوافذ جانبية أو دفاتر أو حزم بطاقات لإدارة اللعب.
+  const IMMERSIVE_GAMES = {
+    chess: true,
+    checkers: true,
+    domino: true,
+    othello: true,
+    tavla: true,
+    "connect-four": true,
+    mancala: true,
+    parcheesi: true,
+    sorry: true,
+    ludo: true,
+    snakes: true,
+  };
+
+  function isImmersiveGame(game) {
+    return !!(game && IMMERSIVE_GAMES[game.id]);
+  }
+
+  function setImmersiveStyles(on) {
+    const link = document.getElementById("immersiveStyles");
+    if (link) {
+      link.media = on ? "all" : "not all";
+      link.disabled = !on;
+    }
+    document.body.classList.toggle("is-immersive", !!on);
+  }
+
   // الألعاب التي تملك مؤشر دور مخصصًا داخل اللوحة لا تحتاج الشارة العامة.
   const TURN_BEACON_SKIP = { ludo: true, snakes: true, uno: true, kootbositta: true };
 
@@ -950,7 +980,7 @@
     const status = els.gameStatus;
     const text = status ? status.textContent.trim() : "";
     const live = !!(status && (status.classList.contains("live") || status.classList.contains("over")));
-    const skip = !!(currentGame && TURN_BEACON_SKIP[currentGame.id]);
+    const skip = !isImmersiveGame(currentGame) || !!(currentGame && TURN_BEACON_SKIP[currentGame.id]);
     const visible = !!gameMount && !!text && live && !skip;
     node.hidden = !visible;
     if (!visible) return;
@@ -1182,6 +1212,7 @@
 
   function prepareGameView(game) {
     currentGame = game;
+    setImmersiveStyles(isImmersiveGame(game));
     document.body.classList.remove("library-mode");
     document.body.classList.add("game-mode");
     els.libraryView.hidden = true;
