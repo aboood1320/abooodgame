@@ -1,0 +1,705 @@
+/* ==========================================================================
+   لودو والسلم والثعبان — واجهة غامرة نظيفة
+   لوحة أولًا، HUD زجاجي عائم، بلا ألواح جانبية أو سجلات دائمة.
+   ========================================================================== */
+
+/* ------------------------------ قشرة ملء الشاشة ------------------------------ */
+
+body:has(.ld-game),
+body:has(.sn-game) {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body:has(.ld-game) .bg-topbar,
+body:has(.sn-game) .bg-topbar,
+body:has(.ld-game) .bg-foot,
+body:has(.sn-game) .bg-foot,
+body:has(.ld-game) .game-toolbar,
+body:has(.sn-game) .game-toolbar,
+body:has(.ld-game) #gameLogCard,
+body:has(.sn-game) #gameLogCard,
+body:has(.ld-game) .bg-to-top,
+body:has(.sn-game) .bg-to-top,
+body:has(.ld-game) .skip-link,
+body:has(.sn-game) .skip-link {
+  display: none !important;
+}
+
+body:has(.ld-game) .bg-app,
+body:has(.sn-game) .bg-app {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body:has(.ld-game) main,
+body:has(.sn-game) main,
+body:has(.ld-game) #gameView,
+body:has(.sn-game) #gameView {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body:has(.ld-game) .game-stage,
+body:has(.sn-game) .game-stage {
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body:has(.ld-game) .game-mount,
+body:has(.sn-game) .game-mount {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+/* شريط ملء الشاشة الثابت يحجز ارتفاعه أعلى اللعبة. */
+body.fullscreen-game:has(.ld-game) .game-stage,
+body.fullscreen-game:has(.sn-game) .game-stage {
+  height: calc(100vh - var(--fs-hud-h, 46px)) !important;
+  height: calc(100dvh - var(--fs-hud-h, 46px)) !important;
+  margin: var(--fs-hud-h, 46px) 0 0 !important;
+}
+
+/* ------------------------------ هيكل اللعبة ------------------------------ */
+
+.ld-game,
+.sn-game {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(5px, 1vmin, 11px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding:
+    max(8px, env(safe-area-inset-top, 0px))
+    max(8px, env(safe-area-inset-right, 0px))
+    max(8px, env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+body.fullscreen-game:has(.ld-game) .ld-game,
+body.fullscreen-game:has(.sn-game) .sn-game {
+  padding-top: 6px;
+}
+
+/* توهج خفيف خلف اللوحة يزيد عمق المشهد دون أي صندوق دائم. */
+.ld-game::before,
+.sn-game::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 44% at 50% 42%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%),
+    radial-gradient(70% 48% at 50% 108%, rgba(0, 0, 0, 0.42), transparent 72%);
+}
+
+/* ------------------------------ الشريط العلوي العائم ------------------------------ */
+
+.cg-hud {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.8vmin, 8px);
+  min-width: 0;
+}
+
+.cg-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cg-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 242, 232, 0.1);
+  background: rgba(10, 21, 26, 0.62);
+  box-shadow: 0 12px 28px -22px #000;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.cg-brand-icon {
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.cg-brand-name {
+  color: var(--cg-cream, #f6f2e8);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.cg-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cg-status::-webkit-scrollbar {
+  display: none;
+}
+
+.cg-status-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 242, 232, 0.08);
+  background: rgba(10, 21, 26, 0.55);
+  color: rgba(226, 240, 234, 0.68);
+  font-size: 0.6rem;
+  white-space: nowrap;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.cg-status-item b {
+  color: var(--cg-cream, #f6f2e8);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.cg-status-net {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(104, 211, 255, 0.24);
+  background: rgba(58, 151, 190, 0.14);
+  color: #bdeaff;
+  font-size: 0.6rem;
+  font-weight: 800;
+  white-space: nowrap;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.cg-status-net[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------ قائمة مضغوطة ------------------------------ */
+
+.cg-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.cg-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  list-style: none;
+  border: 1px solid rgba(246, 242, 232, 0.12);
+  border-radius: 50%;
+  background: rgba(10, 21, 26, 0.62);
+  color: #e9fff7;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -22px #000;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cg-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cg-menu > summary svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cg-menu[open] > summary,
+.cg-menu > summary:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, rgba(10, 21, 26, 0.72));
+  outline: none;
+}
+
+.cg-menu-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 90;
+  display: grid;
+  gap: 2px;
+  min-width: 178px;
+  padding: 6px;
+  border: 1px solid rgba(246, 242, 232, 0.12);
+  border-radius: 16px;
+  background: rgba(8, 19, 24, 0.94);
+  box-shadow: 0 26px 54px -24px #000;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.cg-menu-panel button {
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #e8f4ef;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cg-menu-panel button:hover,
+.cg-menu-panel button:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+
+/* ------------------------------ بطاقات اللاعبين الزجاجية ------------------------------ */
+
+.cg-players.ld-players,
+.cg-players.sn-players {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ld-game .ld-player,
+.sn-game .sn-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  padding: 4px 9px;
+  border: 1px solid rgba(246, 242, 232, 0.09);
+  border-radius: 999px;
+  background: rgba(10, 21, 26, 0.58);
+  box-shadow: 0 12px 26px -22px #000;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ld-game .ld-player.active,
+.sn-game .sn-player.active {
+  border-color: color-mix(in srgb, var(--pc) 58%, transparent);
+  background: color-mix(in srgb, var(--pc) 16%, rgba(10, 21, 26, 0.7));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--pc) 30%, transparent),
+    0 0 18px color-mix(in srgb, var(--pc) 22%, transparent);
+}
+
+.ld-game .ld-player-copy,
+.sn-game .sn-player-copy {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ld-game .ld-player-copy strong,
+.sn-game .sn-player-copy strong {
+  color: var(--cg-cream, #f6f2e8);
+  font-size: 0.67rem;
+  white-space: nowrap;
+}
+
+.ld-game .ld-player-copy small,
+.sn-game .sn-player-copy small {
+  color: rgba(226, 240, 234, 0.62);
+  font-size: 0.55rem;
+  white-space: nowrap;
+}
+
+.ld-game .ld-swatch {
+  width: 8px;
+  height: 8px;
+}
+
+.ld-game .ld-home-dots {
+  gap: 2px;
+}
+
+.ld-game .ld-home-dots i {
+  width: 5px;
+  height: 5px;
+}
+
+.sn-game .sn-player {
+  position: relative;
+  padding-bottom: 6px;
+  overflow: hidden;
+}
+
+.sn-game .sn-player-avatar {
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--profile-color, #4f86f7) 18%, transparent);
+}
+
+.sn-game .sn-player-copy {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.sn-game .sn-progress {
+  position: absolute;
+  inset-inline: 9px;
+  bottom: 2px;
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.sn-game .sn-progress i {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pc);
+}
+
+/* ------------------------------ مساحة اللوحة ------------------------------ */
+
+.ld-stage,
+.sn-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.ld-game .ld-board-wrap,
+.sn-game .sn-board-wrap {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.ld-game .ld-board,
+.sn-game .sn-board {
+  width: min(100%, calc(100dvh - 230px), 780px);
+  max-width: 780px;
+  height: auto;
+  margin: 0;
+}
+
+@supports (width: 1cqw) {
+  .ld-game .ld-board,
+  .sn-game .sn-board {
+    width: min(100cqw, 100cqh, 780px);
+  }
+}
+
+/* نلغي زر النرد الضخم الذي يضيفه fx.js فوق منتصف اللوحة. */
+.ld-game .fx-rollpad,
+.sn-game .fx-rollpad {
+  display: none !important;
+}
+
+/* ------------------------------ شريط النرد السفلي ------------------------------ */
+
+.ld-dock,
+.sn-dock {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+}
+
+.ld-dock-actions,
+.sn-game .sn-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  min-width: 0;
+}
+
+.ld-game .ld-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ld-game .ld-roll,
+.sn-game .sn-actions .ld-roll {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: auto;
+  min-width: 168px;
+  padding: 7px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 46%, transparent);
+  border-radius: 999px;
+  background:
+    radial-gradient(100% 120% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    linear-gradient(150deg, rgba(24, 44, 50, 0.94), rgba(7, 17, 21, 0.96));
+  box-shadow:
+    0 18px 34px -22px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #ffe9bd;
+  font-size: 0.74rem;
+  font-weight: 800;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ld-game .ld-roll:disabled,
+.sn-game .sn-actions .ld-roll:disabled {
+  border-color: rgba(246, 242, 232, 0.1);
+  background: rgba(10, 21, 26, 0.58);
+  color: rgba(226, 240, 234, 0.62);
+}
+
+.ld-game .ld-roll .ld-die,
+.sn-game .sn-actions .ld-die {
+  width: 34px;
+  height: 34px;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9px;
+}
+
+.ld-game .ld-action-hint {
+  max-width: 240px;
+  margin: 0;
+  color: rgba(226, 240, 234, 0.62);
+  font-size: 0.57rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* رسالة الحالة: كبسولة زجاجية واحدة فقط، لا صندوق دائم. */
+.ld-game .ld-notice,
+.sn-game .sn-notice {
+  max-width: min(560px, 100%);
+  margin: 0;
+  padding: 7px 13px;
+  border: 1px solid rgba(118, 224, 188, 0.18);
+  border-radius: 999px;
+  background: rgba(9, 20, 24, 0.66);
+  color: #c8f0e2;
+  font-size: 0.62rem;
+  line-height: 1.45;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 12px 26px -22px #000;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.sn-game.is-over .sn-notice {
+  border-color: rgba(255, 214, 140, 0.35);
+  background: rgba(255, 214, 140, 0.1);
+  color: #ffe9bd;
+}
+
+/* ------------------------------ الشاشات الضيقة ------------------------------ */
+
+@media (max-width: 700px) {
+  .ld-dock,
+  .sn-dock {
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+
+  .ld-game .ld-notice,
+  .sn-game .sn-notice {
+    display: -webkit-box;
+    max-width: min(100%, 420px);
+    border-radius: 14px;
+    white-space: normal;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+@media (max-width: 520px) {
+  .cg-brand-name {
+    display: none;
+  }
+
+  .cg-brand-badge {
+    padding: 6px;
+  }
+
+  .cg-status-item {
+    padding: 4px 8px;
+    font-size: 0.56rem;
+  }
+
+  .cg-status-item b {
+    font-size: 0.66rem;
+  }
+
+  .cg-status-net {
+    padding: 4px 8px;
+    font-size: 0.56rem;
+  }
+
+  .ld-game .ld-player-copy small,
+  .sn-game .sn-player-copy small {
+    display: none;
+  }
+
+  .ld-game .ld-player,
+  .sn-game .sn-player {
+    padding: 3px 8px;
+  }
+
+  .sn-game .sn-player {
+    padding-bottom: 5px;
+  }
+
+  .ld-game .ld-roll,
+  .sn-game .sn-actions .ld-roll {
+    min-width: 152px;
+    padding: 6px 14px;
+    font-size: 0.7rem;
+  }
+
+  .ld-game .ld-roll .ld-die,
+  .sn-game .sn-actions .ld-die {
+    width: 31px;
+    height: 31px;
+  }
+}
+
+@media (max-width: 460px) {
+  /* إخفاء نقاط القاعدة يجعل بطاقات اللاعبين الأربع في صف واحد. */
+  .ld-game .ld-home-dots {
+    display: none;
+  }
+
+  .ld-game .ld-player {
+    gap: 5px;
+    padding: 3px 7px;
+  }
+}
+
+@media (max-width: 380px) {
+  .cg-status-label {
+    display: none;
+  }
+
+  .cg-status-item {
+    gap: 0;
+  }
+
+  .ld-game .ld-player,
+  .sn-game .sn-player {
+    padding: 3px 7px;
+  }
+
+  .sn-game .sn-player-avatar {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* الشاشات القصيرة أفقيًا: نقلّص الهوامش والزخارف لنحافظ على أكبر لوحة. */
+@media (max-height: 620px) {
+  .ld-game,
+  .sn-game {
+    gap: 4px;
+    padding: 5px 8px;
+  }
+
+  .cg-hud {
+    gap: 3px;
+  }
+
+  .cg-brand-badge,
+  .cg-status-item,
+  .cg-status-net {
+    padding-block: 3px;
+  }
+
+  .ld-game .ld-player,
+  .sn-game .sn-player {
+    padding-block: 3px;
+  }
+
+  .ld-game .ld-player-copy small,
+  .sn-game .sn-player-copy small {
+    display: none;
+  }
+
+  .ld-game .ld-notice,
+  .sn-game .sn-notice {
+    padding-block: 5px;
+  }
+}
