@@ -604,9 +604,11 @@
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
       '<div class="cg-turn ld-turn" data-ld-turn aria-hidden="true">' +
-      '<span class="cg-turn-pawn" aria-hidden="true"></span>' +
-      '<span class="cg-turn-label">دور</span>' +
       '<strong class="cg-turn-name" data-ld-turn-name></strong>' +
+      '<span class="ld-turn-badge">' +
+      '<span class="ld-turn-avatar" data-ld-turn-avatar></span>' +
+      '<span class="ld-turn-flag">دور</span>' +
+      "</span>" +
       "</div>" +
       '<div class="ld-stage">' +
       '<section class="ld-board-wrap" aria-label="لوحة لودو">' +
@@ -810,14 +812,27 @@
     if (game) game.classList.toggle("is-over", !!state.over);
 
     const turn = q("[data-ld-turn]");
+    const showTurn = !!player && !state.over;
     if (turn) {
-      const showTurn = !!player && !state.over;
       turn.hidden = !showTurn;
       if (showTurn) {
         turn.style.setProperty("--turn-color", player.color.css);
         turn.classList.toggle("is-cpu", !!player.isCpu);
         setText(q("[data-ld-turn-name]"), player.name);
+        const avatar = q("[data-ld-turn-avatar]");
+        if (avatar) {
+          const html = BG.playerProfile && BG.playerProfile.playerHTML
+            ? BG.playerProfile.playerHTML(player, "ld-turn-avatar-art")
+            : '<span class="ld-turn-avatar-dot"></span>';
+          setHTML(avatar, html);
+        }
       }
+    }
+    /* موضع زر النرد يتبع قاعدة صاحب الدور (0 أعلى يسار، 1 أعلى يمين، 2 أسفل يمين، 3 أسفل يسار) */
+    const board = q(".ld-board");
+    if (board) {
+      if (showTurn) board.setAttribute("data-turn-slot", String(player.slot));
+      else board.removeAttribute("data-turn-slot");
     }
 
     const used = new Set(state.players.map((item) => item.slot));
