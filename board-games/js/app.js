@@ -422,7 +422,6 @@
             '<span class="game-complexity">' + U.escape(game.complexity || "") + "</span>" +
           "</span>" +
         "</span>" +
-        '<span class="game-tagline">' + U.escape(game.tagline || "") + "</span>" +
         '<span class="game-meta">' +
           '<span class="game-meta-item">' + icon("i-clock") + U.escape(game.duration || "—") + "</span>" +
           '<span class="game-open">افتح اللعبة' + icon("i-arrow") + "</span>" +

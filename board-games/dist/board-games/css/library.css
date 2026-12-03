@@ -1049,8 +1049,9 @@ body.library-mode .game-card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 9px;
-  padding: 16px 18px 18px;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px 15px;
   text-align: start;
 }
 
@@ -1058,7 +1059,8 @@ body.library-mode .game-card-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 body.library-mode .game-card-badges {
@@ -1089,11 +1091,14 @@ body.library-mode .game-coop-tag .ic {
 }
 
 body.library-mode .game-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: #f8f0de;
   font-size: 1.08rem;
   font-weight: 800;
   letter-spacing: -0.012em;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 body.library-mode .game-complexity {
@@ -1108,25 +1113,13 @@ body.library-mode .game-complexity {
   white-space: nowrap;
 }
 
-body.library-mode .game-tagline {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  min-height: 2.7em;
-  margin: 0;
-  color: #b3a184;
-  font-size: 0.77rem;
-  line-height: 1.72;
-}
-
 body.library-mode .game-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid rgba(240, 206, 144, 0.1);
 }
 body.library-mode .game-meta span {
@@ -1151,17 +1144,19 @@ body.library-mode .game-meta .game-meta-item .ic {
 }
 body.library-mode .game-meta .game-open {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
+  padding: 6px 11px;
+  border: 1px solid rgba(230, 189, 117, 0.26);
+  border-radius: 999px;
+  background: rgba(230, 189, 117, 0.08);
   color: #e6bd75;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
   white-space: nowrap;
-  transition: color 0.24s ease;
+  transition: color 0.24s ease, border-color 0.24s ease, background 0.24s ease;
 }
 body.library-mode .game-meta .game-open .ic {
   width: 14px;
@@ -1170,6 +1165,8 @@ body.library-mode .game-meta .game-open .ic {
   transition: transform 0.28s ease;
 }
 body.library-mode .game-card:hover .game-meta .game-open {
+  border-color: rgba(255, 213, 143, 0.5);
+  background: rgba(230, 189, 117, 0.16);
   color: #ffdda0;
 }
 body.library-mode .game-card:hover .game-meta .game-open .ic {
