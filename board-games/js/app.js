@@ -157,6 +157,8 @@
     els.gameSub = document.getElementById("gameSub");
     els.gameCrest = document.getElementById("gameCrest");
     els.gameStatus = document.getElementById("gameStatus");
+    els.gameTurnBeacon = document.getElementById("gameTurnBeacon");
+    els.gameTurnBeaconText = document.getElementById("gameTurnBeaconText");
     els.gameLog = document.getElementById("gameLogList");
     els.gameLogCard = document.getElementById("gameLogCard");
     els.btnRules = document.getElementById("btnGameRules");
@@ -936,6 +938,24 @@
       els.fsHudCrest.innerHTML = currentGame ? emblem(currentGame) : "";
       els.fsHudCrest.hidden = !currentGame;
     }
+    syncTurnBeacon();
+  }
+
+  // الألعاب التي تملك مؤشر دور مخصصًا داخل اللوحة لا تحتاج الشارة العامة.
+  const TURN_BEACON_SKIP = { ludo: true, snakes: true, uno: true, kootbositta: true };
+
+  function syncTurnBeacon() {
+    const node = els.gameTurnBeacon;
+    if (!node) return;
+    const status = els.gameStatus;
+    const text = status ? status.textContent.trim() : "";
+    const live = !!(status && (status.classList.contains("live") || status.classList.contains("over")));
+    const skip = !!(currentGame && TURN_BEACON_SKIP[currentGame.id]);
+    const visible = !!gameMount && !!text && live && !skip;
+    node.hidden = !visible;
+    if (!visible) return;
+    if (els.gameTurnBeaconText) els.gameTurnBeaconText.textContent = text;
+    node.classList.toggle("is-over", !!(status && status.classList.contains("over")));
   }
 
   function syncFullscreenUi() {
@@ -1235,6 +1255,7 @@
       gameMount.hidden = true;
       gameMount = null;
     }
+    syncTurnBeacon();
   }
 
   /* ------------------------------ الإعداد ------------------------------ */
@@ -1386,6 +1407,7 @@
     if (BG.windows) BG.windows.detach();
     BG.clear(els.stage);
     gameMount = null;
+    syncTurnBeacon();
 
     const panel = BG.el("div", { class: "setup-panel", style: { "--accent": game.accent || "#f2b45e" } });
     const hero = BG.el("div", { class: "setup-hero" });
@@ -1702,6 +1724,7 @@
     els.stage.appendChild(gameMount);
     if (BG.fx) BG.fx.screenEnter(gameMount);
     applyGameScale();
+    syncTurnBeacon();
 
     // في وضع المشاهدة تبقى اللوحة مرئية لكن بلا أي تفاعل.
     // بعد نهاية اللعبة نسمح بالتفاعل مع أزرار النتيجة (مثل تفاصيل الحساب).
