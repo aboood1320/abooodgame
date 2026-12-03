@@ -424,7 +424,7 @@
         "</span>" +
         '<span class="game-meta">' +
           '<span class="game-meta-item">' + icon("i-clock") + U.escape(game.duration || "—") + "</span>" +
-          '<span class="game-open"><span class="game-open-long">افتح اللعبة</span><span class="game-open-short">افتح</span>' + icon("i-arrow") + "</span>" +
+          '<span class="game-open">افتح اللعبة' + icon("i-arrow") + "</span>" +
         "</span>";
 
       card.appendChild(art);
