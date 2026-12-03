@@ -609,76 +609,25 @@
     return '<span class="ld-die' + (value ? " has-value" : "") + '" aria-hidden="true">' + cells + "</span>";
   }
 
-  function playersHTML() {
-    return state.players.map((player) => {
-      const classes = ["sn-player", "p" + player.index];
-      if (player.index === state.current && !state.over) classes.push("active");
-      if (state.over && state.winner === player.index) classes.push("winner");
-      if (player.isCpu) classes.push("cpu");
-      return (
-        '<div class="' + classes.join(" ") + '" style="--pc:' + player.color.css + '"' +
-          (player.index === state.current && !state.over ? ' aria-current="step"' : "") + '>' +
-        BG.playerProfile.playerHTML(player, "sn-player-avatar") +
-        '<span class="sn-player-copy"><strong>' + esc(player.name) + "</strong>" +
-        "<small>" + (state.over && state.winner === player.index ? "فائز · " : "") + (player.pos === 0 ? "البداية" : "الخانة " + ar(player.pos)) + " · 🪜 " + ar(player.ladders) + " · 🐍 " + ar(player.snakes) + (player.isCpu ? " · 🤖" : "") + "</small></span>" +
-        '<span class="sn-progress"><i style="width:' + player.pos + '%"></i></span></div>'
-      );
-    }).join("");
-  }
-
-  function menuHTML() {
-    return (
-      '<details class="cg-menu">' +
-      '<summary aria-label="قائمة اللعبة" title="قائمة اللعبة">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-      "</svg></summary>" +
-      '<div class="cg-menu-panel" role="menu">' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameNew">لعبة جديدة</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameRules">القواعد</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnSettings">الإعدادات</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameFullscreen">ملء الشاشة</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameBack">المكتبة</button>' +
-      "</div></details>"
-    );
-  }
-
   function render() {
     if (!rootRef || !state) return;
     const player = cur();
     const canRoll = humanCanAct(player);
-    const top =
-      '<header class="cg-hud sn-hud">' +
-      '<div class="cg-hud-top">' +
-      '<span class="cg-brand-badge"><span class="cg-brand-icon" aria-hidden="true">🪜</span><span class="cg-brand-name">السلم والثعبان</span></span>' +
-      '<div class="cg-status" role="status" aria-live="polite">' +
-      '<span class="cg-status-item"><span class="cg-status-label">دور</span> <b>' + esc(player ? player.name : "—") + "</b></span>" +
-      '<span class="cg-status-item"><span class="cg-status-label">النرد</span> <b>' + (state.dice ? ar(state.dice) : "—") + "</b></span>" +
-      '<span class="cg-status-item"><span class="cg-status-label">الرميات</span> <b>' + ar(state.rolls) + "</b></span>" +
-      (isOnline() ? '<span class="cg-status-net">🌐 ' + (apiRef.net.isHost ? "المضيف" : "لاعب") + "</span>" : "") +
-      "</div>" +
-      menuHTML() +
-      "</div>" +
-      '<div class="cg-players sn-players">' + playersHTML() + "</div>" +
-      "</header>";
+    const label = canRoll ? "ارمِ النرد" : state.phase === "pass" ? "يتم تمرير الدور" : state.busy ? "جارٍ التحريك" : "بانتظار دورك";
 
-    const board =
+    rootRef.innerHTML =
+      '<div class="cg-game sn-game' + (state.over ? " is-over" : "") + '">' +
       '<div class="sn-stage">' +
       '<section class="sn-board-wrap" aria-label="لوحة السلم والثعبان">' +
       '<div class="sn-board" role="img" aria-label="لوحة مرقمة من ١ إلى ١٠٠؛ السلالم تصعد بك والثعابين تعيدك للخلف">' + boardHTML() + overlayHTML() + '<div class="sn-pawns">' + tokensHTML() + "</div></div>" +
-      "</section></div>";
-
-    const dock =
-      '<div class="sn-dock">' +
-      '<div class="sn-actions">' +
-      '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll aria-label="' + esc(canRoll ? "ارمِ النرد" : state.phase === "pass" ? "يتم تمرير الدور" : state.busy ? "جارٍ التحريك" : "بانتظار دورك") + '"' + (canRoll ? "" : " disabled") + ">" +
-      dieHTML(state.dice) + "<span>" + (canRoll ? "ارمِ النرد" : state.phase === "pass" ? "يتم تمرير الدور…" : state.busy ? "جارٍ التحريك…" : "بانتظار الدور") + "</span></button>" +
+      "</section>" +
+      '<div class="sn-sr-actions">' +
+      '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll aria-label="' + esc(label) + '"' + (canRoll ? "" : " disabled") + ">" +
+      dieHTML(state.dice) + "<span>" + esc(label) + "</span></button>" +
+      "</div>" +
       "</div>" +
       '<div class="sn-notice" role="status" aria-live="polite" aria-atomic="true">' + esc(state.notice) + "</div>" +
       "</div>";
-
-    rootRef.innerHTML =
-      '<div class="cg-game sn-game' + (state.over ? " is-over" : "") + '">' + top + board + dock + "</div>";
   }
 
   function renderMotion() {
@@ -714,29 +663,7 @@
     });
   }
 
-  function onKey(event) {
-    if (!rootRef || event.key !== "Escape") return;
-    const menu = rootRef.querySelector(".cg-menu[open]");
-    if (!menu) return;
-    menu.open = false;
-    event.preventDefault();
-  }
-
   function onClick(event) {
-    const openMenu = rootRef && rootRef.querySelector(".cg-menu[open]");
-    if (openMenu && !(event.target.closest && event.target.closest(".cg-menu"))) {
-      openMenu.open = false;
-      return;
-    }
-    const cmd = event.target.closest ? event.target.closest("[data-bg-cmd]") : null;
-    if (cmd) {
-      event.preventDefault();
-      const menu = cmd.closest("details");
-      if (menu) menu.open = false;
-      const btn = document.getElementById(cmd.getAttribute("data-bg-cmd"));
-      if (btn && !btn.hidden) btn.click();
-      return;
-    }
     if (!state || state.over) return;
     const node = event.target.closest ? event.target.closest("[data-sn-roll]") : null;
     if (!node) return;
@@ -857,7 +784,6 @@
       }
 
       rootRef.addEventListener("click", onClick);
-      document.addEventListener("keydown", onKey);
       return {
         netSnapshot() { return state ? BG.netCodec.encode(state) : null; },
         netLoad(data) {
@@ -902,7 +828,6 @@
           specialTimer = null;
           autoTimer = null;
           if (rootRef) rootRef.removeEventListener("click", onClick);
-          document.removeEventListener("keydown", onKey);
           rootRef = null;
           apiRef = null;
           state = null;

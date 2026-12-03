@@ -598,50 +598,18 @@
     return '<div class="ld-board">' + bases + cells + lanes + center + '<div class="ld-tokens"></div></div>';
   }
 
-  function menuHTML() {
-    return (
-      '<details class="cg-menu">' +
-      '<summary aria-label="قائمة اللعبة" title="قائمة اللعبة">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-      "</svg></summary>" +
-      '<div class="cg-menu-panel" role="menu">' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameNew">لعبة جديدة</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameRules">القواعد</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnSettings">الإعدادات</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameFullscreen">ملء الشاشة</button>' +
-      '<button type="button" role="menuitem" data-bg-cmd="btnGameBack">المكتبة</button>' +
-      "</div></details>"
-    );
-  }
-
   function build() {
     tokenEls.clear();
     tokenPos.clear();
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
-      '<header class="cg-hud ld-hud">' +
-      '<div class="cg-hud-top">' +
-      '<span class="cg-brand-badge"><span class="cg-brand-icon" aria-hidden="true">🎲</span><span class="cg-brand-name">لودو</span></span>' +
-      '<div class="cg-status" role="status" aria-live="polite">' +
-      '<span class="cg-status-item"><span class="cg-status-label">دور</span> <b data-ld-turn>—</b></span>' +
-      '<span class="cg-status-item"><span class="cg-status-label">النرد</span> <b data-ld-dice>—</b></span>' +
-      '<span class="cg-status-item"><span class="cg-status-label">الرميات</span> <b data-ld-rolls>٠</b></span>' +
-      '<span class="cg-status-net" data-ld-net hidden></span>' +
-      "</div>" +
-      menuHTML() +
-      "</div>" +
-      '<div class="cg-players ld-players" data-ld-players aria-label="اللاعبون"></div>' +
-      "</header>" +
       '<div class="ld-stage">' +
       '<section class="ld-board-wrap" aria-label="لوحة لودو">' +
       boardHTML() +
       "</section>" +
+      '<div class="ld-sr-actions" data-ld-actions></div>' +
       "</div>" +
-      '<div class="ld-dock">' +
-      '<div class="ld-dock-actions" data-ld-actions></div>' +
       '<div class="ld-notice" data-ld-notice role="status" aria-live="polite" aria-atomic="true"></div>' +
-      "</div>" +
       "</div>";
   }
 
@@ -661,46 +629,14 @@
     if (node && node.textContent !== text) node.textContent = text;
   }
 
-  function playersHTML() {
-    return state.players.map((player) => {
-      const classes = ["ld-player", "p" + player.slot];
-      if (player.index === state.current && !state.over) classes.push("active");
-      if (player.isCpu) classes.push("cpu");
-      return (
-        '<div class="' + classes.join(" ") + '" style="--pc:' + player.color.css + '">' +
-        '<span class="ld-swatch"></span>' +
-        '<span class="ld-player-copy"><strong>' + esc(player.name) + "</strong>" +
-        "<small>" + ar(homeCount(player)) + "/٤ في البيت" + (player.isCpu ? " · 🤖" : "") + "</small></span>" +
-        '<span class="ld-home-dots">' + player.tokens.map((token) =>
-          '<i class="' + (token.pos >= FINISH ? "is-done" : "") + '"></i>'
-        ).join("") + "</span></div>"
-      );
-    }).join("");
-  }
-
   function actionHTML() {
     const player = cur();
-    const mine = humanCanAct(player);
-    const moves = legalMoves(player);
-    const canRoll = mine && state.phase === "roll";
+    const canRoll = humanCanAct(player) && state.phase === "roll";
     return (
-      '<div class="ld-actions">' +
       '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-ld-roll' + (canRoll ? "" : " disabled") + ">" +
       dieHTML(shown()) +
-      "<span>" + (state.phase === "roll" ? "ارمِ النرد" : state.phase === "move" ? "اختر قطعة" : "…") + "</span></button>" +
-      (state.phase === "move" && mine
-        ? '<p class="ld-action-hint">' + (moves.length ? "اضغط قطعة أو الدائرة المضيئة لنقلها " + ar(state.dice) + " خطوات." : "لا حركة.") + "</p>"
-        : "") +
-      "</div>"
+      '<span>ارمِ النرد</span></button>'
     );
-  }
-
-  function ruleLine() {
-    const o = state.opts;
-    return "★ خانات آمنة لا يمكن الأسر عليها. ٦ تمنح دورًا إضافيًا" +
-      (o.captureBonus ? "، والأسر" : "") + " والوصول للبيت يمنحان دورًا إضافيًا أيضًا. يجب أن تكون الخطوة الأخيرة للبيت مضبوطة تمامًا." +
-      (o.tripleSix ? " ثلاث ستات متتالية تُلغي الدور." : "") +
-      (o.exitOne ? " يخرج الواحد أيضًا." : "");
   }
 
   function syncTokens() {
@@ -865,15 +801,6 @@
     if (!rootRef || !state) return;
     if (!q(".ld-board")) build();
     const player = cur();
-
-    setText(q("[data-ld-turn]"), player ? player.name : "—");
-    setText(q("[data-ld-dice]"), shown() ? ar(shown()) : "—");
-    setText(q("[data-ld-rolls]"), ar(state.rolls));
-    const net = q("[data-ld-net]");
-    if (net) {
-      if (isOnline()) { net.hidden = false; setText(net, "🌐 " + (apiRef.net.isHost ? "المضيف" : "لاعب")); }
-      else net.hidden = true;
-    }
     const game = q(".ld-game");
     if (game) game.classList.toggle("is-over", !!state.over);
 
@@ -885,10 +812,8 @@
       node.classList.toggle("is-turn", slot === activeSlot);
     });
 
-    setHTML(q("[data-ld-players]"), playersHTML());
     const changedActions = setHTML(q("[data-ld-actions]"), actionHTML());
     setText(q("[data-ld-notice]"), state.notice);
-    setText(q("[data-ld-rule]"), ruleLine());
 
     syncTokens();
     syncTargets();
@@ -898,20 +823,6 @@
   /* ------------------------------ الأحداث ------------------------------ */
 
   function onClick(event) {
-    const openMenu = rootRef && rootRef.querySelector(".cg-menu[open]");
-    if (openMenu && !(event.target.closest && event.target.closest(".cg-menu"))) {
-      openMenu.open = false;
-      return;
-    }
-    const cmd = event.target.closest ? event.target.closest("[data-bg-cmd]") : null;
-    if (cmd) {
-      event.preventDefault();
-      const menu = cmd.closest("details");
-      if (menu) menu.open = false;
-      const btn = document.getElementById(cmd.getAttribute("data-bg-cmd"));
-      if (btn && !btn.hidden) btn.click();
-      return;
-    }
     if (!state || state.over) return;
     const roll = event.target.closest ? event.target.closest("[data-ld-roll]") : null;
     if (roll) {
@@ -944,16 +855,7 @@
   }
 
   function onKey(event) {
-    if (!rootRef) return;
-    if (event.key === "Escape") {
-      const menu = rootRef.querySelector(".cg-menu[open]");
-      if (menu) {
-        menu.open = false;
-        event.preventDefault();
-      }
-      return;
-    }
-    if (!state || state.over) return;
+    if (!rootRef || !state || state.over) return;
     if (event.code !== "Space" && event.key !== "Enter") return;
     const tag = event.target && event.target.tagName;
     if (tag === "BUTTON" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "A") return;
