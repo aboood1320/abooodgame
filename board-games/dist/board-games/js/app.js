@@ -1444,23 +1444,9 @@
     hero.innerHTML =
       '<span class="setup-crest" aria-hidden="true">' + emblem(game) + "</span>" +
       '<div class="setup-hero-copy">' +
-      '<span class="setup-kicker">تهيئة الطاولة</span>' +
       "<h2>إعداد " + BG.util.escape(game.name) + "</h2>" +
-      "<p>" + BG.util.escape(game.tagline || "") + "</p>" +
       "</div>";
     panel.appendChild(hero);
-
-    const facts = BG.el("div", { class: "setup-facts" });
-    facts.innerHTML = [
-      ["i-users", "اللاعبون", game.players || "—"],
-      ["i-clock", "المدة", game.duration || "—"],
-      ["i-gauge", "الصعوبة", game.complexity || "—"],
-    ]
-      .map(([ic, label, value]) =>
-        '<span class="setup-fact">' + icon(ic) + "<small>" + label + "</small><strong>" + BG.util.escape(value) + "</strong></span>"
-      )
-      .join("");
-    panel.appendChild(facts);
 
     const counts = [];
     if (Array.isArray(game.counts) && game.counts.length) {
@@ -1498,7 +1484,7 @@
     }
 
     const namesTitle = BG.el("div", { class: "setup-block-title" });
-    namesTitle.innerHTML = "<span>المقاعد واللاعبون</span><small>اختر لكل مقعد: بشري أو كمبيوتر</small>";
+    namesTitle.innerHTML = "<span>المقاعد واللاعبون</span>";
     panel.appendChild(namesTitle);
 
     const quick = BG.el("div", { class: "setup-quick" });
@@ -1537,10 +1523,27 @@
       levelSeg.appendChild(b);
     });
     levelBox.appendChild(levelSeg);
-    panel.appendChild(levelBox);
 
+    /* «المزيد»: مستوى الكمبيوتر وخيارات اللعبة وملاحظة اللعب المحلي مخفيّة افتراضيًا تحت زر واحد
+       (القيم الافتراضية تبقى مطبّقة حتى لو لم تفتحها). */
+    const more = BG.el("div", { class: "setup-more" });
+    const moreBtn = BG.el("button", { type: "button", class: "setup-more-btn", "aria-expanded": "false", "aria-controls": "setupMoreBody" });
+    moreBtn.innerHTML = '<span class="setup-more-label">المزيد</span><span class="setup-more-chev" aria-hidden="true">⌄</span>';
+    const moreBody = BG.el("div", { class: "setup-more-body", id: "setupMoreBody" });
+    moreBody.hidden = true;
+    moreBody.appendChild(levelBox);
     const optionsView = buildOptionsPanel(game, state);
-    if (optionsView) panel.appendChild(optionsView);
+    if (optionsView) moreBody.appendChild(optionsView);
+    more.appendChild(moreBtn);
+    more.appendChild(moreBody);
+    panel.appendChild(more);
+    moreBtn.addEventListener("click", () => {
+      const open = moreBody.hidden;
+      moreBody.hidden = !open;
+      moreBtn.setAttribute("aria-expanded", String(open));
+      moreBtn.classList.toggle("is-open", open);
+      moreBtn.querySelector(".setup-more-label").textContent = open ? "إخفاء" : "المزيد";
+    });
 
     function syncLevelVisibility() {
       const seats = state.types.slice(0, state.count);
@@ -1612,7 +1615,7 @@
       BG.el("span", { class: "note-icon", html: icon("i-lock") }),
       BG.el("p", { text: "اللعب محلي على نفس الجهاز، ويمكنك مزج البشر والكمبيوتر في أي مقعد. للعب مع أصدقائك في أي مكان استخدم زر «لعب جماعي» واختر الغرفة العالمية. في الألعاب ذات المعلومات السرّية يبقى المحتوى مخفيًا حتى تضغط زر «إظهار»." }),
     ]);
-    panel.appendChild(note);
+    moreBody.appendChild(note);
 
     const actions = BG.el("div", { class: "setup-actions" }, [
       BG.el("button", { type: "button", class: "bg-btn", html: icon("i-book") + "<span>دليل القواعد</span>" }),
