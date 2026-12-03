@@ -256,9 +256,9 @@ body.library-mode .library-random-btn .ic {
   }
   body.library-mode .game-card {
     flex-direction: row;
-    min-height: 104px;
+    min-height: 96px;
     border-radius: 18px;
-    contain-intrinsic-size: auto 112px;
+    contain-intrinsic-size: auto 102px;
   }
   body.library-mode .game-card:hover {
     transform: translateY(-2px);
@@ -267,8 +267,8 @@ body.library-mode .library-random-btn .ic {
     transform: translateY(0) scale(0.994);
   }
   body.library-mode .game-card .game-art {
-    flex: 0 0 118px;
-    width: 118px;
+    flex: 0 0 108px;
+    width: 108px;
     height: auto;
     max-height: none;
     aspect-ratio: auto;
@@ -287,8 +287,9 @@ body.library-mode .library-random-btn .ic {
   }
   body.library-mode .game-card-body {
     justify-content: center;
-    gap: 5px;
-    padding: 12px 13px;
+    gap: 6px;
+    min-width: 0;
+    padding: 11px 12px;
   }
   body.library-mode .game-card-title {
     gap: 6px;
@@ -297,8 +298,10 @@ body.library-mode .library-random-btn .ic {
     gap: 4px;
   }
   body.library-mode .game-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 0.95rem;
-    line-height: 1.35;
+    line-height: 1.3;
   }
   body.library-mode .game-complexity {
     padding: 3px 7px;
@@ -309,14 +312,8 @@ body.library-mode .library-random-btn .ic {
     font-size: 0.48rem;
   }
   body.library-mode .game-coop-tag .ic { width: 10px; height: 10px; }
-  body.library-mode .game-tagline {
-    min-height: 0;
-    font-size: 0.69rem;
-    line-height: 1.6;
-    -webkit-line-clamp: 2;
-  }
   body.library-mode .game-meta {
-    margin-top: 1px;
+    margin-top: 0;
     padding-top: 7px;
     gap: 6px;
   }
@@ -324,7 +321,8 @@ body.library-mode .library-random-btn .ic {
     font-size: 0.6rem;
   }
   body.library-mode .game-meta .game-open {
-    font-size: 0.62rem;
+    padding: 5px 9px;
+    font-size: 0.6rem;
   }
   body.library-mode .game-meta .game-open .ic {
     width: 13px;
@@ -448,14 +446,15 @@ body.library-mode .library-random-btn .ic {
 
 @media (max-width: 400px) {
   body.library-mode .game-card .game-art {
-    flex-basis: 104px;
-    width: 104px;
+    flex-basis: 100px;
+    width: 100px;
   }
   body.library-mode .game-card-body {
-    padding: 11px 12px;
+    padding: 10px 11px;
   }
   body.library-mode .game-name { font-size: 0.9rem; }
-  body.library-mode .game-tagline { font-size: 0.66rem; }
+  body.library-mode .game-card-badges { gap: 3px; }
+  body.library-mode .game-complexity { padding: 3px 6px; }
 }
 
 /* ------------------------------ وضع اللعب ------------------------------ */
