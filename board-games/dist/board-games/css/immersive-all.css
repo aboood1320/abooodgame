@@ -1342,6 +1342,23 @@ body.game-mode:has(.game-mount) :is(.pc-board, .sy-board) {
   margin: 0 auto;
 }
 
+/* بيت اللوحة الداخلي يبقى بحجم المربع نفسه، لا بعرض الحوض الممتد.
+   بلا ذلك يتمدد القوس فوق المسار الأيمن والأيسر ويغطي اللوحة. */
+body.game-mode:has(.game-mount) :is(.pc-center, .sy-center) {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: min(87.6cqw, 87.6cqh);
+  height: min(87.6cqw, 87.6cqh);
+  padding: 1.7% 2.5%;
+  transform: translate(-50%, -50%);
+}
+
+body.game-mode:has(.game-mount) .sy-center {
+  width: min(86.8cqw, 86.8cqh);
+  height: min(86.8cqw, 86.8cqh);
+}
+
 body.game-mode:has(.game-mount) :is(.pc-side, .sy-side) {
   position: static;
   inset: auto;
