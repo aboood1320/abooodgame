@@ -39,6 +39,7 @@
   let moveTimer = null;
   let autoTimer = null;
   let keyHandler = null;
+  let padObserver = null;
   const tokenEls = new Map();
   const tokenPos = new Map();
 
@@ -605,10 +606,6 @@
       '<div class="cg-game ld-game">' +
       '<div class="cg-turn ld-turn" data-ld-turn aria-hidden="true">' +
       '<strong class="cg-turn-name" data-ld-turn-name></strong>' +
-      '<span class="ld-turn-badge">' +
-      '<span class="ld-turn-avatar" data-ld-turn-avatar></span>' +
-      '<span class="ld-turn-flag">دور</span>' +
-      "</span>" +
       "</div>" +
       '<div class="ld-stage">' +
       '<section class="ld-board-wrap" aria-label="لوحة لودو">' +
@@ -634,6 +631,38 @@
 
   function setText(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
+  }
+
+  /* FX يبني شريحة صاحب الدور ويعيد بناءها عند تغيّر الدور أو حالة الزر،
+     فنملأ أفتار اللاعب واسمه داخل الشريحة بعد ظهورها. */
+  function syncPadProfile(player) {
+    if (!rootRef || !state || !player) return;
+    const pad = q('.ld-board > .fx-rollpad[data-pad="1"]');
+    if (!pad) return;
+    const icon = pad.querySelector(".fx-pad-who-icon");
+    if (icon) {
+      /* نستخدم مفتاحًا من بيانات الملف الشخصي بدل HTML، لأن رسّام الأفتار
+         يولّد معرّفات تدرّج جديدة في كل نداء. */
+      const seat = (BG.playerProfile && BG.playerProfile.roster && BG.playerProfile.roster[Number(player.index)]) || {};
+      const key = [
+        player.index,
+        player.name,
+        player.type,
+        JSON.stringify(player.profile || null),
+        JSON.stringify(seat.profile || null),
+        seat.avatarId || "",
+        seat.profileColor || "",
+      ].join("|");
+      if (icon.__ldProfileKey !== key) {
+        icon.__ldProfileKey = key;
+        const html = BG.playerProfile && BG.playerProfile.playerHTML
+          ? BG.playerProfile.playerHTML(player, "ld-pad-avatar-art")
+          : '<span class="ld-pad-avatar-dot"></span>';
+        icon.innerHTML = html;
+      }
+    }
+    const name = pad.querySelector(".fx-pad-who-name");
+    if (name && name.textContent !== player.name) name.textContent = player.name;
   }
 
   function actionHTML() {
@@ -818,14 +847,7 @@
       if (showTurn) {
         turn.style.setProperty("--turn-color", player.color.css);
         turn.classList.toggle("is-cpu", !!player.isCpu);
-        setText(q("[data-ld-turn-name]"), player.name);
-        const avatar = q("[data-ld-turn-avatar]");
-        if (avatar) {
-          const html = BG.playerProfile && BG.playerProfile.playerHTML
-            ? BG.playerProfile.playerHTML(player, "ld-turn-avatar-art")
-            : '<span class="ld-turn-avatar-dot"></span>';
-          setHTML(avatar, html);
-        }
+        setText(q("[data-ld-turn-name]"), "دور " + player.name);
       }
     }
     /* موضع زر النرد يتبع قاعدة صاحب الدور (0 أعلى يسار، 1 أعلى يمين، 2 أسفل يمين، 3 أسفل يسار) */
@@ -849,6 +871,7 @@
     syncTokens();
     syncTargets();
     if (changedActions) animateDie();
+    if (showTurn) syncPadProfile(player);
   }
 
   /* ------------------------------ الأحداث ------------------------------ */
@@ -1016,6 +1039,13 @@
       keyHandler = onKey;
       document.addEventListener("keydown", keyHandler);
 
+      if (typeof MutationObserver === "function" && rootRef) {
+        padObserver = new MutationObserver(() => {
+          if (state) syncPadProfile(cur());
+        });
+        padObserver.observe(rootRef, { childList: true, subtree: true });
+      }
+
       return {
         netSnapshot() { return state ? BG.netCodec.encode(state) : null; },
         netLoad(data) {
@@ -1051,6 +1081,8 @@
           clearTimeout(autoTimer);
           moveTimer = null;
           autoTimer = null;
+          if (padObserver) padObserver.disconnect();
+          padObserver = null;
           if (keyHandler) document.removeEventListener("keydown", keyHandler);
           keyHandler = null;
           if (rootRef) {
