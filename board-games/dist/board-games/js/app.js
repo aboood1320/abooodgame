@@ -345,7 +345,28 @@
     sceneObserver.observe(node);
   }
 
+  /* تنظيف شامل عند دخول المكتبة: يزيل أي قفل تمرير أو طبقة عائمة خلّفها وضع اللعب،
+     حتى لو عاد المستخدم عبر زر «المكتبة» أو زر الرجوع أو تغيير الهاش. */
+  function resetPageShell() {
+    const body = document.body;
+    if (body.classList.contains("board-only") && BG.fx && typeof BG.fx.setBoardOnly === "function") {
+      try { BG.fx.setBoardOnly(false, false); } catch (err) { /* لا يهم */ }
+    }
+    ["game-mode", "board-only", "bo-drawer-open", "net-locked", "fullscreen-game", "fullscreen-native", "fullscreen-fallback"].forEach((name) => {
+      body.classList.remove(name);
+    });
+    [body, document.documentElement].forEach((node) => {
+      ["overflow", "overflow-x", "overflow-y", "height", "pointer-events"].forEach((prop) => {
+        node.style.removeProperty(prop);
+      });
+    });
+    body.style.removeProperty("--bo-tray-h");
+    document.querySelectorAll(".bo-tray, .bo-scrim, .bo-drawer-bar").forEach((node) => node.remove());
+    if (BG.closeDialogs) BG.closeDialogs();
+  }
+
   function renderLibrary() {
+    resetPageShell();
     document.body.classList.add("library-mode");
     document.body.classList.remove("game-mode");
     if (libraryBuilt && els.libraryGrid.querySelector(".game-card")) {

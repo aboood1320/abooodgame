@@ -603,6 +603,11 @@
     tokenPos.clear();
     rootRef.innerHTML =
       '<div class="cg-game ld-game">' +
+      '<div class="cg-turn ld-turn" data-ld-turn aria-hidden="true">' +
+      '<span class="cg-turn-pawn" aria-hidden="true"></span>' +
+      '<span class="cg-turn-label">دور</span>' +
+      '<strong class="cg-turn-name" data-ld-turn-name></strong>' +
+      "</div>" +
       '<div class="ld-stage">' +
       '<section class="ld-board-wrap" aria-label="لوحة لودو">' +
       boardHTML() +
@@ -803,6 +808,17 @@
     const player = cur();
     const game = q(".ld-game");
     if (game) game.classList.toggle("is-over", !!state.over);
+
+    const turn = q("[data-ld-turn]");
+    if (turn) {
+      const showTurn = !!player && !state.over;
+      turn.hidden = !showTurn;
+      if (showTurn) {
+        turn.style.setProperty("--turn-color", player.color.css);
+        turn.classList.toggle("is-cpu", !!player.isCpu);
+        setText(q("[data-ld-turn-name]"), player.name);
+      }
+    }
 
     const used = new Set(state.players.map((item) => item.slot));
     const activeSlot = player && !state.over ? player.slot : -1;
