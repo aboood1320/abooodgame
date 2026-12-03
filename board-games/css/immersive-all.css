@@ -1,0 +1,1235 @@
+/* ==========================================================================
+   IMMERSIVE ALL — تجربة ألعاب موحّدة بلا صناديق جانبية
+   يُحمّل آخرًا فوق أنماط كل لعبة. يحافظ على الهيدر العام وشريط اللعبة،
+   يخفي الواجهة المكررة، ويحوّل اللوحات والأوامر إلى عناصر عائمة.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1) قشرة الصفحة: ارتفاع ثابت وتمرير داخلي للعبة فقط
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.game-mode:has(.game-mount) .bg-app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(6px, 1.2vw, 12px) clamp(8px, 2vw, 22px) 0;
+}
+
+body.game-mode:has(.game-mount) .bg-topbar {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+
+body.game-mode:has(.game-mount) #mainContent {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) #gameView {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) #gameView[hidden] {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .game-toolbar {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+}
+
+body.game-mode:has(.game-mount) .game-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+body.game-mode:has(.game-mount) .game-mount {
+  width: 100%;
+  height: 100%;
+  padding: 8px 2px 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.game-mode:has(.game-mount) .game-mount > * {
+  margin-inline: auto;
+}
+
+body.game-mode:has(.game-mount) .game-mount.is-mobile-scaled {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+  padding-inline: 2px;
+}
+
+body.game-mode:has(.game-mount) .game-mount.is-mobile-scaled > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   2) إخفاء الزوائد: الفوتر، السجل السفلي، القفز للمحتوى، وأشرطة العنوان المكررة
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) :is(.bg-foot, #gameLogCard, .bg-to-top, .skip-link) {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) :is(.cg-top, .xg-bar, .wq-top, .spl-board-head, .ttr-head-brand) {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .board-head:not(.risk-board-head) {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .ttr-head {
+  justify-content: flex-end;
+  padding: 0 0 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .fi-board-head > div:first-child > strong {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .risk-board-head {
+  justify-content: flex-end;
+  padding: 0;
+  margin: 0 0 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .risk-board-head > :not(.risk-zoom) {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .pan-brand,
+body.game-mode:has(.game-mount) .coop-brand {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3) طي تخطيطات الألعاب إلى عمود واحد وإخفاء الأشرطة الجانبية المعلوماتية
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) :is(
+  .chess-layout, .mono-layout, .cat-layout, .ttr-layout, .carc-layout,
+  .risk-layout, .scrab-layout, .cluedo-layout, .spl-layout, .pan-layout,
+  .tav-layout, .pc-layout, .sy-layout, .ll-layout, .az-layout, .cn-layout,
+  .cp-layout, .dmn-layout, .fs-layout, .kt-layout, .nt-layout, .ot-layout,
+  .rk-layout, .sw-layout, .tk-layout, .tm-layout, .wg-layout, .coop-shell,
+  .cg-grid, .wq-grid
+) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+body.game-mode:has(.game-mount) .xg-grid:has(> aside) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.game-mode:has(.game-mount) :is(
+  .az-side, .ot-side, .st-side, .sw-side, .tm-side, .kt-side, .cn-side,
+  .nt-side, .fs-side, .sk-side, .tk-side, .wg-side, .dmn-side, .pan-side,
+  .tav-side, .wq-side, .ll-side, .rk-side, .cp-side, .coop-side,
+  .cg-side:not(.ll-side)
+) {
+  display: none !important;
+}
+
+/* ألغِ عرض الأشرطة الجانبية القديمة في التخطيطات التي تعتمد على شبكة */
+body.game-mode:has(.game-mount) :is(
+  .chess-layout, .mono-layout, .cat-layout, .ttr-layout, .carc-layout,
+  .risk-layout, .scrab-layout, .cluedo-layout, .spl-layout, .pan-layout,
+  .tav-layout, .pc-layout, .sy-layout, .ll-layout
+) > * {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+   4) لوحات وأسطح اللعب: إزالة الإطارات الثقيلة وإبراز اللوحة
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) :is(
+  .mono-board-wrap, .cat-board-wrap, .ttr-board-wrap, .carc-board-wrap,
+  .scrab-board-wrap, .cluedo-board-wrap, .risk-board-wrap, .tav-board-wrap,
+  .wq-board, .wq-center, .spl-board
+) {
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .pan-board-head {
+  margin-bottom: 4px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .coop-teambar {
+  margin-bottom: 4px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .coop-teambar-side {
+  justify-content: flex-start;
+}
+
+/* --------------------------------------------------------------------------
+   5) الأزرار العائمة للدور
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount):has(#gameTurnBeacon:not([hidden])) .game-status {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+#gameTurnBeacon {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 38px;
+  max-width: min(92vw, 620px);
+  margin: 9px auto 0;
+  padding: 7px 20px;
+  border: 1px solid color-mix(in srgb, var(--accent, #e2b45e) 46%, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  color: #fff7e6;
+  background:
+    radial-gradient(120% 180% at 50% -60%, color-mix(in srgb, var(--accent, #e2b45e) 26%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(18, 32, 38, 0.94), rgba(6, 15, 20, 0.96));
+  box-shadow:
+    0 14px 34px -22px rgba(0, 0, 0, 0.95),
+    0 0 0 1px color-mix(in srgb, var(--accent, #e2b45e) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  text-align: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#gameTurnBeacon[hidden] {
+  display: none;
+}
+
+#gameTurnBeacon .gtb-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent, #e2b45e) 86%, #fff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #e2b45e) 16%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent, #e2b45e) 70%, transparent);
+  animation: gtb-pulse 1.8s ease-in-out infinite;
+}
+
+#gameTurnBeacon .gtb-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#gameTurnBeacon.is-over {
+  border-color: rgba(255, 206, 120, 0.66);
+  background:
+    radial-gradient(120% 180% at 50% -60%, rgba(255, 199, 96, 0.3), transparent 70%),
+    linear-gradient(180deg, rgba(38, 26, 12, 0.96), rgba(14, 9, 4, 0.97));
+}
+
+#gameTurnBeacon.is-over .gtb-dot {
+  background: #ffd27c;
+  animation: none;
+}
+
+@keyframes gtb-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #e2b45e) 12%, transparent),
+      0 0 10px color-mix(in srgb, var(--accent, #e2b45e) 46%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent, #e2b45e) 20%, transparent),
+      0 0 20px color-mix(in srgb, var(--accent, #e2b45e) 78%, transparent);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6) حوض الأوامر السفلي العائم (الألعاب ذات الأوامر الجانبية)
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) :is(
+  .chess-side, .mono-side, .cat-side, .carc-side, .risk-side, .scrab-side,
+  .cluedo-side, .ttr-side, .spl-side, .pc-side, .sy-side
+) {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 70;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px 10px;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(3, 10, 13, 0.5) 26%, rgba(3, 10, 13, 0.92) 100%);
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .chess-side, .mono-side, .cat-side, .carc-side, .risk-side, .scrab-side,
+  .cluedo-side, .ttr-side, .spl-side, .pc-side, .sy-side
+) > * {
+  pointer-events: auto;
+}
+
+/* إخفاء الأجزاء المعلوماتية داخل الأشرطة الجانبية المرساة */
+body.game-mode:has(.game-mount) .chess-side > :not(.ch-controls),
+body.game-mode:has(.game-mount) .mono-side > :not(.action-panel):not(.manage-panel),
+body.game-mode:has(.game-mount) .cat-side > :not(.cat-banner):not(.cat-controls):not(.cat-secret),
+body.game-mode:has(.game-mount) .carc-side > :not(.carc-tray-panel),
+body.game-mode:has(.game-mount) .scrab-side > :not(.scrab-actions):not(.secret-panel),
+body.game-mode:has(.game-mount) .cluedo-side > :not(.cluedo-actions):not(.secret-panel),
+body.game-mode:has(.game-mount) .ttr-side > :not(.ttr-market):not(.ttr-actions):not(.ttr-secret),
+body.game-mode:has(.game-mount) .spl-side > :not(.action-panel),
+body.game-mode:has(.game-mount) .pc-side > :not(.pc-dice-panel),
+body.game-mode:has(.game-mount) .sy-side > :not(.sy-draw-panel) {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .risk-side :is(.risk-turn, .risk-players) {
+  display: none !important;
+}
+
+/* أبقِ أوامر ريسك وسجل آخر معركة فقط داخل الحوض */
+body.game-mode:has(.game-mount) .risk-side > [data-side-rest] {
+  display: none !important;
+}
+
+/* مظهر موحّد للألواح المرساة */
+body.game-mode:has(.game-mount) :is(
+  .ch-controls,
+  .mono-side .action-panel,
+  .mono-side .manage-panel,
+  .cat-side .cat-banner,
+  .cat-side .cat-controls,
+  .carc-side .carc-tray-panel,
+  .risk-side .risk-actions,
+  .risk-side .risk-battle-panel,
+  .scrab-side .scrab-actions,
+  .cluedo-side .cluedo-actions,
+  .ttr-side .ttr-market,
+  .ttr-side .ttr-actions,
+  .spl-side .action-panel,
+  .pc-side .pc-dice-panel,
+  .sy-side .sy-draw-panel
+) {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: min(96vw, 980px);
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, #e2b45e) 26%, rgba(255, 255, 255, 0.08));
+  border-radius: 18px;
+  background:
+    radial-gradient(130% 150% at 50% -30%, color-mix(in srgb, var(--accent, #e2b45e) 12%, transparent), transparent 68%),
+    linear-gradient(170deg, rgba(16, 28, 34, 0.94), rgba(5, 13, 17, 0.96));
+  box-shadow:
+    0 22px 50px -28px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+/* منع العناوين الداخلية المكررة داخل الألواح المرساة */
+body.game-mode:has(.game-mount) .mono-side .mpanel-head,
+body.game-mode:has(.game-mount) .scrab-side .scrab-panel-head,
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-panel-head,
+body.game-mode:has(.game-mount) .ttr-side .ttr-panel-head,
+body.game-mode:has(.game-mount) .spl-side .spl-panel-head,
+body.game-mode:has(.game-mount) .pc-side .xg-spread,
+body.game-mode:has(.game-mount) .sy-side .xg-spread {
+  display: none !important;
+}
+
+/* الشطرنج */
+body.game-mode:has(.game-mount) .ch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  padding: 7px;
+  border-radius: 999px;
+}
+
+body.game-mode:has(.game-mount) .ch-controls .bg-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  padding: 0 14px;
+}
+
+body.game-mode:has(.game-mount) .ch-controls .ch-wide {
+  grid-column: auto;
+}
+
+/* مونوبولي */
+body.game-mode:has(.game-mount) .mono-side .action-panel {
+  width: min(660px, 96vw);
+}
+
+body.game-mode:has(.game-mount) .mono-side .manage-panel {
+  width: min(560px, 96vw);
+  max-height: 32dvh;
+  overflow-y: auto;
+}
+
+/* كاتان */
+body.game-mode:has(.game-mount) .cat-side .cat-banner,
+body.game-mode:has(.game-mount) .cat-side .cat-controls {
+  width: auto;
+  max-width: min(96vw, 560px);
+}
+
+body.game-mode:has(.game-mount) .cat-side .cat-controls {
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+
+/* كاركاسون */
+body.game-mode:has(.game-mount) .carc-side .carc-tray-panel {
+  width: min(820px, 96vw);
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-tray {
+  align-items: center;
+  gap: 10px;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-tray-tile {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-tray-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-tray-info strong {
+  font-size: 0.8rem;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-tray-info small:not(.carc-tray-count) {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-actions {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+body.game-mode:has(.game-mount) .carc-side .carc-actions .bg-btn {
+  padding: 7px 10px;
+}
+
+/* ريسك */
+body.game-mode:has(.game-mount) .risk-side .risk-actions,
+body.game-mode:has(.game-mount) .risk-side .risk-battle-panel {
+  width: auto;
+  max-width: min(96vw, 640px);
+}
+
+body.game-mode:has(.game-mount) .risk-side .risk-actions {
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+
+/* سكرابل */
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: min(96vw, 900px);
+  max-height: none;
+  padding: 8px;
+  overflow: visible;
+}
+
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions .scrab-kicker,
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions .scrab-preview-panel,
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions .scrab-hint {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions .scrab-action-row {
+  display: contents;
+}
+
+body.game-mode:has(.game-mount) .scrab-side .scrab-actions .bg-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+/* كلويدو */
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-actions {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: min(96vw, 860px);
+  padding: 8px;
+  border-radius: 999px;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-actions .cluedo-kicker,
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-actions .cluedo-hint {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-actions .cluedo-action-row {
+  display: contents;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side .cluedo-actions .bg-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+/* تيكيت تو رايد */
+body.game-mode:has(.game-mount) .ttr-side .ttr-market {
+  width: auto;
+  max-width: min(96vw, 500px);
+}
+
+body.game-mode:has(.game-mount) .ttr-side .ttr-market-strip {
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .ttr-side .ttr-market-card {
+  width: 46px;
+  height: 68px;
+  padding: 0;
+}
+
+body.game-mode:has(.game-mount) .ttr-side .ttr-actions {
+  width: auto;
+  max-width: min(96vw, 560px);
+}
+
+body.game-mode:has(.game-mount) .ttr-side .ttr-actions .ttr-action-group {
+  gap: 6px;
+}
+
+/* سبندور */
+body.game-mode:has(.game-mount) .spl-side .action-panel {
+  width: min(700px, 96vw);
+}
+
+/* بارشيسي */
+body.game-mode:has(.game-mount) .pc-side .pc-dice-panel {
+  width: min(600px, 96vw);
+}
+
+/* سوري */
+body.game-mode:has(.game-mount) .sy-side .sy-draw-panel {
+  width: min(600px, 96vw);
+}
+
+/* --------------------------------------------------------------------------
+   7) حاويات الأسرار العائمة
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) {
+  position: fixed;
+  inset: clamp(170px, 21vh, 200px) auto auto max(10px, env(safe-area-inset-left));
+  z-index: 82;
+  width: min(250px, 78vw);
+  max-height: min(44dvh, 400px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--accent, #e2b45e) 34%, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent, #e2b45e) 12%, transparent), transparent 62%),
+    linear-gradient(168deg, rgba(15, 28, 34, 0.96), rgba(5, 13, 17, 0.98));
+  box-shadow:
+    0 26px 60px -30px rgba(0, 0, 0, 0.98),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  pointer-events: auto;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) .secret-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, rgba(12, 23, 29, 0.98), rgba(12, 23, 29, 0.86));
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) .secret-title {
+  font-size: 0.72rem;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) .secret-owner {
+  font-size: 0.56rem;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) .secret-toggle {
+  padding: 4px 8px;
+  font-size: 0.62rem;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+):not(.revealed) .secret-hint {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+):not(.revealed) {
+  width: auto;
+  max-width: min(250px, 78vw);
+}
+
+body.game-mode:has(.game-mount) :is(
+  .cat-side .cat-secret,
+  .risk-side .secret-panel,
+  .scrab-side > .secret-panel,
+  .cluedo-side > .secret-panel,
+  .ttr-side > .ttr-secret
+) .secret-body {
+  padding: 9px;
+}
+
+/* كلويدو: يد اللاعب كصفّ بطاقات صغير بدل صندوق طويل */
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel {
+  width: min(300px, 82vw);
+  max-height: min(30dvh, 260px);
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cluedo-hand {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cluedo-hand-group {
+  gap: 3px;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cluedo-hand-cards {
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 4px;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cl-card-tile-art {
+  aspect-ratio: 5 / 6;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cl-card-tile-copy {
+  padding: 2px 3px 3px;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cl-card-tile-copy strong {
+  font-size: 0.46rem;
+}
+
+body.game-mode:has(.game-mount) .cluedo-side > .secret-panel .cl-card-tile-copy small {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   8) مساحة سفلية تمنع تغطية الحوض لمحتوى اللوحة
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) .game-mount:has(.chess-side) { padding-bottom: 96px; }
+body.game-mode:has(.game-mount) .game-mount:has(.mono-side) { padding-bottom: 200px; }
+body.game-mode:has(.game-mount) .game-mount:has(.cat-side) { padding-bottom: 160px; }
+body.game-mode:has(.game-mount) .game-mount:has(.carc-side) { padding-bottom: 150px; }
+body.game-mode:has(.game-mount) .game-mount:has(.risk-side) { padding-bottom: 170px; }
+body.game-mode:has(.game-mount) .game-mount:has(.scrab-side) { padding-bottom: 180px; }
+body.game-mode:has(.game-mount) .game-mount:has(.cluedo-side) { padding-bottom: 150px; }
+body.game-mode:has(.game-mount) .game-mount:has(.ttr-side) { padding-bottom: 250px; }
+body.game-mode:has(.game-mount) .game-mount:has(.spl-side) { padding-bottom: 160px; }
+body.game-mode:has(.game-mount) .game-mount:has(.pc-side) { padding-bottom: 160px; }
+body.game-mode:has(.game-mount) .game-mount:has(.sy-side) { padding-bottom: 180px; }
+
+/* --------------------------------------------------------------------------
+   8.5) إصلاحات لوحات الألعاب الطويلة والضيقة
+   -------------------------------------------------------------------------- */
+
+/* تاكينوكو: اللوحة أولًا، والأوامر في حوض سفلي عائم */
+body.game-mode:has(.game-mount) .tk-weather {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .tk-board-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.game-mode:has(.game-mount) .tk-board-panel > .xg-spread {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .tk-actions {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 70;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 8px;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(3, 10, 13, 0.5) 26%, rgba(3, 10, 13, 0.92) 100%);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+body.game-mode:has(.game-mount) .tk-actions > * {
+  pointer-events: auto;
+}
+
+body.game-mode:has(.game-mount) .tk-actions > .xg-spread {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-action-grid {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-action {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 42px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-action small {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-action-icon {
+  font-size: 1rem;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-end-row {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-end-row .xg-note {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .tk-actions .tk-mode {
+  flex: 1 1 100%;
+  max-height: 30dvh;
+  overflow-y: auto;
+  margin: 0;
+}
+
+body.game-mode:has(.game-mount) .game-mount:has(.tk-actions) {
+  padding-bottom: 190px;
+}
+
+/* الجزيرة المحرمة: اللوحة أولًا، والأوامر في حوض سفلي عائم */
+body.game-mode:has(.game-mount) .fi-shell .coop-teambar {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-main {
+  display: flex;
+  flex-direction: column;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .fi-board-wrap {
+  order: -1;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 70;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: none;
+  max-height: 38dvh;
+  margin: 0;
+  padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(3, 10, 13, 0.5) 24%, rgba(3, 10, 13, 0.92) 100%);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) > * {
+  pointer-events: auto;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .coop-panel-head {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .coop-banner {
+  flex: 1 1 100%;
+  justify-content: center;
+  margin: 0 !important;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) > .coop-btn {
+  width: auto !important;
+  margin: 0 !important;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .fi-actions {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .fi-action {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .fi-action small {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .coop-btn-row {
+  flex: 1 1 100%;
+  justify-content: center;
+  margin: 0 !important;
+}
+
+body.game-mode:has(.game-mount) .fi-shell .coop-panel:has(.fi-actions) .coop-note {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .game-mount:has(.fi-actions) {
+  padding-bottom: 190px;
+}
+
+/* الطاولة: أعد شد اللوحة إلى العرض المتاح بدل انكماشها */
+body.game-mode:has(.game-mount) .tav-board-wrap {
+  width: min(100%, 620px);
+}
+
+/* أزول: كبّر الخلايا على الشاشات الواسعة */
+@media (min-width: 981px) {
+  body.game-mode:has(.game-mount) .az-board {
+    width: min(100%, 820px);
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  body.game-mode:has(.game-mount) .az-factories {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  body.game-mode:has(.game-mount) .az-board-grid {
+    grid-template-columns: max-content max-content;
+    justify-content: center;
+    gap: clamp(24px, 4vw, 56px);
+  }
+
+  body.game-mode:has(.game-mount) .az-factory-tiles {
+    min-height: 34px;
+    gap: 5px;
+  }
+
+  body.game-mode:has(.game-mount) .az-tile {
+    width: 26px;
+    height: 26px;
+  }
+
+  body.game-mode:has(.game-mount) .az-pattern-cell {
+    width: 40px;
+    height: 40px;
+  }
+
+  body.game-mode:has(.game-mount) .az-wall {
+    width: 212px;
+    max-width: none;
+    gap: 3px;
+  }
+
+  body.game-mode:has(.game-mount) .az-floor-cell {
+    width: 40px;
+    height: 40px;
+  }
+
+  body.game-mode:has(.game-mount) .az-floor-wrap {
+    justify-content: center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9) الهواتف والأجهزة المتوسطة
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 980px) {
+  body.game-mode:has(.game-mount) .bg-app {
+    padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  }
+
+  body.game-mode:has(.game-mount) .game-toolbar {
+    margin-bottom: 0;
+  }
+
+  body.game-mode:has(.game-mount) .game-mount {
+    padding: 4px 0 14px;
+  }
+
+  /* لا تفرض عرضًا مصغّرًا على جذر اللعبة؛ اللوحات العريضة تحتفظ بتمريرها الداخلي */
+  body.game-mode:has(.game-mount) .game-mount.is-mobile-scaled > * {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  body.game-mode:has(.game-mount) .game-mount:is(
+    :has(.chess-side), :has(.mono-side), :has(.cat-side), :has(.carc-side),
+    :has(.risk-side), :has(.scrab-side), :has(.cluedo-side), :has(.ttr-side),
+    :has(.spl-side), :has(.pc-side), :has(.sy-side)
+  ) {
+    padding-bottom: min(46dvh, 360px);
+  }
+
+  #gameTurnBeacon {
+    min-height: 34px;
+    margin-top: 7px;
+    padding: 6px 14px;
+    font-size: 0.74rem;
+    max-width: 94vw;
+  }
+}
+
+@media (max-width: 640px) {
+  body.game-mode:has(.game-mount) .bg-topbar {
+    margin-bottom: 6px;
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .chess-side, .mono-side, .cat-side, .carc-side, .risk-side, .scrab-side,
+    .cluedo-side, .ttr-side, .spl-side, .pc-side, .sy-side
+  ) {
+    gap: 6px;
+    padding: 8px max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .ch-controls,
+    .mono-side .action-panel,
+    .cat-side .cat-banner,
+    .cat-side .cat-controls,
+    .carc-side .carc-tray-panel,
+    .risk-side .risk-actions,
+    .risk-side .risk-battle-panel,
+    .scrab-side .scrab-actions,
+    .cluedo-side .cluedo-actions,
+    .ttr-side .ttr-market,
+    .ttr-side .ttr-actions,
+    .spl-side .action-panel,
+    .pc-side .pc-dice-panel,
+    .sy-side .sy-draw-panel
+  ) {
+    width: 100%;
+    max-width: none;
+    padding: 7px 8px;
+    border-radius: 14px;
+  }
+
+  body.game-mode:has(.game-mount) .mono-side .action-panel,
+  body.game-mode:has(.game-mount) .mono-side .manage-panel,
+  body.game-mode:has(.game-mount) .scrab-side .scrab-actions,
+  body.game-mode:has(.game-mount) .spl-side .action-panel {
+    max-height: 30dvh;
+  }
+
+  /* اللوحات الصغيرة داخل الحوض */
+  body.game-mode:has(.game-mount) .carc-side .carc-tray-tile {
+    flex-basis: 56px;
+    width: 56px;
+    height: 56px;
+  }
+
+  body.game-mode:has(.game-mount) .carc-side .carc-tray-count {
+    font-size: 0.6rem;
+  }
+
+  body.game-mode:has(.game-mount) .ttr-side .ttr-market-card {
+    width: 38px;
+    height: 56px;
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .cat-side .cat-secret,
+    .risk-side .secret-panel,
+    .scrab-side > .secret-panel,
+    .cluedo-side > .secret-panel,
+    .ttr-side > .ttr-secret
+  ) {
+    top: auto;
+    bottom: calc(min(46dvh, 360px) + 8px);
+    left: max(6px, env(safe-area-inset-left));
+    width: min(200px, 56vw);
+    max-height: 30dvh;
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .cat-side .cat-secret,
+    .risk-side .secret-panel,
+    .scrab-side > .secret-panel,
+    .cluedo-side > .secret-panel,
+    .ttr-side > .ttr-secret
+  ):not(.revealed) {
+    width: auto;
+    max-width: min(200px, 56vw);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9.5) الهواتف: بطاقات الأسرار شريطًا سفليًا رقيقًا فوق الحوض
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  body.game-mode:has(.game-mount) :is(
+    .cat-side .cat-secret,
+    .risk-side .secret-panel,
+    .scrab-side > .secret-panel,
+    .cluedo-side > .secret-panel,
+    .ttr-side > .ttr-secret
+  ) {
+    top: auto;
+    right: max(6px, env(safe-area-inset-right));
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+    left: max(6px, env(safe-area-inset-left));
+    width: auto;
+    max-width: none;
+    max-height: 128px;
+    border-radius: 14px;
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .cat-side .cat-secret,
+    .risk-side .secret-panel,
+    .scrab-side > .secret-panel,
+    .cluedo-side > .secret-panel,
+    .ttr-side > .ttr-secret
+  ) .secret-head {
+    padding: 5px 9px;
+  }
+
+  body.game-mode:has(.game-mount) :is(
+    .cat-side .cat-secret,
+    .risk-side .secret-panel,
+    .scrab-side > .secret-panel,
+    .cluedo-side > .secret-panel,
+    .ttr-side > .ttr-secret
+  ) .secret-body {
+    padding: 6px 8px;
+    overflow: auto;
+  }
+
+  /* مواضع مخصّصة فوق حوض كل لعبة */
+  body.game-mode:has(.game-mount) .cat-side .cat-secret {
+    bottom: calc(159px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.game-mode:has(.game-mount) .ttr-side > .ttr-secret {
+    bottom: calc(280px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.game-mode:has(.game-mount) .cluedo-side > .secret-panel {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+    max-height: 128px;
+  }
+
+  body.game-mode:has(.game-mount) .scrab-side > .secret-panel {
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.game-mode:has(.game-mount) .risk-side .secret-panel {
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* قلّص حوض ريسك على الهاتف: الأوامر فقط دون سجل المعركة */
+  body.game-mode:has(.game-mount) .risk-side .risk-battle-panel {
+    display: none !important;
+  }
+
+  /* قلّص حوض تيكيت تو رايد: أخفِ سطر الحالة والملاحظات */
+  body.game-mode:has(.game-mount) .ttr-side .ttr-draw-state,
+  body.game-mode:has(.game-mount) .ttr-side .ttr-hint {
+    display: none !important;
+  }
+
+  /* حشوة أوضح للأحواض الجديدة */
+  body.game-mode:has(.game-mount) .game-mount:has(.tk-actions),
+  body.game-mode:has(.game-mount) .game-mount:has(.fi-actions) {
+    padding-bottom: 210px;
+  }
+}
+
+/* في وضع ملء الشاشة تختفي الشارة لأن شريط HUD يعرض الحالة نفسها */
+body.fullscreen-game #gameTurnBeacon {
+  display: none !important;
+}
+
+/* احترام تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  #gameTurnBeacon .gtb-dot {
+    animation: none;
+  }
+}
