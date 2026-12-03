@@ -1222,6 +1222,512 @@ body.game-mode:has(.game-mount) .tav-board-wrap {
   }
 }
 
+/* --------------------------------------------------------------------------
+   10) ملاءمة إلزامية داخل الشاشة — ألعاب اللوحات الخالصة
+   اللوحة تتمدد داخل مساحة مرنة، والأوامر تبقى في تدفّق أسفلها.
+   لا تمرير رأسي ولا حشوات سفلية ولا تداخل مع اللوحة.
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.game-mount) .game-mount {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 2px 6px;
+  overflow: hidden;
+}
+
+body.game-mode:has(.game-mount) .game-mount > * {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-height: 100%;
+}
+
+body.game-mode:has(.game-mount) .game-stage {
+  overflow: hidden;
+}
+
+/* ألغِ الحشوات السفلية القديمة الخاصة بالأحواض العائمة */
+body.game-mode:has(.game-mount) .game-mount:is(
+  :has(.chess-side), :has(.pc-side), :has(.sy-side)
+) {
+  padding-bottom: 6px;
+}
+
+/* ------------------------------ الشطرنج ------------------------------ */
+
+body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+
+body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-main {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  padding: 8px;
+  overflow: hidden;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-center {
+  width: min(100cqw, max(220px, calc(100cqh - 140px)));
+  max-width: 720px;
+  height: 100%;
+  max-height: 100%;
+  margin-inline: auto;
+  justify-content: center;
+  gap: 9px;
+}
+
+body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-side {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.game-mode:has(.game-mount) #gameView[data-game="chess"] .ch-controls {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 8px;
+}
+
+/* ------------------------------ بارشيسي وسوري ------------------------------ */
+
+body.game-mode:has(.game-mount) :is(.pc, .sy) {
+  height: 100%;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) :is(.pc-layout, .sy-layout) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+
+body.game-mode:has(.game-mount) :is(.pc-board-wrap, .sy-board-wrap) {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) :is(.pc-board, .sy-board) {
+  width: min(100cqw, 100cqh);
+  max-width: none;
+  margin: 0 auto;
+}
+
+body.game-mode:has(.game-mount) :is(.pc-side, .sy-side) {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.game-mode:has(.game-mount) .pc-side .pc-dice-panel,
+body.game-mode:has(.game-mount) .sy-side .sy-draw-panel {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  width: min(96vw, 760px);
+  max-height: none;
+  padding: 6px 10px;
+  overflow: hidden;
+}
+
+/* بارشيسي: نرد وأزرار في صف واحد وملاحظة واحدة قصيرة */
+body.game-mode:has(.game-mount) .pc-side .pc-dice {
+  flex: 0 0 auto;
+  padding: 0;
+  gap: 8px;
+}
+
+body.game-mode:has(.game-mount) .pc-side .pc-dice .xg-die {
+  width: 42px;
+  height: 42px;
+}
+
+body.game-mode:has(.game-mount) .pc-side :is(.pc-roll, .pc-end) {
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+}
+
+body.game-mode:has(.game-mount) .pc-side .pc-dice-panel > .xg-note {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.64rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.game-mode:has(.game-mount) .pc-side .pc-dice-panel > .xg-note ~ .xg-note {
+  display: none !important;
+}
+
+/* سوري: بطاقة وأزرار في صف واحد ورسالة واحدة قصيرة */
+body.game-mode:has(.game-mount) .sy-side .sy-card {
+  flex: 1 1 260px;
+  min-height: 54px;
+  padding: 5px 9px;
+  overflow: hidden;
+}
+
+body.game-mode:has(.game-mount) .sy-side .sy-card-rank {
+  min-width: 42px;
+  font-size: 1.3rem;
+}
+
+body.game-mode:has(.game-mount) .sy-side .sy-card-text {
+  font-size: 0.62rem;
+  line-height: 1.4;
+}
+
+body.game-mode:has(.game-mount) .sy-side :is(.sy-draw, .sy-skip) {
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+}
+
+body.game-mode:has(.game-mount) .sy-side .sy-draw-panel > .sy-msg {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.62rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.game-mode:has(.game-mount) .sy-side .sy-draw-panel > .sy-msg ~ .sy-msg {
+  display: none !important;
+}
+
+/* ------------------------------ الداما ------------------------------ */
+
+body.game-mode:has(.game-mount) .cg-game:has(.ck-board-wrap) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.game-mode:has(.game-mount) .cg-game:has(.ck-board-wrap) .cg-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+}
+
+body.game-mode:has(.game-mount) .ck-board-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) .ck-board-head,
+body.game-mode:has(.game-mount) .ck-rule-line {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .ck-board {
+  flex: 0 0 auto;
+  width: min(100cqw, 100cqh, 640px);
+  max-width: none;
+  margin: 0;
+  aspect-ratio: 1;
+}
+
+/* ------------------------------ الدومينو ------------------------------ */
+
+body.game-mode:has(.game-mount) .cg-game.dm-game {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.game-mode:has(.game-mount) .dm-game .cg-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-board {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 6px;
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-board-head,
+body.game-mode:has(.game-mount) .dm-game .dm-rule-line {
+  display: none !important;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-chain-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-ends {
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-foot {
+  flex: 0 0 auto;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-hand-area {
+  padding: 5px 8px 6px;
+  gap: 4px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-hand {
+  min-height: 0;
+  padding: 5px;
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-chain .dm-tile {
+  --dm-w: 58px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-chain .dm-tile.is-small {
+  --dm-w: 42px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-hand .dm-tile {
+  --dm-w: 52px;
+}
+
+body.game-mode:has(.game-mount) .dm-game .dm-hand .dm-tile.is-small {
+  --dm-w: 38px;
+}
+
+/* ------------------------------ أوتيلو ------------------------------ */
+
+body.game-mode:has(.game-mount) .ot {
+  height: 100%;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) .ot-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) .ot-board {
+  width: min(100cqw, 100cqh, 720px);
+  max-width: none;
+  margin: 0;
+}
+
+/* ------------------------------ كونكت فور ------------------------------ */
+
+body.game-mode:has(.game-mount) .c4 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) .c4-wrap {
+  width: min(660px, 100cqw, max(240px, calc(116.67cqh - 86px)));
+  max-width: none;
+  margin: 0;
+}
+
+/* ------------------------------ المنقلة ------------------------------ */
+
+body.game-mode:has(.game-mount) .cg-game.mc-game {
+  height: 100%;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) .mc-game .cg-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+body.game-mode:has(.game-mount) .mc-board-wrap {
+  width: 100%;
+  padding: 8px;
+}
+
+body.game-mode:has(.game-mount) .mc-board {
+  width: min(760px, 100%);
+}
+
+/* ------------------------------ طاولة الزهر ------------------------------ */
+
+body.game-mode:has(.game-mount) .tav-layout {
+  height: 100%;
+  min-height: 0;
+}
+
+body.game-mode:has(.game-mount) .tav-main {
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.game-mode:has(.game-mount) .tav-board-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: size;
+}
+
+body.game-mode:has(.game-mount) .tav-board {
+  width: min(calc(100cqw - 20px), max(280px, calc((100cqh - 54px) * 1.255)));
+  max-width: 100%;
+  margin: auto;
+  aspect-ratio: 600 / 478;
+  grid-template-rows: minmax(0, 1fr) 58px minmax(0, 1fr);
+}
+
+body.game-mode:has(.game-mount) .tav-board-foot {
+  flex: 0 0 auto;
+}
+
+body.game-mode:has(.game-mount) .tav-control {
+  flex: 0 0 auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+body.game-mode:has(.game-mount) .tav-control-who {
+  display: none;
+}
+
+body.game-mode:has(.game-mount) .tav-dice-wrap {
+  flex-direction: row;
+  gap: 6px;
+}
+
+body.game-mode:has(.game-mount) .tav-control-actions {
+  flex-direction: row;
+  gap: 6px;
+}
+
+/* ------------------------------ الجوال ------------------------------ */
+
+@media (max-width: 640px) {
+  body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-main {
+    padding: 5px;
+  }
+
+  body.game-mode:has(.game-mount) #gameView[data-game="chess"] .chess-center {
+    width: min(100cqw, max(200px, calc(100cqh - 132px)));
+    gap: 7px;
+  }
+
+  body.game-mode:has(.game-mount) #gameView[data-game="chess"] .ch-controls {
+    padding: 5px 6px;
+  }
+
+  body.game-mode:has(.game-mount) #gameView[data-game="chess"] .ch-controls .bg-btn {
+    padding: 0 10px;
+  }
+
+  body.game-mode:has(.game-mount) .sy-side .sy-card {
+    flex: 1 1 100%;
+  }
+
+  body.game-mode:has(.game-mount) .dm-game .dm-hand .dm-tile {
+    --dm-w: 38px;
+  }
+
+  body.game-mode:has(.game-mount) .dm-game .dm-hand .dm-tile.is-small {
+    --dm-w: 30px;
+  }
+
+  body.game-mode:has(.game-mount) .dm-game .dm-chain .dm-tile {
+    --dm-w: 46px;
+  }
+
+  body.game-mode:has(.game-mount) .dm-game .dm-chain .dm-tile.is-small {
+    --dm-w: 34px;
+  }
+
+  body.game-mode:has(.game-mount) .tav-control {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 5px 8px;
+  }
+}
+
 /* في وضع ملء الشاشة تختفي الشارة لأن شريط HUD يعرض الحالة نفسها */
 body.fullscreen-game #gameTurnBeacon {
   display: none !important;
