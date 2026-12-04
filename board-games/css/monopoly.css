@@ -361,31 +361,35 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55em;
+  gap: 0.45em;
   max-width: 96%;
-  padding: 0.3em 0.7em 0.3em 0.4em;
-  border-radius: 999px;
-  border: 1px solid rgba(233, 194, 100, 0.2);
-  background: rgba(0, 0, 0, 0.22);
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: clamp(8px, 1.5cqw, 13px);
   color: rgba(244, 236, 216, 0.72);
 }
-.mturn-token {
-  display: grid;
-  place-items: center;
-  width: 2.2em;
-  height: 2.2em;
-  padding: 0.16em;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--p) 30%, rgba(255, 255, 255, 0.1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p) 60%, transparent);
+.mturn .fx-who-pill {
+  max-width: 12em;
+  gap: 0.45em;
+  padding-block: 0.22em;
+  padding-inline: 0.28em 0.8em;
+  font-size: 1em;
 }
-.mturn-token { color: #fff; font-size: 1.18em; border: 1px solid color-mix(in srgb, var(--p) 65%, white); }
-.mturn > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.05em; min-width: 0; }
-.mturn > div > span { font-size: 0.72em; color: rgba(244, 236, 216, 0.5); }
-.mturn strong { color: var(--p); font-size: 1.05em; white-space: nowrap; }
-.mturn small { font-size: 0.66em; color: rgba(244, 236, 216, 0.5); }
-.mturn > b { margin-inline-start: 0.4em; color: #efd48f; font-size: 1.05em; direction: ltr; white-space: nowrap; }
+.mturn .fx-who-pill-avatar { width: 2.2em; height: 2.2em; }
+.mturn .fx-who-pill-name { max-width: 8ch; }
+.mturn > b {
+  padding: 0.36em 0.75em;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 194, 100, 0.32);
+  background: rgba(0, 0, 0, 0.32);
+  color: #efd48f;
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 1;
+  direction: ltr;
+  white-space: nowrap;
+}
 
 .mdice { display: flex; gap: 0.5em; align-items: center; justify-content: center; min-height: 2.4em; }
 .mdice .die {
@@ -1106,8 +1110,8 @@
   .mcard strong { font-size: 0.6rem; }
   .mcard small { font-size: 0.5rem; line-height: 1.35; }
   .mnotice { font-size: 7px; padding: 3px 5px; min-height: 0; }
-  .mturn { padding: 2px 6px 2px 3px; gap: 4px; font-size: 7px; max-width: 100%; }
-  .mturn-token { width: 1.9em; height: 1.9em; }
+  .mturn { padding: 0; gap: 3px; font-size: 7px; max-width: 100%; }
+  .mturn > b { padding: 0.32em 0.6em; }
   .mlogo { letter-spacing: 0.05em; }
   .mono-trade-grid { grid-template-columns: minmax(0, 1fr); }
   .mono-trade-pool { grid-template-columns: repeat(3, minmax(0, 1fr)); }

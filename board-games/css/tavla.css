@@ -45,7 +45,7 @@
   direction: ltr;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr)) 84px;
-  grid-template-rows: minmax(184px, 25vh) 58px minmax(184px, 25vh);
+  grid-template-rows: minmax(184px, 24vh) 92px minmax(184px, 24vh);
   margin: 10px;
   padding: 9px;
   border-radius: 18px;
@@ -58,6 +58,27 @@
     inset 0 0 0 1px rgba(0, 0, 0, 0.6),
     inset 0 26px 50px -36px #000,
     0 22px 40px -32px #000;
+}
+
+/* نرد الطاولة: نسخة مضغوطة تسكن الشريط الأوسط غير القابل للعب. */
+.tav-board > .fx-rollpad[data-pad="3"] {
+  z-index: 12;
+}
+.tav-board > .fx-rollpad[data-pad="3"] .fx-pad-disc {
+  height: 48px;
+  min-width: 74px;
+  padding: 0 12px;
+}
+.tav-board > .fx-rollpad[data-pad="3"] .fx-tumble-die {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border-radius: 8px;
+}
+.tav-board > .fx-rollpad[data-pad="3"] small {
+  margin-top: -8px;
+  padding: 3px 10px 4px;
+  font-size: 0.58rem;
 }
 
 .tav-points {
@@ -787,9 +808,25 @@
   .tav-board {
     --cell-gap: 2px;
     grid-template-columns: repeat(12, minmax(0, 1fr)) 58px;
-    grid-template-rows: minmax(150px, 24vh) 50px minmax(150px, 24vh);
+    grid-template-rows: minmax(150px, 23vh) 78px minmax(150px, 23vh);
     margin: 7px;
     padding: 6px;
+  }
+
+  .tav-board > .fx-rollpad[data-pad="3"] .fx-pad-disc {
+    height: 42px;
+    min-width: 66px;
+    padding: 0 10px;
+  }
+  .tav-board > .fx-rollpad[data-pad="3"] .fx-tumble-die {
+    width: 25px;
+    height: 25px;
+    padding: 3px;
+  }
+  .tav-board > .fx-rollpad[data-pad="3"] small {
+    margin-top: -7px;
+    padding: 3px 9px 4px;
+    font-size: 0.54rem;
   }
 
   .tav-point {

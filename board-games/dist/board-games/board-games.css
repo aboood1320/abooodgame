@@ -1207,8 +1207,36 @@ dialog.bg-rules-dialog { width: min(760px, calc(100vw - 28px)); }
 .cat-panel-head h2 { margin: 0; font-size: 0.78rem; }
 .cat-panel-head span { color: var(--dim); font-size: 0.6rem; }
 .cat-controls { padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
-.cat-roll { width: 100%; }
+.cat-roll { display: none; }
 .cat-hint { margin: 0; font-size: 0.66rem; color: var(--muted); line-height: 1.6; }
+
+/* نرد كاتان: شريط مضغوط أعلى لوحة التحكم بدل زر الرمي الأصلي. */
+.cat-controls > .fx-rollpad {
+  position: static;
+  left: auto;
+  top: auto;
+  align-self: center;
+  margin: 0 auto 2px;
+  transform: none;
+  animation: none;
+}
+.cat-controls > .fx-rollpad:hover { transform: scale(1.04); }
+.cat-controls > .fx-rollpad:active { transform: scale(0.96); }
+.cat-controls > .fx-rollpad .fx-pad-disc {
+  height: 60px;
+  padding: 0 15px;
+}
+.cat-controls > .fx-rollpad .fx-tumble-die {
+  width: 35px;
+  height: 35px;
+  padding: 5px;
+  border-radius: 10px;
+}
+.cat-controls > .fx-rollpad small {
+  margin-top: -10px;
+  padding: 4px 12px 5px;
+  font-size: 0.64rem;
+}
 
 .cat-build-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .cat-build {

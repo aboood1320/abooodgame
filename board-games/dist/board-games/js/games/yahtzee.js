@@ -397,6 +397,7 @@
         XG.chip("الرميات", ar(state.rolls) + " / ٣"),
       ].join("")) +
       '<div class="yz-play xg-panel">' +
+      FX.diceWhoHTML(player, "yz-who-pill") +
       '<div class="yz-dice">' + state.dice.map((value, index) => dieHtml(value, state.held[index], index)).join("") + "</div>" +
       '<div class="xg-row yz-actions">' +
       '<button type="button" class="xg-btn primary" data-yz-roll ' + (!can || state.rolls >= 3 || state.over ? "disabled" : "") + ">" +

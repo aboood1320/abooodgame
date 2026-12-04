@@ -1,6 +1,7 @@
 /* ياهتزي */
 .yz { --accent: #c98a55; }
 .yz-play { display: flex; flex-direction: column; align-items: center; gap: 10px; background: radial-gradient(90% 130% at 50% 0%, rgba(201, 138, 85, 0.12), transparent 70%), rgba(255, 255, 255, 0.03); }
+.yz-who-pill { margin-bottom: -2px; font-size: 0.76rem; }
 .yz-dice { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .yz-die { width: 56px; height: 56px; padding: 7px; cursor: pointer; background: linear-gradient(150deg, #fffaf0, #d9c7a2); border-radius: 12px; }
 .yz-die i { display: block; width: 100%; height: 100%; border-radius: 50%; }

@@ -64,7 +64,29 @@
 .pc-empty-dice { font-size: 1.4rem; color: var(--muted, #9fb0ac); letter-spacing: 0.1em; }
 .pc-dice .xg-die { width: 50px; height: 50px; }
 .pc-dice .xg-die.is-used { opacity: 0.32; filter: grayscale(0.7); }
-.pc-roll, .pc-end { width: 100%; }
+.pc-roll { display: none; }
+.pc-end { width: 100%; }
+
+/* نرد منتصف اللوحة: فوق صفوف البيوت في الدائرة الوسطى الفارغة. */
+.pc-board > .fx-rollpad[data-pad="2"] {
+  top: 29%;
+  z-index: 12;
+}
+.pc-board > .fx-rollpad[data-pad="2"] .fx-pad-disc {
+  height: 62px;
+  padding: 0 15px;
+}
+.pc-board > .fx-rollpad[data-pad="2"] .fx-tumble-die {
+  width: 36px;
+  height: 36px;
+  padding: 5px;
+  border-radius: 10px;
+}
+.pc-board > .fx-rollpad[data-pad="2"] small {
+  margin-top: -10px;
+  padding: 4px 12px 5px;
+  font-size: 0.64rem;
+}
 .pc-moves { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-moves .xg-btn { font-size: 0.66rem; padding: 6px 9px; }
 .pc-last { margin: 0; font-size: 0.68rem; color: #b9ecd3; line-height: 1.6; }
@@ -78,6 +100,22 @@
 }
 @media (max-width: 430px) {
   .pc-board { gap: 1px; padding: 4px; border-radius: 18px; }
+  .pc-board > .fx-rollpad[data-pad="2"] { top: 28%; }
+  .pc-board > .fx-rollpad[data-pad="2"] .fx-pad-disc {
+    height: 54px;
+    padding: 0 12px;
+  }
+  .pc-board > .fx-rollpad[data-pad="2"] .fx-tumble-die {
+    width: 31px;
+    height: 31px;
+    padding: 4px;
+    border-radius: 8px;
+  }
+  .pc-board > .fx-rollpad[data-pad="2"] small {
+    margin-top: -8px;
+    padding: 3px 10px 4px;
+    font-size: 0.57rem;
+  }
   .pc-dot { width: 6px; height: 6px; }
   .pc-home-slot { width: 8px; height: 8px; }
   .pc-home-row { gap: 3px; padding: 1px 2px; }

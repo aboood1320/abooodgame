@@ -36,6 +36,7 @@
 .kt-slot-empty { font-size: 0.64rem; color: var(--muted, #9fb0ac); }
 
 .kt-dice { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin: 5px 0; }
+.kt-roll .fx-who-pill { display: flex; width: max-content; margin: 5px auto 1px; }
 .kt-die {
   appearance: none;
   display: flex;

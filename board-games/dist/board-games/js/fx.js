@@ -1666,11 +1666,11 @@
      النرد ينوب عن الزر الأصلي: يظهر فقط حين يكون الزر مفعّلًا (أي حين يحقّ لك الرمي)،
      وعند النقر عليه يضغط الزر نفسه، فتبقى كل شروط اللعبة ومنطقها دون تغيير. */
   const ROLL_PADS = [
-    { btn: "[data-sn-roll]", host: ".sn-board", dice: 1 },
+    { btn: "[data-sn-roll]", host: ".sn-dock", dice: 1, force: true },
     { btn: "[data-ld-roll]", host: ".ld-board", dice: 1 },
-    { btn: "[data-pc-roll]", host: ".pc-board", dice: 2 },
+    { btn: "[data-pc-roll]", host: ".pc-board", dice: 2, force: true },
     { btn: '[data-act="roll"]', host: ".tav-board", dice: 2 },
-    { btn: ".cat-roll", host: ".cat-board-wrap", dice: 2 },
+    { btn: ".cat-roll", host: ".cat-controls", dice: 2, force: true, prepend: true },
     /* أزرار إجراء: label وicon بدل عدد النرد. blockers: إن وجد أي عنصر يطابقها فهناك فعل آخر ممكن فلا يظهر الزر. */
     { btn: "[data-pc-end]", host: ".pc-board", icon: "✅", label: "إنهاء الدور" },
     { btn: "[data-sy-draw]", host: ".sy-board", icon: "🃏", label: "اسحب بطاقة" },
@@ -1708,9 +1708,11 @@
     return pad;
   }
 
-  /* اسم صاحب الدور بجانب زر الرمي: نأخذه من نص الحالة العام ونختصره
-     إلى اسم اللاعب حتى يبقى واضحًا بجانب الزر على الشاشات الضيقة. */
-  function rollWhoName() {
+  function cleanWhoName(value) {
+    return String(value || "").replace(/\s+/g, " ").trim();
+  }
+
+  function rollWhoRaw() {
     const el = document.getElementById("gameStatus");
     if (!el) return "";
     let text = el.textContent.replace(/\s+/g, " ").trim();
@@ -1720,23 +1722,146 @@
     if (title && text.indexOf(title) === 0) {
       text = text.slice(title.length).replace(/^[\s—–\-·:|]+/, "").trim();
     }
+    return text;
+  }
+
+  /* اسم صاحب الدور بجانب زر الرمي: نأخذه من نص الحالة العام ونختصره
+     إلى اسم اللاعب حتى يبقى واضحًا بجانب الزر على الشاشات الضيقة. */
+  function rollWhoName() {
+    let text = rollWhoRaw();
+    if (!text) return "";
     text = text.split(/\s+[—–-]\s+/)[0].trim();
     text = text
-      .replace(/^(?:دور|الدور)\s+/, "")
+      .replace(/^(?:دور|الدور)\s*[:：]?\s+/, "")
       .replace(/^(?:على|لـ|ل)\s+/, "")
+      .replace(/\s*[·•]\s*كمبيوتر\s*$/, "")
+      .replace(/\s*كمبيوتر\s*$/, "")
       .trim();
     if (!text || /^(?:الإعداد|جارٍ اللعب|جارٍ الاستئناف|انتهت|غرفة)(?:\s|$)/.test(text)) return "";
     return text;
   }
 
+  function rollWhoCpu() {
+    return /كمبيوتر/.test(rollWhoRaw());
+  }
+
+  function rosterSeatFor(name) {
+    const target = cleanWhoName(name);
+    if (!target) return -1;
+    const roster = BG.playerProfile && Array.isArray(BG.playerProfile.roster) ? BG.playerProfile.roster : [];
+    let index = roster.findIndex((seat) => cleanWhoName(seat && seat.name) === target);
+    if (index < 0) {
+      index = roster.findIndex((seat) => {
+        const seatName = cleanWhoName(seat && seat.name);
+        return !!seatName && (seatName.indexOf(target) === 0 || target.indexOf(seatName) === 0);
+      });
+    }
+    return index;
+  }
+
+  function padColor(value) {
+    const color = String(value || "");
+    return /^#[0-9a-f]{3,8}$/i.test(color) ? color : "#f2b53b";
+  }
+
+  /* يحوّل اسمًا أو كائن لاعب إلى بيانات موحّدة للأفتار والاسم واللون. */
+  function whoInfo(source, cpuHint) {
+    if (source && typeof source === "object") {
+      const color = source.profileColor ||
+        (source.profile && source.profile.color) ||
+        (typeof source.color === "string" ? source.color : source.color && source.color.css) ||
+        "#f2b53b";
+      const player = source;
+      return {
+        name: cleanWhoName(source.name),
+        player,
+        color: padColor(color),
+        key: [
+          player.index,
+          cleanWhoName(player.name),
+          padColor(color),
+          JSON.stringify(player.profile || null),
+          player.profileColor || "",
+          player.isCpu || player.cpu ? 1 : 0,
+        ].join("|"),
+      };
+    }
+    const raw = cleanWhoName(source);
+    const name = raw
+      .replace(/\s*[·•]\s*كمبيوتر\s*$/, "")
+      .replace(/\s+—\s+كمبيوتر\s*$/, "")
+      .trim();
+    const cpu = !!cpuHint || /كمبيوتر/.test(raw);
+    const index = rosterSeatFor(name);
+    const seat = index >= 0 && BG.playerProfile ? BG.playerProfile.roster[index] || {} : {};
+    const color = padColor(seat.profileColor || (seat.profile && seat.profile.color));
+    const player = {
+      index: index >= 0 ? index : 0,
+      name,
+      profile: seat.profile || null,
+      profileColor: seat.profileColor || "",
+      isCpu: cpu || !!seat.isCpu || seat.type === "cpu",
+    };
+    return {
+      name,
+      player,
+      color,
+      key: [
+        index,
+        name,
+        color,
+        JSON.stringify(seat.profile || null),
+        seat.profileColor || "",
+        player.isCpu ? 1 : 0,
+      ].join("|"),
+    };
+  }
+
+  function whoAvatarHTML(player) {
+    try {
+      if (BG.playerProfile && BG.playerProfile.playerHTML) {
+        return BG.playerProfile.playerHTML(player, "fx-who-avatar-art");
+      }
+    } catch (err) { /* لوحة اللاعب غير جاهزة بعد */ }
+    return '<span class="player-avatar fx-who-avatar-art" aria-hidden="true"><span class="avatar-emoji">?</span></span>';
+  }
+
+  function setWhoAvatar(icon, who) {
+    if (!icon || !who) return;
+    if (icon.__fxWhoKey === who.key) return;
+    icon.__fxWhoKey = who.key;
+    icon.innerHTML = whoAvatarHTML(who.player);
+  }
+
+  /* واجهة موحّدة للألعاب التي تبني نردها بنفسها: أفتار دائري يمينًا واسم يساره. */
+  function diceWhoHTML(source, extraClass) {
+    const who = whoInfo(source);
+    if (!who.name) return "";
+    const extra = String(extraClass || "").replace(/[^a-z0-9 _-]/gi, "").trim();
+    return '<span class="fx-who-pill' + (extra ? " " + extra : "") + '" style="--pad-accent:' + who.color + '">' +
+      '<span class="fx-who-pill-avatar">' + whoAvatarHTML(who.player) + "</span>" +
+      '<span class="fx-who-pill-name">' + U.escape(who.name) + "</span></span>";
+  }
+
   function syncRollWho() {
     const name = rollWhoName();
+    if (!name) {
+      document.querySelectorAll(".fx-rollpad").forEach((pad) => {
+        if (!pad._whoChip) return;
+        if (!pad._whoChip.hidden) pad._whoChip.hidden = true;
+      });
+      return;
+    }
+    const who = whoInfo(name, rollWhoCpu());
     document.querySelectorAll(".fx-rollpad").forEach((pad) => {
       if (!pad._whoChip) return;
-      const hide = !name;
-      if (pad._whoChip.hidden !== hide) pad._whoChip.hidden = hide;
-      if (pad._whoName && pad._whoName.textContent !== name) pad._whoName.textContent = name;
-      const aria = name ? "ارمِ النرد — دور " + name : "ارمِ النرد";
+      if (pad._whoChip.hidden) pad._whoChip.hidden = false;
+      if (pad._whoName && pad._whoName.textContent !== who.name) pad._whoName.textContent = who.name;
+      if (pad._whoChip.style.getPropertyValue("--pad-accent") !== who.color) {
+        pad._whoChip.style.setProperty("--pad-accent", who.color);
+      }
+      setWhoAvatar(pad._whoIcon, who);
+      const aria = "ارمِ النرد — دور " + who.name;
       if (pad.getAttribute("aria-label") !== aria) pad.setAttribute("aria-label", aria);
     });
   }
@@ -1782,13 +1907,13 @@
     who.setAttribute("aria-hidden", "true");
     const whoIcon = document.createElement("span");
     whoIcon.className = "fx-pad-who-icon";
-    whoIcon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.6" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.9 20c.6-4.2 3.6-6.5 7.1-6.5s6.5 2.3 7.1 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     const whoName = document.createElement("span");
     whoName.className = "fx-pad-who-name";
     who.appendChild(whoIcon);
     who.appendChild(whoName);
     pad.appendChild(who);
     pad._whoChip = who;
+    pad._whoIcon = whoIcon;
     pad._whoName = whoName;
     const randomFace = () => 1 + Math.floor(Math.random() * 6);
     dice.forEach((die) => setTumbleFace(die, randomFace()));
@@ -1818,7 +1943,7 @@
       const btn = document.querySelector(cfg.btn);
       const existing = host.querySelector(':scope > .fx-rollpad[data-pad="' + index + '"]');
       const blocked = !!cfg.blockers && !!document.querySelector(cfg.blockers);
-      const wanted = !!btn && !btn.disabled && !blocked && btn.getClientRects().length > 0;
+      const wanted = !!btn && !btn.disabled && !blocked && (cfg.force || btn.getClientRects().length > 0);
       if (!wanted) {
         if (existing) existing.remove();
         return;
@@ -1828,7 +1953,8 @@
       if (window.getComputedStyle(host).position === "static") host.style.position = "relative";
       const pad = makeRollPad(btn, cfg);
       pad.setAttribute("data-pad", String(index));
-      host.appendChild(pad);
+      if (cfg.prepend) host.prepend(pad);
+      else host.appendChild(pad);
     });
     syncRollWho();
   }
@@ -4221,6 +4347,7 @@
     flyCard,
     setBoardOnly,
     centerPad,
+    diceWhoHTML,
     cardFlight,
     cancelFlights,
     revealCard,

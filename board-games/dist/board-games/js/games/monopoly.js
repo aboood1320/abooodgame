@@ -2111,7 +2111,7 @@
     const isRollPhase = state.phase === "roll" && p && !AI.isCpu(p) && canActNow();
     center.innerHTML =
       '<div class="mcenter-brand"><span class="mcenter-star">✦</span><div class="mlogo">MONOPOLY<span>نُبلاء المدينة</span></div><span class="mcenter-star">✦</span></div>' +
-      (p ? '<div class="mturn"><span class="mturn-token p' + (p.index % 6) + '" style="--p:' + (p.color || PLAYER_COLORS[p.index % PLAYER_COLORS.length]) + '">' + U.escape(BG.playerProfile.avatarEmoji(p.profile)) + '</span><div><span>دور</span><strong class="p' + (p.index % 6) + '" style="color:' + (p.color || PLAYER_COLORS[p.index % PLAYER_COLORS.length]) + '">' + U.escape(p.name) + '</strong><small>' + (p.inJail ? "في السجن" : "على الرقعة") + "</small></div><b>" + U.money(p.money) + "</b></div>" : "") +
+      (p ? '<div class="mturn">' + FX.diceWhoHTML(p, "mono-who-pill") + '<b>' + U.money(p.money) + '</b></div>' : "") +
       '<div class="mdice' + (isRollPhase ? " mdice-action" : "") + '"' + (isRollPhase ? ' data-act="roll" role="button" tabindex="0" title="ارمِ النرد"' : "") + ">" +
       (state.dice ? dieMarkup(state.dice[0]) + dieMarkup(state.dice[1]) : '<span class="mdice-empty">' + (isRollPhase ? "اضغط لرمي النرد" : "بانتظار النرد") + "</span>") +
       "</div>" +

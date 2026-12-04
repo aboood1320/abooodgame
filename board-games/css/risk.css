@@ -639,6 +639,15 @@
 .risk-battle-dice { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 .risk-battle-vs { color: rgba(232, 131, 111, 0.65); font-size: 0.9rem; }
 .risk-battle-side small { color: var(--dim); font-size: 0.55rem; }
+.risk-who-pill {
+  max-width: 100%;
+  gap: 4px;
+  padding-block: 2px;
+  padding-inline: 3px 7px;
+  font-size: 0.56rem;
+}
+.risk-who-pill .fx-who-pill-avatar { width: 18px; height: 18px; }
+.risk-who-pill .fx-who-pill-name { max-width: 9ch; }
 
 .risk-die {
   display: grid;

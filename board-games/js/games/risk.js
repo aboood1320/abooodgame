@@ -3116,11 +3116,13 @@
     const b = state.battle;
     return (
       '<div class="risk-battle">' +
-      '<div class="risk-battle-side"><span class="risk-battle-label">المهاجم · ' + U.escape(b.attackerName) + "</span>" +
+      '<div class="risk-battle-side"><span class="risk-battle-label">المهاجم</span>' +
+      FX.diceWhoHTML(b.attackerName, "risk-who-pill") +
       '<div class="risk-battle-dice">' + b.aDice.map((v, i) => dieHTML(v, "a", i)).join("") + "</div>" +
       "<small>خسر " + b.aLoss + "</small></div>" +
       '<div class="risk-battle-vs">⚔️</div>' +
-      '<div class="risk-battle-side"><span class="risk-battle-label">المدافع · ' + U.escape(b.defenderName) + "</span>" +
+      '<div class="risk-battle-side"><span class="risk-battle-label">المدافع</span>' +
+      FX.diceWhoHTML(b.defenderName, "risk-who-pill") +
       '<div class="risk-battle-dice">' + b.dDice.map((v, i) => dieHTML(v, "d", i)).join("") + "</div>" +
       "<small>خسر " + b.dLoss + "</small></div>" +
       "</div>" +
