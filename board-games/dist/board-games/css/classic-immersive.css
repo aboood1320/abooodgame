@@ -245,71 +245,62 @@ body.fullscreen-game.game-mode:has(.sn-game) .game-stage {
   color: #ffe3a8;
 }
 
-/* ------------------------------ منصة النرد أسفل اللوحة ------------------------------ */
+/* ------------------------------ نرد منتصف لوحة السلم والثعبان ------------------------------ */
 
-/* ننقل النرد خارج اللوحة إلى شريط مخصص كي لا يغطي أي خانة. */
-.sn-game .sn-dock {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 112px;
-  padding: 2px 0 0;
+/* النرد يظهر فوق منتصف اللوحة مباشرة بدل الشريط السفلي. */
+.sn-board > .fx-rollpad {
+  z-index: 45;
 }
 
-.sn-dock > .fx-rollpad .fx-pad-disc,
-.sn-dock > .fx-rollpad .fx-pad-disc.is-dice.is-single {
-  width: 60px;
-  height: 60px;
+.sn-board > .fx-rollpad .fx-pad-disc,
+.sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+  width: 80px;
+  height: 80px;
   border-width: 3px;
 }
-.sn-dock > .fx-rollpad .fx-tumble-die {
-  width: 34px;
-  height: 34px;
-  padding: 5px;
-  border-radius: 10px;
+.sn-board > .fx-rollpad .fx-tumble-die {
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border-radius: 12px;
 }
-.sn-dock > .fx-rollpad small {
-  margin-top: -10px;
-  padding: 4px 12px 5px;
-  font-size: 0.64rem;
+.sn-board > .fx-rollpad small {
+  margin-top: -12px;
+  padding: 5px 14px 6px;
+  font-size: 0.7rem;
 }
 
 @media (max-width: 640px) {
-  .sn-game .sn-dock { min-height: 96px; }
-  .sn-dock > .fx-rollpad .fx-pad-disc,
-  .sn-dock > .fx-rollpad .fx-pad-disc.is-dice.is-single {
-    width: 52px;
-    height: 52px;
+  .sn-board > .fx-rollpad .fx-pad-disc,
+  .sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+    width: 66px;
+    height: 66px;
   }
-  .sn-dock > .fx-rollpad .fx-tumble-die {
-    width: 30px;
-    height: 30px;
-    padding: 4px;
+  .sn-board > .fx-rollpad .fx-tumble-die {
+    width: 36px;
+    height: 36px;
+    padding: 5px;
   }
-  .sn-dock > .fx-rollpad small {
-    margin-top: -8px;
-    padding: 3px 10px 4px;
-    font-size: 0.58rem;
+  .sn-board > .fx-rollpad small {
+    margin-top: -10px;
+    padding: 4px 11px 5px;
+    font-size: 0.6rem;
   }
 }
 
 @media (max-height: 620px) {
-  .sn-game .sn-dock { min-height: 88px; }
-  .sn-dock > .fx-rollpad .fx-pad-disc,
-  .sn-dock > .fx-rollpad .fx-pad-disc.is-dice.is-single {
-    width: 48px;
-    height: 48px;
+  .sn-board > .fx-rollpad .fx-pad-disc,
+  .sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+    width: 58px;
+    height: 58px;
   }
-  .sn-dock > .fx-rollpad .fx-tumble-die {
-    width: 28px;
-    height: 28px;
-    padding: 3px;
+  .sn-board > .fx-rollpad .fx-tumble-die {
+    width: 32px;
+    height: 32px;
+    padding: 4px;
   }
-  .sn-dock > .fx-rollpad small {
-    margin-top: -8px;
+  .sn-board > .fx-rollpad small {
+    margin-top: -9px;
     padding: 3px 9px 4px;
     font-size: 0.54rem;
   }

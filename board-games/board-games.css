@@ -1210,32 +1210,43 @@ dialog.bg-rules-dialog { width: min(760px, calc(100vw - 28px)); }
 .cat-roll { display: none; }
 .cat-hint { margin: 0; font-size: 0.66rem; color: var(--muted); line-height: 1.6; }
 
-/* نرد كاتان: شريط مضغوط أعلى لوحة التحكم بدل زر الرمي الأصلي. */
-.cat-controls > .fx-rollpad {
-  position: static;
-  left: auto;
-  top: auto;
-  align-self: center;
-  margin: 0 auto 2px;
-  transform: none;
-  animation: none;
+/* نرد كاتان: يظهر فوق منتصف الجزيرة بدل شريط التحكم الجانبي. */
+.cat-board-stage { position: relative; }
+
+.cat-board-stage > .fx-rollpad {
+  z-index: 45;
 }
-.cat-controls > .fx-rollpad:hover { transform: scale(1.04); }
-.cat-controls > .fx-rollpad:active { transform: scale(0.96); }
-.cat-controls > .fx-rollpad .fx-pad-disc {
-  height: 60px;
-  padding: 0 15px;
+.cat-board-stage > .fx-rollpad .fx-pad-disc {
+  height: 72px;
+  padding: 0 16px;
 }
-.cat-controls > .fx-rollpad .fx-tumble-die {
-  width: 35px;
-  height: 35px;
-  padding: 5px;
-  border-radius: 10px;
+.cat-board-stage > .fx-rollpad .fx-tumble-die {
+  width: 42px;
+  height: 42px;
+  padding: 6px;
+  border-radius: 11px;
 }
-.cat-controls > .fx-rollpad small {
-  margin-top: -10px;
-  padding: 4px 12px 5px;
-  font-size: 0.64rem;
+.cat-board-stage > .fx-rollpad small {
+  margin-top: -11px;
+  padding: 4px 13px 5px;
+  font-size: 0.68rem;
+}
+
+@media (max-width: 640px) {
+  .cat-board-stage > .fx-rollpad .fx-pad-disc {
+    height: 62px;
+    padding: 0 13px;
+  }
+  .cat-board-stage > .fx-rollpad .fx-tumble-die {
+    width: 36px;
+    height: 36px;
+    padding: 5px;
+  }
+  .cat-board-stage > .fx-rollpad small {
+    margin-top: -10px;
+    padding: 3px 10px 4px;
+    font-size: 0.6rem;
+  }
 }
 
 .cat-build-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

@@ -630,7 +630,6 @@
       '<div class="sn-board" role="img" aria-label="لوحة مرقمة من ١ إلى ١٠٠؛ السلالم تصعد بك والثعابين تعيدك للخلف">' + boardHTML() + overlayHTML() + '<div class="sn-pawns">' + tokensHTML() + "</div></div>" +
       "</section>" +
       "</div>" +
-      '<div class="sn-dock" aria-label="رمي النرد"></div>' +
       '<div class="sn-sr-actions">' +
       '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll aria-label="' + esc(label) + '"' + (canRoll ? "" : " disabled") + ">" +
       dieHTML(state.dice) + "<span>" + esc(label) + "</span></button>" +

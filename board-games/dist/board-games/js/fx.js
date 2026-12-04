@@ -1666,11 +1666,12 @@
      النرد ينوب عن الزر الأصلي: يظهر فقط حين يكون الزر مفعّلًا (أي حين يحقّ لك الرمي)،
      وعند النقر عليه يضغط الزر نفسه، فتبقى كل شروط اللعبة ومنطقها دون تغيير. */
   const ROLL_PADS = [
-    { btn: "[data-sn-roll]", host: ".sn-dock", dice: 1, force: true },
+    { btn: "[data-sn-roll]", host: ".sn-board", dice: 1, force: true },
     { btn: "[data-ld-roll]", host: ".ld-board", dice: 1 },
     { btn: "[data-pc-roll]", host: ".pc-board", dice: 2, force: true },
     { btn: '[data-act="roll"]', host: ".tav-board", dice: 2 },
-    { btn: ".cat-roll", host: ".cat-controls", dice: 2, force: true, prepend: true },
+    { btn: ".cat-roll", host: ".cat-board-stage", dice: 2, force: true },
+    { btn: '.mdice[data-act="roll"]', host: ".mcenter", dice: 2, force: true, prepend: true },
     /* أزرار إجراء: label وicon بدل عدد النرد. blockers: إن وجد أي عنصر يطابقها فهناك فعل آخر ممكن فلا يظهر الزر. */
     { btn: "[data-pc-end]", host: ".pc-board", icon: "✅", label: "إنهاء الدور" },
     { btn: "[data-sy-draw]", host: ".sy-board", icon: "🃏", label: "اسحب بطاقة" },
