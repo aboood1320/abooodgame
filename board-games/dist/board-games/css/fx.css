@@ -1493,7 +1493,7 @@ body.board-only #gameView:not([hidden]) {
 }
 body.board-only .game-stage {
   position: fixed !important;
-  inset: 0 0 var(--bo-tray-h, 64px) 0 !important;
+  inset: 0 0 var(--bo-tray-h, 48px) 0 !important;
   z-index: 40;
   display: flex !important;
   flex-direction: column;
@@ -1515,7 +1515,7 @@ body.board-only .game-mount {
   height: auto !important;
   min-height: 0 !important;
   margin: 0 !important;
-  padding: 0 0 8px !important;
+  padding: 0 0 4px !important;
   overflow: auto !important;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -1533,7 +1533,7 @@ body.board-only .game-mount.is-mobile-scaled {
 body.board-only .bo-layout {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) !important;
-  gap: 10px !important;
+  gap: 6px !important;
   flex: 0 0 auto;
   width: 100% !important;
   max-width: none !important;
@@ -1594,6 +1594,17 @@ body.board-only .risk-map-stage {
 body.board-only .risk-map {
   aspect-ratio: 1200 / 640 !important;
 }
+/* سطح طاولة أونو مائل بمنظور، فيتمدد بصرياً خارج عرض الشاشة على الجوال.
+   نضغطه أفقياً قليلاً فقط داخل وضع اللوحة كي تبقى حواف المائدة كاملة. */
+body.board-only .uno-table-plane {
+  transform: rotateX(28deg) scaleX(0.9);
+}
+@media (min-width: 431px) and (max-width: 699px) {
+  /* على الأجهزة المتوسطة تطول الطاولة أكثر، فنضغط السطح قليلاً إضافياً. */
+  body.board-only .uno-table-plane {
+    transform: rotateX(28deg) scaleX(0.86);
+  }
+}
 
 /* خرائط ذات نسبة ثابتة وحدّ أدنى للارتفاع تنفجر عرضاً على الجوال. */
 @media (max-width: 760px) {
@@ -1617,7 +1628,7 @@ body.board-only .bo-side {
   position: fixed !important;
   top: 0;
   right: auto !important;
-  bottom: var(--bo-tray-h, 64px);
+  bottom: var(--bo-tray-h, 48px);
   left: calc(-1 * var(--bo-drawer-w) - 12px) !important;
   z-index: 8600;
   display: flex !important;
@@ -1716,7 +1727,7 @@ body.board-only .bo-drawer-bar {
 }
 .bo-scrim {
   position: fixed;
-  inset: 0 0 var(--bo-tray-h, 64px) 0;
+  inset: 0 0 var(--bo-tray-h, 48px) 0;
   z-index: 8500;
   margin: 0;
   padding: 0;
@@ -1726,7 +1737,7 @@ body.board-only .bo-drawer-bar {
   -webkit-tap-highlight-color: transparent;
 }
 body.fullscreen-game.board-only .game-stage {
-  inset: var(--fs-hud-h, 46px) 0 var(--bo-tray-h, 64px) 0 !important;
+  inset: var(--fs-hud-h, 46px) 0 var(--bo-tray-h, 48px) 0 !important;
 }
 body.fullscreen-game.board-only .bo-side {
   top: var(--fs-hud-h, 46px);
@@ -1748,10 +1759,10 @@ body.fullscreen-game.board-only .bo-drawer-bar {
   z-index: 4900;
   display: flex;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
-  min-height: 54px;
-  padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+  min-height: 48px;
+  padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
   box-sizing: border-box;
   border-top: 1px solid rgba(246, 200, 95, 0.28);
   background: linear-gradient(180deg, rgba(13, 27, 33, 0.97), rgba(5, 12, 16, 0.99));
@@ -1765,10 +1776,10 @@ body.fullscreen-game.board-only .bo-drawer-bar {
 .bo-tray-scroll {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
-  padding: 1px;
+  padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -1784,22 +1795,22 @@ body.fullscreen-game.board-only .bo-drawer-bar {
 .bo-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: 0 0 auto;
 }
 .bo-status {
   display: inline-block;
   flex: 0 0 auto;
-  max-width: min(38vw, 240px);
-  min-height: 32px;
+  max-width: min(40vw, 240px);
+  min-height: 28px;
   padding: 0 9px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(246, 200, 95, 0.12);
   color: #f6e2a8;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 800;
-  line-height: 32px;
+  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
@@ -1809,14 +1820,14 @@ body.fullscreen-game.board-only .bo-drawer-bar {
 }
 .bo-chip {
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 13px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 12px;
+  border-radius: 11px;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   font: inherit;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -1845,15 +1856,15 @@ body.fullscreen-game.board-only .bo-drawer-bar {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 46px;
-  min-height: 46px;
-  padding: 3px 2px;
+  width: 42px;
+  min-height: 40px;
+  padding: 2px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
+  border-radius: 11px;
   background: rgba(255, 255, 255, 0.07);
   color: #eef4f5;
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
@@ -1903,23 +1914,25 @@ body.fullscreen-game.board-only .bo-drawer-bar {
 
 @media (max-width: 380px) {
   .bo-tool {
-    width: 42px;
-    min-height: 44px;
-    padding: 2px 1px;
-    font-size: 0.92rem;
+    width: 38px;
+    min-height: 38px;
+    padding: 1px;
+    font-size: 0.88rem;
   }
   .bo-tool-label {
-    font-size: 0.48rem;
+    font-size: 0.46rem;
   }
   .bo-chip {
-    min-height: 38px;
-    padding: 0 10px;
-    font-size: 0.7rem;
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 0.68rem;
   }
   .bo-status {
     max-width: 92px;
+    min-height: 26px;
     padding: 0 7px;
-    font-size: 0.64rem;
+    font-size: 0.6rem;
+    line-height: 26px;
   }
 }
 
