@@ -533,6 +533,8 @@
   BG.closeDialogs = function (opts) {
     const keep = opts && typeof opts === "object" ? String(opts.keep || "") : "";
     document.querySelectorAll("dialog[open]").forEach((dialog) => {
+      /* نافذة الغياب تُدار من طبقة اللعب الجماعي؛ لا تُغلق مع تحديثات الحالة. */
+      if (dialog.hasAttribute("data-afk-dialog")) return;
       if (keep && dialog.matches(keep)) return;
       try { dialog.close(""); } catch (err) { /* ignore */ }
       try { dialog.remove(); } catch (err) { /* ignore */ }

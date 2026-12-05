@@ -85,6 +85,28 @@
     hostSaveAt: 0,
     hostAway: false,
     msgWindows: Object.create(null),
+    afk: {
+      running: false,
+      bound: false,
+      tickTimer: null,
+      returnTimer: null,
+      lastActivityAt: 0,
+      lastMoveAt: 0,
+      warning: false,
+      replaced: false,
+      returning: false,
+      deadline: 0,
+      lastLeft: 10,
+      seat: -1,
+      dialog: null,
+      icon: null,
+      title: null,
+      text: null,
+      meter: null,
+      number: null,
+      note: null,
+      button: null,
+    },
   };
 
   const HOST_SAVE_KEY = "bg.netHostSave";
@@ -98,6 +120,9 @@
   const MSG_LIMIT = 60;
   const MSG_TYPE_LIMIT = 24;
   const MAX_LOG_CHARS = 500;
+  const AFK_IDLE_MS = 20000;
+  const AFK_WARN_MS = 10000;
+  const AFK_TICK_MS = 250;
   let msgPruneAt = 0;
 
   /** نص قصير آمن للاستخدام داخل HTML أو السمات. */
@@ -1441,7 +1466,9 @@
     if (state.inGame) {
       /* رسالة بداية ثانية (عادةً بعد استرداد المقعد). نحدّث المقاعد والدور بدل تجاهلها. */
       if (payload && Array.isArray(payload.seats)) {
-        state.seats = payload.seats;
+        /* نحدّث المصفوفة نفسها (وليست مرجعًا جديدًا) كي تبقى متزامنة مع api.net.seats. */
+        state.seats.length = 0;
+        payload.seats.forEach((seat) => state.seats.push(Object.assign({}, seat)));
         const mine = state.seats.findIndex((seat) => seat && seat.peerId === (BG.net && BG.net.selfId));
         state.localSeat = mine;
         if (mine >= 0) {
@@ -2301,6 +2328,10 @@
     if (!state.inGame) return;
     const myTurn = !over && state.localSeat >= 0 && seat === state.localSeat;
     if (state.hud) state.hud.classList.toggle("is-my-turn", myTurn);
+    if (state.afk.warning || state.afk.replaced) {
+      if (!myTurn) state.lastAlertSeat = over ? -1 : seat;
+      return;
+    }
     if (!myTurn) {
       state.lastAlertSeat = over ? -1 : seat;
       return;
@@ -2308,6 +2339,401 @@
     if (state.lastAlertSeat === state.localSeat) return;
     state.lastAlertSeat = state.localSeat;
     alertLocalTurn();
+  }
+
+  /* ============================== الحماية من الغياب (AFK) ============================== */
+
+  function afkGameId() {
+    const game = (BG.app && BG.app.game) || state.game;
+    return game ? String(game.id || "") : "";
+  }
+
+  /** اللعبة جارية وجاهزة للحماية: الشطرنج مستثنى تمامًا. */
+  function afkEligible() {
+    if (!state.inGame || state.overShown) return false;
+    if (afkGameId() === "chess") return false;
+    if (BG.app && typeof BG.app.netOver === "function" && BG.app.netOver()) return false;
+    return true;
+  }
+
+  /** هل يملك اللاعب المحلي دورًا فعليًا الآن؟ */
+  function afkHasAgency() {
+    if (!afkEligible()) return false;
+    const seat = state.localSeat;
+    if (seat < 0) return false;
+    const def = state.seats[seat];
+    if (!def || def.type !== "human") return false;
+    if (state.isHost) {
+      if (!state.hostReady) return false;
+    } else if (!state.activeGuest) {
+      return false;
+    }
+    if (state.spectating) return false;
+    if (isCoopGame() || state.coopMode) return true;
+    return state.lastSeat === seat;
+  }
+
+  function afkShouldTrack() {
+    if (state.afk.warning || state.afk.replaced) return false;
+    return afkHasAgency();
+  }
+
+  function afkMarkActivity() {
+    const afk = state.afk;
+    if (!afk.running || afk.warning || afk.replaced) return;
+    afk.lastActivityAt = Date.now();
+  }
+
+  function afkMarkMoveActivity() {
+    const afk = state.afk;
+    if (!afk.running || afk.warning || afk.replaced) return;
+    const now = Date.now();
+    if (now - afk.lastMoveAt < 120) return;
+    afk.lastMoveAt = now;
+    afk.lastActivityAt = now;
+  }
+
+  function bindAfkActivity() {
+    const afk = state.afk;
+    if (afk.bound) return;
+    afk.bound = true;
+    const opts = { capture: true, passive: true };
+    ["pointerdown", "mousedown", "touchstart", "keydown", "wheel"].forEach((type) => {
+      window.addEventListener(type, afkMarkActivity, opts);
+    });
+    ["pointermove", "mousemove", "touchmove", "scroll"].forEach((type) => {
+      window.addEventListener(type, afkMarkMoveActivity, opts);
+    });
+  }
+
+  function ensureAfkDialog() {
+    const afk = state.afk;
+    if (afk.dialog && afk.dialog.isConnected) return afk.dialog;
+    const dialog = document.createElement("dialog");
+    dialog.className = "afk-dialog is-warning";
+    dialog.setAttribute("data-afk-dialog", "1");
+    dialog.setAttribute("aria-labelledby", "afk-title");
+    dialog.setAttribute("aria-describedby", "afk-text");
+    dialog.innerHTML =
+      '<div class="afk-card">' +
+      '<div class="afk-icon" aria-hidden="true">⏳</div>' +
+      '<h2 class="afk-title" id="afk-title">تنبيه الغياب</h2>' +
+      '<p class="afk-text" id="afk-text">بعد قليل سيتم استبدالك بكمبيوتر</p>' +
+      '<div class="afk-meter" aria-hidden="true"><span class="afk-number">10</span></div>' +
+      '<p class="afk-note">اضغط الزر إن كنت موجودًا لمواصلة اللعب.</p>' +
+      '<button type="button" class="afk-action">أنا موجود</button>' +
+      "</div>";
+    document.body.appendChild(dialog);
+    const button = dialog.querySelector(".afk-action");
+    button.addEventListener("click", () => {
+      if (state.afk.replaced) afkReturnNow();
+      else afkDismissWarning();
+    });
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+    });
+    afk.dialog = dialog;
+    afk.icon = dialog.querySelector(".afk-icon");
+    afk.title = dialog.querySelector(".afk-title");
+    afk.text = dialog.querySelector(".afk-text");
+    afk.meter = dialog.querySelector(".afk-meter");
+    afk.number = dialog.querySelector(".afk-number");
+    afk.note = dialog.querySelector(".afk-note");
+    afk.button = button;
+    return dialog;
+  }
+
+  function openAfkDialog() {
+    const dialog = ensureAfkDialog();
+    if (dialog.open) return;
+    try { dialog.showModal(); } catch (err) { dialog.setAttribute("open", ""); }
+  }
+
+  function hideAfkDialog() {
+    const dialog = state.afk.dialog;
+    if (!dialog || !dialog.open) return;
+    try { dialog.close(); } catch (err) { dialog.removeAttribute("open"); }
+  }
+
+  function paintAfkDialog(mode) {
+    const replaced = mode === "replaced";
+    const dialog = ensureAfkDialog();
+    dialog.classList.toggle("is-replaced", replaced);
+    dialog.classList.toggle("is-warning", !replaced);
+    state.afk.icon.textContent = replaced ? "🤖" : "⏳";
+    state.afk.title.textContent = replaced ? "انتهى وقت الانتظار" : "تنبيه الغياب";
+    state.afk.text.textContent = replaced ? "تم استبدالك بكمبيوتر" : "بعد قليل سيتم استبدالك بكمبيوتر";
+    state.afk.note.textContent = replaced
+      ? "الكمبيوتر يلعب الآن بدلًا منك. اضغط الزر لاستعادة مقعدك ومتابعة اللعب."
+      : "اضغط «أنا موجود» قبل انتهاء العدّاد لمواصلة اللعب.";
+    state.afk.button.textContent = replaced ? "لقد رجعت" : "أنا موجود";
+    state.afk.button.classList.toggle("is-return", replaced);
+    state.afk.meter.hidden = replaced;
+    if (!replaced) {
+      state.afk.number.textContent = "10";
+      state.afk.meter.style.setProperty("--p", "100");
+    }
+    return dialog;
+  }
+
+  function updateAfkCountdown(left) {
+    const afk = state.afk;
+    if (afk.lastLeft === left) return;
+    afk.lastLeft = left;
+    if (!afk.number) return;
+    afk.number.textContent = String(left);
+    if (afk.meter) afk.meter.style.setProperty("--p", String(Math.max(0, Math.min(100, left * 10))));
+  }
+
+  function afkShowWarning() {
+    const afk = state.afk;
+    if (!afk.running || afk.warning || afk.replaced) return;
+    if (!afkShouldTrack()) return;
+    afk.warning = true;
+    afk.replaced = false;
+    afk.seat = state.localSeat;
+    afk.deadline = Date.now() + AFK_WARN_MS;
+    afk.lastLeft = -1;
+    paintAfkDialog("warning");
+    updateAfkCountdown(10);
+    openAfkDialog();
+    if (BG.fx && typeof BG.fx.sound === "function") BG.fx.sound("yourturn");
+    try { if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (err) { /* ignore */ }
+  }
+
+  function afkDismissWarning() {
+    const afk = state.afk;
+    if (!afk.warning) return;
+    afk.warning = false;
+    afk.deadline = 0;
+    afk.lastActivityAt = Date.now();
+    hideAfkDialog();
+    BG.toast("واصل اللعب — أُلغي تنبيه الغياب.", "good");
+  }
+
+  /** سحب التحكم من اللاعب الضيف محليًا فور إرسال طلب الاستبدال. */
+  function afkGuestTakeover(seat) {
+    const afk = state.afk;
+    afk.seat = seat;
+    state.activeGuest = false;
+    if (state.guestTimer) {
+      clearInterval(state.guestTimer);
+      state.guestTimer = null;
+    }
+    state.spectating = true;
+    state.localSeat = -1;
+    if (BG.app) {
+      if (BG.app.netSetRole) BG.app.netSetRole(false, -1);
+      if (BG.app.netSetSpectate) BG.app.netSetSpectate(true);
+      if (BG.app.setMountVisible) BG.app.setMountVisible(true);
+    }
+    updateHud();
+  }
+
+  function afkReplaceNow() {
+    const afk = state.afk;
+    if (!afk.warning) return;
+    if (!afkEligible() || !afkHasAgency()) {
+      afk.warning = false;
+      afk.deadline = 0;
+      afk.lastActivityAt = Date.now();
+      hideAfkDialog();
+      return;
+    }
+    const seat = Number.isInteger(afk.seat) && afk.seat >= 0 ? afk.seat : state.localSeat;
+    if (seat < 0) {
+      afk.warning = false;
+      hideAfkDialog();
+      return;
+    }
+    afk.warning = false;
+    afk.replaced = true;
+    afk.deadline = 0;
+    afk.seat = seat;
+    paintAfkDialog("replaced");
+    openAfkDialog();
+    if (state.isHost) {
+      const ok = !!(BG.onlineHost && BG.onlineHost.convertSelfToCpu && BG.onlineHost.convertSelfToCpu());
+      if (!ok) {
+        afk.replaced = false;
+        hideAfkDialog();
+        BG.toast("تعذّر استبدالك بكمبيوتر الآن.", "warn");
+        return;
+      }
+      if (BG.app && BG.app.netSetSpectate) BG.app.netSetSpectate(true);
+      updateHud();
+      return;
+    }
+    afkGuestTakeover(seat);
+    if (BG.net) BG.net.send({ t: "afk-out", seat });
+  }
+
+  function afkReturnNow() {
+    const afk = state.afk;
+    if (!afk.replaced) return;
+    afk.replaced = false;
+    afk.warning = false;
+    afk.returning = true;
+    afk.lastActivityAt = Date.now();
+    hideAfkDialog();
+    if (state.isHost) {
+      if (BG.app && BG.app.netSetSpectate) BG.app.netSetSpectate(false);
+      const ok = !!(BG.onlineHost && BG.onlineHost.restoreSelfFromCpu && BG.onlineHost.restoreSelfFromCpu());
+      afk.returning = false;
+      if (!ok) {
+        afk.replaced = true;
+        paintAfkDialog("replaced");
+        openAfkDialog();
+        BG.toast("تعذّرت استعادة مقعدك — حاول مجددًا.", "warn");
+        return;
+      }
+      afk.seat = -1;
+      updateHud();
+      BG.toast("عدت إلى مقعدك — واصل اللعب.", "good");
+      return;
+    }
+    const seat = afk.seat;
+    if (!BG.net) {
+      afk.returning = false;
+      afk.replaced = true;
+      paintAfkDialog("replaced");
+      openAfkDialog();
+      return;
+    }
+    BG.net.send({ t: "afk-back", seat, name: state.name });
+    clearTimeout(afk.returnTimer);
+    afk.returnTimer = setTimeout(() => {
+      afk.returnTimer = null;
+      if (!afk.returning) return;
+      afk.returning = false;
+      if (state.localSeat >= 0) {
+        afk.seat = -1;
+        updateHud();
+        return;
+      }
+      afk.replaced = true;
+      paintAfkDialog("replaced");
+      openAfkDialog();
+      BG.toast("تعذّرت استعادة مقعدك — تأكد من الاتصال وحاول مجددًا.", "warn");
+    }, 3500);
+  }
+
+  function afkHandleBackOk(seat) {
+    const afk = state.afk;
+    clearTimeout(afk.returnTimer);
+    afk.returnTimer = null;
+    afk.returning = false;
+    afk.replaced = false;
+    afk.warning = false;
+    afk.deadline = 0;
+    afk.lastActivityAt = Date.now();
+    if (Number.isInteger(seat) && seat >= 0 && state.localSeat < 0) {
+      state.localSeat = seat;
+      if (BG.app && BG.app.netSetRole) BG.app.netSetRole(false, seat);
+    }
+    afk.seat = -1;
+    hideAfkDialog();
+    updateHud();
+    BG.toast("عدت إلى مقعدك — واصل اللعب.", "good");
+  }
+
+  function afkHandleBackFail() {
+    const afk = state.afk;
+    clearTimeout(afk.returnTimer);
+    afk.returnTimer = null;
+    afk.returning = false;
+    afk.replaced = true;
+    afk.warning = false;
+    paintAfkDialog("replaced");
+    openAfkDialog();
+    BG.toast("تعذّرت استعادة مقعدك — حاول مجددًا.", "warn");
+  }
+
+  function afkHandleReplaceFail() {
+    const afk = state.afk;
+    if (!afk.replaced || afk.returning) return;
+    const seat = afk.seat;
+    const def = seat >= 0 ? state.seats[seat] : null;
+    if (def && def.type === "human" && (!def.peerId || !BG.net || def.peerId === BG.net.selfId)) {
+      afk.replaced = false;
+      afk.warning = false;
+      afk.deadline = 0;
+      afk.lastActivityAt = Date.now();
+      hideAfkDialog();
+      state.localSeat = seat;
+      state.spectating = false;
+      if (BG.app) {
+        if (BG.app.netSetRole) BG.app.netSetRole(false, seat);
+        if (BG.app.netSetSpectate) BG.app.netSetSpectate(false);
+      }
+      updateHud();
+      scheduleNeedSync("afk-fail", 400);
+      BG.toast("تعذّر استبدالك بكمبيوتر — واصل اللعب.", "warn");
+      return;
+    }
+    BG.toast("تعذّر استبدالك بكمبيوتر الآن.", "warn");
+  }
+
+  function afkTick() {
+    const afk = state.afk;
+    if (!afk.running) return;
+    if (!afkEligible()) {
+      stopAfkWatch();
+      return;
+    }
+    const now = Date.now();
+    if (afk.replaced) return;
+    if (afk.warning) {
+      if (!afkHasAgency()) {
+        afk.warning = false;
+        afk.deadline = 0;
+        afk.lastActivityAt = now;
+        hideAfkDialog();
+        return;
+      }
+      const left = Math.max(0, Math.ceil((afk.deadline - now) / 1000));
+      updateAfkCountdown(left);
+      if (now >= afk.deadline) afkReplaceNow();
+      return;
+    }
+    if (!afkShouldTrack()) {
+      afk.lastActivityAt = now;
+      return;
+    }
+    if (now - afk.lastActivityAt >= AFK_IDLE_MS) afkShowWarning();
+  }
+
+  function startAfkWatch() {
+    stopAfkWatch();
+    if (!state.inGame || afkGameId() === "chess") return;
+    const afk = state.afk;
+    afk.running = true;
+    afk.warning = false;
+    afk.replaced = false;
+    afk.returning = false;
+    afk.deadline = 0;
+    afk.seat = -1;
+    afk.lastLeft = -1;
+    afk.lastActivityAt = Date.now();
+    afk.lastMoveAt = 0;
+    afk.tickTimer = setInterval(afkTick, AFK_TICK_MS);
+  }
+
+  function stopAfkWatch() {
+    const afk = state.afk;
+    if (afk.tickTimer) {
+      clearInterval(afk.tickTimer);
+      afk.tickTimer = null;
+    }
+    clearTimeout(afk.returnTimer);
+    afk.returnTimer = null;
+    afk.running = false;
+    afk.warning = false;
+    afk.replaced = false;
+    afk.returning = false;
+    afk.deadline = 0;
+    afk.seat = -1;
+    hideAfkDialog();
   }
 
   function showReaction(emoji, name) {
@@ -2338,7 +2764,7 @@
     if (!role) return;
     const me = state.localSeat >= 0 ? seatName(state.localSeat) : "مشاهد";
     const icon = BG.net && BG.net.mode === "cloud" ? "🌍" : BG.net && BG.net.mode === "web" ? "🏫" : "📶";
-    const myTurn = state.inGame && !state.spectating && state.localSeat >= 0 && state.lastSeat === state.localSeat;
+    const myTurn = state.inGame && !state.spectating && !state.afk.replaced && state.localSeat >= 0 && state.lastSeat === state.localSeat;
     const mode = state.localSeat >= 0 ? (state.isHost ? "المضيف" : "لاعب") : "مشاهدة";
     role.textContent = icon + " " + mode + " · " + me + (myTurn ? " · دورك" : "");
     state.hud.classList.toggle("is-my-turn", myTurn);
@@ -2593,6 +3019,21 @@
     }
     if (data.t === "spectate") {
       onSpectate(data);
+      return;
+    }
+    if (data.t === "afk-replaced") {
+      return;
+    }
+    if (data.t === "afk-back-ok") {
+      afkHandleBackOk(data.seat);
+      return;
+    }
+    if (data.t === "afk-back-fail") {
+      afkHandleBackFail();
+      return;
+    }
+    if (data.t === "afk-replace-fail") {
+      afkHandleReplaceFail();
       return;
     }
     if (data.t === "over") {
@@ -2901,6 +3342,7 @@
 
   function gameOver(payload) {
     if (!state.inGame || state.overShown) return;
+    stopAfkWatch();
     state.overShown = true;
     state.lastOverPayload = payload || {};
     clearHostSave();
@@ -2967,6 +3409,7 @@
     ensureWaiting();
     clearAway();
     acquireWake();
+    startAfkWatch();
     showWaiting(true, null, state.isHost ? "جارٍ تجهيز الطاولة…" : "المضيف يجهّز الطاولة…");
     if (BG.app) BG.app.setMountVisible(false);
   }
@@ -3046,6 +3489,11 @@
   }
 
   function returnToLobbyLocal() {
+    stopAfkWatch();
+    /* من كان مُستبدلًا بكمبيوتر يعود لمقعده عند اللوبي/إعادة اللعبة بدل أن يبقى كمبيوتر. */
+    if (state.isHost && BG.onlineHost && BG.onlineHost.restoreAfkSeats) {
+      BG.onlineHost.restoreAfkSeats();
+    }
     clearInterval(state.hostTimer);
     clearTimeout(state.titleTimer);
     clearTimeout(state.rematchTimer);
@@ -3115,6 +3563,7 @@
   }
 
   function shutdown(silent) {
+    stopAfkWatch();
     if (BG.onlineHost) BG.onlineHost.onShutdown();
     state.owner = "";
     clearInterval(state.hostTimer);
@@ -3690,6 +4139,7 @@
       }
     } catch (err) { /* ignore */ }
     bindNetworkEvents();
+    bindAfkActivity();
     /* لقطة أخيرة عند إخفاء الصفحة أو إعادة تحميلها: لا نعتمد على المؤقّت وحده. */
     const persistHostSnapshot = () => {
       if (!state.isHost || !state.inRoom) return;
@@ -3745,6 +4195,7 @@
     get localSeat() { return state.localSeat; },
     get seats() { return state.seats.slice(); },
     get isHost() { return state.isHost; },
+    get afk() { return state.afk; },
     get debug() { return state; },
   };
 
