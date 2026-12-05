@@ -42,6 +42,7 @@
     allowSpectators: true,
     lastTrouble: 0,
     lastSelfId: "",
+    afkSeats: new Map(),
   };
   try { st.allowSpectators = localStorage.getItem("bg.netAllowSpectators") !== "0"; } catch (err) { /* ignore */ }
 
@@ -203,6 +204,102 @@
     note("حلّ <strong>كمبيوتر خبير</strong> مكان <strong>" + esc(human) + "</strong>.", "warn");
     afterSeatChange();
     return true;
+  }
+
+  /* المضيف غائب: نحوّل مقعده هو إلى كمبيوتر مع إبقاء الاستضافة لديه. */
+  function convertSelfToCpu(message) {
+    const s = S();
+    const index = s.localSeat;
+    const seat = s.seats[index];
+    if (!seat || seat.type !== "human") return false;
+    if (seat.peerId && BG.net.selfId && seat.peerId !== BG.net.selfId) return false;
+    const human = seat.name || myName();
+    const previous = {
+      type: seat.type,
+      isCpu: seat.isCpu,
+      level: seat.level,
+      peerId: seat.peerId,
+      name: seat.name,
+      proxyFor: seat.proxyFor,
+    };
+    seat.proxyFor = human;
+    seat.type = "cpu";
+    seat.isCpu = true;
+    seat.level = "expert";
+    seat.peerId = null;
+    seat.name = "كمبيوتر خبير (" + human + ")";
+    if (!patchGame(index, { cpu: true, level: "expert", name: seat.name })) {
+      Object.assign(seat, previous);
+      return false;
+    }
+    BG.toast(message || "تم استبدالك بكمبيوتر مؤقتًا.", "warn");
+    note("حلّ <strong>كمبيوتر خبير</strong> مكان <strong>" + esc(human) + "</strong> مؤقتًا بسبب الغياب.", "warn");
+    afterSeatChange();
+    return true;
+  }
+
+  /* عودة المضيف: نستعيد مقعده البشري من الكمبيوتر المؤقت. */
+  function restoreSelfFromCpu(message) {
+    const s = S();
+    const index = s.localSeat;
+    const seat = s.seats[index];
+    if (!seat || seat.type !== "cpu" || !seat.proxyFor) return false;
+    const human = seat.proxyFor;
+    const previous = {
+      type: seat.type,
+      isCpu: seat.isCpu,
+      level: seat.level,
+      peerId: seat.peerId,
+      name: seat.name,
+      proxyFor: seat.proxyFor,
+    };
+    seat.type = "human";
+    seat.isCpu = false;
+    seat.level = s.level || "normal";
+    seat.peerId = BG.net.selfId || seat.peerId || null;
+    seat.name = human;
+    delete seat.proxyFor;
+    if (!patchGame(index, { cpu: false, level: seat.level, name: human })) {
+      Object.assign(seat, previous);
+      return false;
+    }
+    afterSeatChange();
+    BG.toast(message || "عدت إلى مقعدك — واصل اللعب.", "good");
+    note("<strong>" + esc(human) + "</strong> عاد إلى مقعده.", "good");
+    return true;
+  }
+
+  /** عند العودة إلى اللوبي/إعادة اللعبة: نعيد كل مقاعد AFK إلى أصحابها المتصلين. */
+  function restoreAfkSeats() {
+    const s = S();
+    if (!s.isHost) return false;
+    let changed = false;
+    const restore = (seat, peerId, human) => {
+      if (!seat || seat.type !== "cpu" || !seat.proxyFor) return false;
+      seat.type = "human";
+      seat.isCpu = false;
+      seat.level = s.level || "normal";
+      seat.peerId = peerId || seat.peerId || null;
+      seat.name = human || seat.proxyFor;
+      delete seat.proxyFor;
+      return true;
+    };
+    /* مقعد المضيف نفسه (استُبدل بكمبيوتر بسبب الغياب). */
+    const selfSeat = s.localSeat >= 0 ? s.seats[s.localSeat] : null;
+    if (selfSeat && selfSeat.type === "cpu" && selfSeat.proxyFor) {
+      if (restore(selfSeat, BG.net.selfId, selfSeat.proxyFor)) changed = true;
+    }
+    st.afkSeats.forEach((claim, peerId) => {
+      let seat = claim && Number.isInteger(claim.seat) ? s.seats[claim.seat] : null;
+      if (!seat || seat.type !== "cpu" || !seat.proxyFor) {
+        const lname = norm(claim && claim.name);
+        seat = s.seats.find((x) => x && x.type === "cpu" && x.proxyFor && norm(x.proxyFor) === lname);
+      }
+      if (seat && restore(seat, peerId, seat.proxyFor)) changed = true;
+    });
+    st.afkSeats.clear();
+    if (changed) broadcastSeats();
+    return changed;
   }
 
   /* كمبيوتر ← لاعب بشري يجلس مكانه */
@@ -552,10 +649,86 @@
   function onHostMessage(from, data) {
     const c = core();
     const s = c.state;
+    if (data.t === "afk-out") {
+      if (!s.inGame || !s.isHost || !s.hostReady || s.overShown || !from) return true;
+      const seat = s.seats.findIndex((x) => x && x.type === "human" && x.peerId === from);
+      if (seat < 0 || seat === s.localSeat) {
+        BG.net.sendTo(from, { t: "afk-replace-fail", seat: data.seat });
+        return true;
+      }
+      const name = s.seats[seat].name || "أحد اللاعبين";
+      st.afkSeats.set(from, { seat, name, at: Date.now() });
+      const ok = convertToCpu(seat, name + " غائب — حلّ كمبيوتر خبير مكانه مؤقتًا.");
+      if (!ok) st.afkSeats.delete(from);
+      BG.net.sendTo(from, { t: ok ? "afk-replaced" : "afk-replace-fail", seat });
+      return true;
+    }
+    if (data.t === "afk-back") {
+      if (!s.inGame || !s.isHost || !s.hostReady || s.overShown || !from) return true;
+      const claim = st.afkSeats.get(from);
+      let seat = claim && Number.isInteger(claim.seat) ? claim.seat : (Number.isInteger(data.seat) ? data.seat : -1);
+      let target = seat >= 0 ? s.seats[seat] : null;
+      if (!target || target.type !== "cpu") {
+        const lname = norm(data.name || (claim && claim.name) || "");
+        seat = s.seats.findIndex((x) => x && x.type === "cpu" && norm(x.proxyFor || "") === lname);
+        target = s.seats[seat];
+      }
+      if (!target || target.type !== "cpu" || !target.proxyFor) {
+        st.afkSeats.delete(from);
+        BG.net.sendTo(from, { t: "afk-back-fail" });
+        return true;
+      }
+      const human = target.proxyFor;
+      const previous = {
+        type: target.type,
+        isCpu: target.isCpu,
+        level: target.level,
+        peerId: target.peerId,
+        name: target.name,
+        proxyFor: target.proxyFor,
+      };
+      target.type = "human";
+      target.isCpu = false;
+      target.level = s.level || "normal";
+      target.peerId = from;
+      target.name = human;
+      delete target.proxyFor;
+      if (!patchGame(seat, { cpu: false, level: target.level, name: human })) {
+        Object.assign(target, previous);
+        BG.net.sendTo(from, { t: "afk-back-fail" });
+        return true;
+      }
+      s.synced[from] = false;
+      st.afkSeats.delete(from);
+      sendStart({ id: from, name: human });
+      afterSeatChange();
+      const snap = BG.app.netSnapshot();
+      const activeSeat = BG.app.netSeat();
+      const over = BG.app.netOver();
+      BG.net.sendTo(from, c.turnMessage(activeSeat, over));
+      if (s.coopMode) {
+        if (snap) BG.net.sendTo(from, { t: "coop", state: snap, activeSeat, over });
+      } else if (activeSeat === seat) {
+        if (snap) c.sendSync(seat, snap, true);
+      } else if (snap) {
+        BG.net.sendTo(from, { t: "spectate", state: snap, activeSeat, over });
+      }
+      BG.net.sendTo(from, { t: "afk-back-ok", seat });
+      BG.toast((human || "اللاعب") + " عاد إلى مقعده.", "good");
+      note("<strong>" + esc(human || "اللاعب") + "</strong> عاد بعد غياب.", "good");
+      return true;
+    }
     if (data.t === "reclaim") {
       if (!s.inGame || !s.isHost || !s.hostReady || !from) return true;
       const previous = String(data.oldId || "");
-      let seat = previous ? s.seats.findIndex((x) => x.type === "human" && x.peerId === previous) : -1;
+      let seat = -1;
+      /* مقعد محدّد من العميل (عودة AFK): نقبله فقط إن كان الاسم يطابق المقعد. */
+      if (Number.isInteger(data.seat) && data.seat >= 0 && data.seat < s.seats.length && data.name) {
+        const candidate = s.seats[data.seat];
+        const expected = norm(candidate && (candidate.proxyFor || candidate.name));
+        if (candidate && expected && expected === norm(data.name)) seat = data.seat;
+      }
+      if (seat < 0 && previous) seat = s.seats.findIndex((x) => x.type === "human" && x.peerId === previous);
       if (seat < 0 && data.name) {
         const lname = norm(data.name);
         seat = s.seats.findIndex((x) => x.type === "cpu" && norm(x.proxyFor || x.name) === lname);
@@ -563,17 +736,19 @@
       if (seat < 0) return true;
       const target = s.seats[seat];
       const sender = humanPeers().find((p) => p.id === from);
-      if (sender && target.name && norm(sender.name) !== norm(target.name) && norm(data.name) !== norm(target.name)) return true;
+      const expected = norm(target.proxyFor || target.name);
+      if (sender && expected && norm(sender.name) !== expected && norm(data.name) !== expected) return true;
       if (s.away[seat]) {
         clearTimeout(s.away[seat].timer);
         delete s.away[seat];
       }
       target.type = "human";
       target.isCpu = false;
+      target.level = s.level || "normal";
       target.peerId = from;
       delete target.proxyFor;
       if (sender && sender.name) target.name = sender.name;
-      patchGame(seat, { cpu: false, name: target.name });
+      patchGame(seat, { cpu: false, level: target.level, name: target.name });
       s.synced[from] = false;
       sendStart({ id: from, name: target.name });
       afterSeatChange();
@@ -652,6 +827,7 @@
     s.activeGuest = false;
     s.spectating = false;
     s.inGame = false;
+    st.afkSeats.clear();
     c.clearAway();
   }
 
@@ -1324,6 +1500,7 @@
     st.handingOver = false;
     st.selfId = "";
     st.lastSelfId = "";
+    st.afkSeats.clear();
   }
 
   window.addEventListener("pagehide", () => {
@@ -1342,6 +1519,9 @@
     moveSeat,
     swapSeats,
     convertToCpu,
+    convertSelfToCpu,
+    restoreSelfFromCpu,
+    restoreAfkSeats,
     changeGame,
     kickPeer,
     setVisibility,
