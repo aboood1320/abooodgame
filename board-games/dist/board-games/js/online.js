@@ -1647,6 +1647,11 @@
     state.lastHash = hash;
     const seatChanged = seat !== state.lastSeat;
     state.lastSeat = seat;
+    /* احتياط: أي انتقال دور إلى مقعد كمبيوتر يعيد جدولة الذكاء، حتى لو أوقفت
+       netLoad مؤقّتاته في مسار آخر. */
+    if (seatChanged && !over && seat >= 0 && isCpuSeat(seat) && BG.app && BG.app.netResumeAI) {
+      BG.app.netResumeAI();
+    }
     trackTurn(seat, over);
     if (seatChanged || !state.initialized) {
       state.initialized = true;
@@ -1845,6 +1850,9 @@
       BG.net.send({ t: "sync-failed" });
       return;
     }
+    /* netLoad يوقف مؤقّتات الطور؛ استئنافها هنا يمنع تجمّد اللعبة بعد أي لقطة
+       تعاونية (خاصة عند العودة من الغياب أثناء طور الانتشار). */
+    if (BG.app && typeof BG.app.netResume === "function") BG.app.netResume();
     state.activeGuest = true;
     state.spectating = false;
     state.spectateSeat = -1;
@@ -2511,6 +2519,21 @@
     BG.toast("واصل اللعب — أُلغي تنبيه الغياب.", "good");
   }
 
+  /** تصفير كامل لمؤقّت الغياب بعد عودة ناجحة إلى المقعد. */
+  function afkResetIdle() {
+    const afk = state.afk;
+    clearTimeout(afk.returnTimer);
+    afk.returnTimer = null;
+    afk.lastActivityAt = Date.now();
+    afk.lastMoveAt = 0;
+    afk.deadline = 0;
+    afk.warning = false;
+    afk.replaced = false;
+    afk.returning = false;
+    afk.seat = -1;
+    if (afkEligible() && (!afk.running || !afk.tickTimer)) startAfkWatch();
+  }
+
   /** سحب التحكم من اللاعب الضيف محليًا فور إرسال طلب الاستبدال. */
   function afkGuestTakeover(seat) {
     const afk = state.afk;
@@ -2587,7 +2610,9 @@
         BG.toast("تعذّرت استعادة مقعدك — حاول مجددًا.", "warn");
         return;
       }
-      afk.seat = -1;
+      afkResetIdle();
+      /* إن كان الدور الآن لكمبيوتر (أو توقّف مؤقّته أثناء التبديل) نستأنفه فورًا. */
+      if (BG.app && BG.app.netResumeAI) BG.app.netResumeAI();
       updateHud();
       BG.toast("عدت إلى مقعدك — واصل اللعب.", "good");
       return;
@@ -2607,7 +2632,8 @@
       if (!afk.returning) return;
       afk.returning = false;
       if (state.localSeat >= 0) {
-        afk.seat = -1;
+        afkResetIdle();
+        if (BG.app && typeof BG.app.netResume === "function") BG.app.netResume();
         updateHud();
         return;
       }
@@ -2619,19 +2645,15 @@
   }
 
   function afkHandleBackOk(seat) {
-    const afk = state.afk;
-    clearTimeout(afk.returnTimer);
-    afk.returnTimer = null;
-    afk.returning = false;
-    afk.replaced = false;
-    afk.warning = false;
-    afk.deadline = 0;
-    afk.lastActivityAt = Date.now();
     if (Number.isInteger(seat) && seat >= 0 && state.localSeat < 0) {
       state.localSeat = seat;
       if (BG.app && BG.app.netSetRole) BG.app.netSetRole(false, seat);
     }
-    afk.seat = -1;
+    /* تصفير كامل لمهلة الغياب كي يبدأ العدّ من جديد بعد العودة. */
+    afkResetIdle();
+    /* لقطة coop قد تصل قبل afk-back-ok بينما المقعد ما يزال -1، فلا يستأنف
+       اللعبة مؤقّتاتها. بعد تثبيت المقعد نستأنف محليًا (طور/ذكاء). */
+    if (BG.app && typeof BG.app.netResume === "function") BG.app.netResume();
     hideAfkDialog();
     updateHud();
     BG.toast("عدت إلى مقعدك — واصل اللعب.", "good");
@@ -2891,6 +2913,8 @@
         if (BG.app && BG.app.netReceiveState(data)) {
           state.lastActiveStateAt = Date.now();
           state.lastHash = "";
+          /* netLoad يوقف مؤقّتات الذكاء؛ نعيد تشغيلها كي لا يتجمّد دور الكمبيوتر التالي. */
+          if (BG.app.netResumeAI) BG.app.netResumeAI();
           hostTick();
         }
         return;
@@ -2902,6 +2926,8 @@
       if (ok) {
         state.lastActiveStateAt = Date.now();
         state.lastHash = "";
+        /* بعد تطبيق نقلة ضيف قد يصبح الدور لكمبيوتر؛ نستأنف الذكاء فورًا. */
+        if (BG.app.netResumeAI) BG.app.netResumeAI();
         hostTick();
       }
       return;
