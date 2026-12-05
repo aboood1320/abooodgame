@@ -38,6 +38,8 @@
   let state = null;
   let moveTimer = null;
   let autoTimer = null;
+  /* هل أكمل netLoad حركة كانت مقطوعة؟ نستخدمها كي لا يعيد netResume تفسير الطور. */
+  let recoveredMove = false;
   let keyHandler = null;
   let padObserver = null;
   const tokenEls = new Map();
@@ -291,6 +293,8 @@
     if (!move) return false;
     state.busy = true;
     state.phase = "move";
+    /* نسجّل الحركة الجارية كي يمكن إكمالها إن وصلت لقطة شبكية في منتصفها. */
+    state.anim = { seat: player.index, token: token.id, from: move.from, target: move.target, exit: !!move.exit };
     clearTimeout(autoTimer);
     clearTargets();
 
@@ -325,6 +329,7 @@
 
   function finishMove(player, token, move) {
     if (!state || state.over) return;
+    state.anim = null;
     state.phase = "wait";
     let captured = false;
     if (token.pos <= 50) {
@@ -401,6 +406,57 @@
         rollDie();
       }, AI.delay(player.level));
     }
+  }
+
+  /* استئناف دور الكمبيوتر بعد لقطة شبكية أو عودة لاعب من الغياب.
+     netLoad يوقف كل مؤقّتات الدور، وقد يكون الدور لكمبيوتر في طور الرمي
+     أو بعد الرمي بانتظار اختيار حركة؛ نعيد جدولة الخطوة المناسبة فقط. */
+  function resumeCpuTurn(delay) {
+    if (!state || state.over) return false;
+    const player = cur();
+    if (!player || !player.isCpu || !cpuCanAct(player)) return false;
+    clearTimeout(autoTimer);
+    autoTimer = null;
+    if (state.phase === "wait") state.phase = state.dice ? "move" : "roll";
+    if (state.phase === "move" && !state.dice) state.phase = "roll";
+    const wait = Math.max(0, delay == null ? AI.delay(player.level) : delay);
+    if (finished(player)) {
+      autoTimer = setTimeout(() => {
+        if (!state || state.over || state.current !== player.index) return;
+        endTurn(false);
+      }, 300);
+      return true;
+    }
+    if (state.phase === "roll") {
+      autoTimer = setTimeout(() => {
+        if (!state || state.over || state.current !== player.index || state.phase !== "roll") return;
+        rollDie();
+      }, wait);
+      return true;
+    }
+    if (state.phase !== "move") return false;
+    const moves = legalMoves(player);
+    if (!moves.length) {
+      state.notice = player.name + " رمى " + ar(state.dice) + " ولا يملك حركة ممكنة.";
+      update();
+      autoTimer = setTimeout(() => {
+        if (!state || state.over || state.current !== player.index || state.phase !== "move") return;
+        endTurn(false);
+      }, 850);
+      return true;
+    }
+    if (moves.length === 1) {
+      autoTimer = setTimeout(() => {
+        if (!state || state.over || state.current !== player.index || state.phase !== "move") return;
+        performMove(moves[0].token);
+      }, Math.min(wait, 520));
+      return true;
+    }
+    autoTimer = setTimeout(() => {
+      if (!state || state.over || state.current !== player.index || state.phase !== "move") return;
+      cpuChoose(player, moves);
+    }, wait);
+    return true;
   }
 
   /* كم ضربة نرد (١–٦) من خصم تصل إلى هذه الخانة */
@@ -992,6 +1048,7 @@
       clearRoll();
       clearTimeout(moveTimer);
       clearTimeout(autoTimer);
+      recoveredMove = false;
       state = newState();
       seenRolls = -1;
       tokenEls.clear();
@@ -1054,6 +1111,9 @@
           clearRoll();
           clearTimeout(moveTimer);
           clearTimeout(autoTimer);
+          moveTimer = null;
+          autoTimer = null;
+          recoveredMove = false;
           state = BG.netCodec.decode(data);
           /* توافق مع حفظ قديم بلا slot/opts */
           const slots = slotsFor(state.players.length);
@@ -1063,7 +1123,20 @@
             player.color = COLORS[player.slot];
           });
           state.opts = Object.assign({}, OPT_DEFAULTS, state.opts || {});
+          /* لقطة أُخذت أثناء تحريك قطعة: أكمل الحركة إلى وجهتها بدل ترك القطعة
+             في منتصف المسار ثم حساب حركة جديدة من موضع خاطئ. */
+          const anim = state.busy && state.phase === "move" ? state.anim : null;
           state.busy = false;
+          if (anim && Number.isInteger(anim.seat) && state.players[anim.seat]) {
+            const owner = state.players[anim.seat];
+            const token = owner.tokens.find((item) => item.id === anim.token);
+            const target = anim.exit ? 0 : Number(anim.target);
+            if (token && Number.isFinite(target)) {
+              token.pos = target;
+              finishMove(owner, token, { token, from: anim.from, target, exit: !!anim.exit });
+              recoveredMove = !state.over;
+            }
+          }
           update();
         },
         netSeat() { return state ? state.current : -1; },
@@ -1071,9 +1144,41 @@
         netResume() {
           if (!state) return;
           state.busy = false;
+          if (recoveredMove) {
+            /* netLoad أكمل الحركة المقطوعة وجدول إنهاء الدور بالفعل. */
+            recoveredMove = false;
+            update();
+            return;
+          }
           if (state.phase === "wait") state.phase = state.dice ? "move" : "roll";
           update();
-          if (!state.over) settle();
+          if (state.over) return;
+          const player = cur();
+          /* لقطة أثناء رمية الست الثالثة: الدور يضيع ولا تُستأنف حركة. */
+          if (player && state.opts.tripleSix && state.dice && state.sixes >= 3) {
+            state.notice = player.name + " رمى ٦ ثلاث مرات متتالية — يضيع الدور!";
+            update();
+            clearTimeout(autoTimer);
+            autoTimer = setTimeout(() => {
+              if (!state || state.over || state.current !== player.index) return;
+              endTurn(false);
+            }, 1100);
+            return;
+          }
+          if (resumeCpuTurn()) return;
+          /* لاعب بشري عاد في منتصف دوره: إن كان النرد قد رُمي ولا توجد حركة
+             ممكنة (لأن netLoad أوقف مؤقّت تمرير الدور) نمرّر الدور تلقائيًا. */
+          if (player && !player.isCpu && humanCanAct(player) && state.phase === "move" && state.dice && !legalMoves(player).length) {
+            state.notice = player.name + " رمى " + ar(state.dice) + " ولا يملك حركة ممكنة.";
+            update();
+            clearTimeout(autoTimer);
+            autoTimer = setTimeout(() => {
+              if (!state || state.over || state.current !== player.index || state.phase !== "move") return;
+              endTurn(false);
+            }, 850);
+            return;
+          }
+          settle();
         },
         destroy() {
           clearRoll();
@@ -1081,6 +1186,7 @@
           clearTimeout(autoTimer);
           moveTimer = null;
           autoTimer = null;
+          recoveredMove = false;
           if (padObserver) padObserver.disconnect();
           padObserver = null;
           if (keyHandler) document.removeEventListener("keydown", keyHandler);
