@@ -776,6 +776,7 @@
         resume +
         modeTabs +
         nameField +
+        (web ? "" : lanPanelHTML()) +
         '<div class="net-split">' +
         '<section class="net-card net-card-host">' +
         '<h3>إنشاء غرفة</h3><p>ستكون المضيف وصاحب الطاولة، وتختار اللعبة والمقاعد.</p>' +
@@ -877,6 +878,103 @@
     }
   }
 
+  /* ============================== الشبكة المحلية: عنوان جهاز المضيف ============================== */
+
+  const LAN_HOST_KEY = "bg.lanHost";
+
+  function savedLanHost() {
+    try { return localStorage.getItem(LAN_HOST_KEY) || ""; } catch (err) { return ""; }
+  }
+
+  function rememberLanHost(value) {
+    try { localStorage.setItem(LAN_HOST_KEY, String(value || "").trim()); } catch (err) { /* ignore */ }
+  }
+
+  /** يحوّل ما يكتبه اللاعب (192.168.1.5 أو http://192.168.1.5:8790/board-games/) إلى صفحة اللعب على جهاز المضيف. */
+  function lanPageUrl(value, code) {
+    let text = String(value || "").trim();
+    if (!text) return "";
+    text = text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    text = text.split(/[/?#]/)[0].trim();
+    if (!text) return "";
+    /* localhost على جهاز آخر يعني ذلك الجهاز نفسه، لا جهاز المضيف. */
+    if (/^(localhost|127\.|0\.0\.0\.0|\[?::1?\]?$)/i.test(text)) return "";
+    if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(text)) return "";
+    if (!/:\d{1,5}$/.test(text)) text += ":8790";
+    const port = (text.match(/:(\d{1,5})$/) || [])[1];
+    if (port && (Number(port) < 1 || Number(port) > 65535)) return "";
+    try {
+      const url = new URL("http://" + text + "/board-games/");
+      url.searchParams.set("mode", "lan");
+      const room = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      if (room.length >= 4) url.searchParams.set("join", room);
+      return url.toString();
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function lanPanelHTML() {
+    return (
+      '<div class="net-lan-panel" data-net-lan-panel>' +
+      '<div class="net-lan-state" data-net-lan-state>جارٍ فحص خادم اللعب المحلي…</div>' +
+      '<div class="net-lan-open" data-net-lan-open hidden>' +
+      '<label class="net-field"><span>عنوان جهاز المضيف على الشبكة</span>' +
+      '<input data-net-lan-host type="text" dir="ltr" inputmode="url" autocomplete="off" placeholder="192.168.1.50:8790" value="' + esc(savedLanHost()) + '" /></label>' +
+      '<button type="button" class="bg-btn primary" data-net-lan-go>فتح صفحة اللعب</button>' +
+      "</div>" +
+      '<p class="net-hint" data-net-lan-hint hidden>💡 <code>localhost</code> يعني هذا الجهاز نفسه؛ على الأجهزة الأخرى أدخل عنوان جهاز المضيف الظاهر في نافذة الخادم (مثل <code>192.168.1.50:8790</code>).</p>' +
+      "</div>"
+    );
+  }
+
+  function bindLanPanel(body) {
+    const panel = body.querySelector("[data-net-lan-panel]");
+    if (!panel) return;
+    const stateEl = panel.querySelector("[data-net-lan-state]");
+    const openWrap = panel.querySelector("[data-net-lan-open]");
+    const hint = panel.querySelector("[data-net-lan-hint]");
+    const hostInput = panel.querySelector("[data-net-lan-host]");
+    const go = panel.querySelector("[data-net-lan-go]");
+    const codeInput = body.querySelector("[data-net-code]");
+
+    const openHost = () => {
+      const url = lanPageUrl(hostInput.value, codeInput ? codeInput.value : "");
+      if (!url) {
+        BG.toast("أدخل عنوان جهاز المضيف مثل 192.168.1.50:8790 (بلا localhost).", "warn");
+        hostInput.focus();
+        return;
+      }
+      rememberLanHost(hostInput.value);
+      location.href = url;
+    };
+    if (go) go.addEventListener("click", openHost);
+    if (hostInput) {
+      hostInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") openHost();
+      });
+    }
+
+    BG.net.lanInfo().then((info) => {
+      if (!document.body.contains(panel) || state.inRoom) return;
+      if (info) {
+        stateEl.innerHTML = "✅ خادم اللعب المحلي جاهز على هذا الجهاز.";
+        if (info.urls && info.urls.length) {
+          const line = document.createElement("div");
+          line.className = "net-lan-urls";
+          line.innerHTML = "افتح على الأجهزة الأخرى: " + info.urls.map((u) => "<code>" + esc(u) + "</code>").join(" أو ") + " ثم أدخل رمز الغرفة.";
+          stateEl.appendChild(line);
+        }
+        openWrap.hidden = true;
+        hint.hidden = true;
+      } else {
+        stateEl.textContent = "⚠️ هذه الصفحة ليست على خادم اللعب المحلي.";
+        openWrap.hidden = false;
+        hint.hidden = false;
+      }
+    });
+  }
+
   async function offerLanServer(status, message) {
     if (!status || !document.body.contains(status)) return;
     const accepted = await BG.confirm(
@@ -891,10 +989,37 @@
       status.textContent = message || "تعذّر الاتصال بخادم اللعب المحلي.";
       return;
     }
+    const info = await BG.net.lanInfo();
+    if (!document.body.contains(status)) return;
     status.innerHTML =
       '<span>المتصفح لا يستطيع تشغيل ملفات الجهاز مباشرة. على جهاز المضيف شغّل <code>start-lan.bat</code>؛ سيفتح الملف صفحة المضيف وينشئ الغرفة تلقائيًا بعد جاهزية الخادم.</span>' +
-      '<br><span>أو شغّل <code>node board-games/server.js</code> ثم افتح هذه الصفحة:</span> ' +
-      '<a class="bg-btn small primary" href="http://localhost:8790/board-games/?mode=lan&amp;autocreate=1" target="_blank" rel="noopener">فتح صفحة المضيف</a>';
+      '<br><span>على الأجهزة الأخرى افتح عنوان جهاز المضيف الظاهر في نافذة الخادم — وليس <code>localhost</code> — ثم أدخل رمز الغرفة.</span>' +
+      (info
+        ? '<br><a class="bg-btn small primary" href="' + esc(location.origin + "/board-games/?mode=lan&autocreate=1") + '" target="_blank" rel="noopener">فتح صفحة المضيف على هذا الجهاز</a>'
+        : '<div class="net-lan-open">' +
+          '<label class="net-field"><span>عنوان جهاز المضيف على الشبكة</span>' +
+          '<input data-net-lan-host2 type="text" dir="ltr" inputmode="url" autocomplete="off" placeholder="192.168.1.50:8790" value="' + esc(savedLanHost()) + '" /></label>' +
+          '<button type="button" class="bg-btn small primary" data-net-lan-go2>فتح صفحة اللعب</button>' +
+          "</div>") +
+      '<p class="net-hint">💡 <code>localhost</code> يعني هذا الجهاز نفسه، لذلك لا يعمل على جهاز آخر.</p>';
+    if (!info) {
+      const input = status.querySelector("[data-net-lan-host2]");
+      const btn = status.querySelector("[data-net-lan-go2]");
+      const go = () => {
+        const url = lanPageUrl(input.value, "");
+        if (!url) {
+          BG.toast("أدخل عنوان جهاز المضيف مثل 192.168.1.50:8790 (بلا localhost).", "warn");
+          input.focus();
+          return;
+        }
+        rememberLanHost(input.value);
+        location.href = url;
+      };
+      btn.addEventListener("click", go);
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") go();
+      });
+    }
   }
 
   async function autoCreateLanRoom() {
@@ -910,7 +1035,9 @@
     status.textContent = "جارٍ انتظار جاهزية الخادم المحلي؛ ستُنشأ الغرفة تلقائيًا…";
 
     const startedAt = Date.now();
-    while (Date.now() - startedAt < 90000) {
+    /* صفحة المضيف تُخدَم من الخادم نفسه، لذا يظهر /lan-info فورًا. الانتظار الطويل
+       هنا يجعل جهازًا آخر يفتح رابط المضيف عالقًا 90 ثانية بلا سبب. */
+    while (Date.now() - startedAt < 5000) {
       if (!document.body.contains(body) || state.inRoom || BG.net.mode !== "lan") return;
       const info = await BG.net.lanInfo();
       if (info) {
@@ -918,13 +1045,13 @@
         create.click();
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 750));
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
 
     controls.forEach((control) => { control.disabled = false; });
     if (!document.body.contains(status)) return;
     status.className = "net-status is-error";
-    status.textContent = "لم يظهر الخادم بعد. شغّل start-lan.bat على جهاز المضيف ثم أعد تحميل صفحة المضيف، أو شغّل node board-games/server.js.";
+    status.textContent = "هذه الصفحة ليست على خادم اللعب المحلي. أدخل عنوان جهاز المضيف في الأعلى (مثل 192.168.1.50:8790) ثم اضغط «فتح صفحة اللعب»، أو شغّل start-lan.bat على جهاز المضيف.";
   }
 
   function bindLobbyForm(body) {
@@ -1031,22 +1158,19 @@
       });
     }
 
-    /* الوضع المحلي: تحقّق من وجود خادم اللعب قبل أن يضغط اللاعب «إنشاء» ويفشل */
-    if (BG.net.mode === "lan" && status) {
-      BG.net.lanInfo().then((info) => {
-        if (!document.body.contains(status) || state.inRoom) return;
-        if (!info) {
-          status.className = "net-status is-error";
-          status.textContent = "لا يوجد خادم لعب محلي هنا. شغّل start-lan.bat على جهاز المضيف وافتح الموقع من العنوان الذي يظهر فيه، أو استخدم «لعب عالمي» إن كنتم على شبكات مختلفة.";
-        } else if (/^(localhost|127\.)/.test(location.hostname) && info.urls && info.urls.length) {
-          status.className = "net-status";
-          status.textContent = "لينضم الآخرون افتحوا على أجهزتهم: " + info.urls[0];
-        }
-      });
-    }
+    if (BG.net.mode === "lan") bindLanPanel(body);
 
     create.addEventListener("click", async () => {
       if (state.busy) return;
+      /* على صفحة غير مخدومة من خادم اللعب المحلي: لا نحاول اتصالًا سيفشل،
+         بل نعرض خطوات التشغيل وعنوان جهاز المضيف مباشرة. */
+      if (BG.net.mode === "lan") {
+        const lan = await BG.net.lanInfo();
+        if (!lan) {
+          offerLanServer(status, "");
+          return;
+        }
+      }
       state.busy = true;
       busy(true, BG.net.mode === "cloud" ? "جارٍ فتح غرفة على الشبكة العالمية…" : "جارٍ إنشاء الغرفة والاتصال…");
       let failure = null;
@@ -1082,6 +1206,25 @@
         BG.toast("أدخل رمز الغرفة المكوّن من أربعة أحرف.", "warn");
         codeInput.focus();
         return;
+      }
+      /* على جهاز آخر: انتقل أولًا إلى صفحة اللعب على جهاز المضيف ثم انضم بالرمز. */
+      if (BG.net.mode === "lan") {
+        const lan = await BG.net.lanInfo();
+        if (!lan) {
+          const hostInput = body.querySelector("[data-net-lan-host]");
+          const url = lanPageUrl(hostInput ? hostInput.value : "", code);
+          if (!url) {
+            if (status) {
+              status.className = "net-status is-error";
+              status.innerHTML = "هذه الصفحة ليست على خادم اللعب المحلي. أدخل عنوان جهاز المضيف (مثل <code>192.168.1.50:8790</code>) ثم اضغط «انضم».";
+            }
+            if (hostInput) hostInput.focus();
+            return;
+          }
+          rememberLanHost(hostInput.value);
+          location.href = url;
+          return;
+        }
       }
       state.busy = true;
       busy(true, "جارٍ الانضمام إلى الغرفة…");
