@@ -34,6 +34,28 @@
 .net-advanced .net-controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .net-advanced .net-join-row { display: flex; gap: 8px; margin-top: 4px; }
 
+.net-lan-panel {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(88, 211, 168, 0.28);
+  border-radius: 14px;
+  background: rgba(88, 211, 168, 0.06);
+}
+.net-lan-state {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.8;
+}
+.net-lan-open {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.net-lan-open[hidden] { display: none; }
+.net-lan-open .net-field { flex: 1 1 220px; margin: 0; }
+.net-lan-open .bg-btn { min-height: 42px; }
 .net-lan-urls {
   margin: 6px 0 0;
   font-size: 0.85rem;
