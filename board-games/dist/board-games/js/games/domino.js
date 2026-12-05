@@ -149,7 +149,12 @@
 
   function viewerSeat() {
     if (isOnline()) return Number.isInteger(apiRef.net.seat) ? apiRef.net.seat : -1;
-    return state ? state.current : -1;
+    if (!state) return -1;
+    /* في اللعب المحلي نعرض يد اللاعب الحالي إن كان بشريًا (تبادل الأدوار)،
+       وإلا نعود لأول لاعب بشري كي لا تُكشف أحجار الكمبيوتر. */
+    const current = state.players[state.current];
+    if (current && !current.isCpu) return current.index;
+    return state.players.findIndex((player) => !player.isCpu);
   }
 
   function viewerPlayer() {
@@ -298,18 +303,6 @@
     if (!player || !humanCanAct(player)) return;
     state.awaiting = null;
     autoStuck(player);
-  }
-
-  function syncCenterPad() {
-    if (!FX || !FX.centerPad || !rootRef) return;
-    const host = rootRef.querySelector(".dm-board");
-    let spec = null;
-    if (state && !state.over && !state.roundOver && state.awaiting && !state.busy && cur() && humanCanAct(cur())) {
-      spec = state.awaiting === "draw"
-        ? { key: "draw", icon: "🁣", label: "اسحب حجرًا", onClick: () => humanStuckAction("draw") }
-        : { key: "pass", icon: "⏭", label: "مرّر الدور", onClick: () => humanStuckAction("pass") };
-    }
-    FX.centerPad(host, spec);
   }
 
   function autoStuck(player) {
@@ -576,22 +569,56 @@
 
   /* ------------------------------ الواجهة ------------------------------ */
 
-  function playersHTML() {
-    return state.players.map((player) => {
-      const classes = ["dm-player", "p" + (player.index % 4)];
-      if (player.index === state.current && !state.roundOver && !state.over) classes.push("active");
-      if (player.isCpu) classes.push("cpu");
-      if (isOnline() && player.index === localSeat()) classes.push("mine");
-      return (
-        '<div class="' + classes.join(" ") + '">' +
-        BG.playerProfile.playerHTML(player, "dm-player-avatar") +
-        '<span class="dm-player-copy"><strong>' + esc(player.name) + "</strong>" +
-        "<small>" + ar(player.hand.length) + " أحجار · " + ar(handPips(player)) + " نقطة" +
-        (player.isCpu ? " · 🤖" : "") + "</small></span>" +
-        '<span class="dm-score">' + ar(state.scores[player.index] || 0) + "</span>" +
-        "</div>"
-      );
-    }).join("");
+  const SEAT_SPOTS = {
+    1: ["pos-top"],
+    2: ["pos-top-left", "pos-top-right"],
+    3: ["pos-left", "pos-top", "pos-right"],
+    4: ["pos-left", "pos-top-left", "pos-top-right", "pos-right"],
+  };
+
+  function seatHTML(player, slot, total) {
+    const active = player.index === state.current && !state.roundOver && !state.over;
+    const classes = ["dm-seat", "dm-p" + (player.index % 4), SEAT_SPOTS[total][slot] || "pos-top"];
+    if (active) classes.push("is-active");
+    if (player.passed) classes.push("is-passed");
+    if (player.isCpu) classes.push("is-cpu");
+    return (
+      '<div class="' + classes.join(" ") + '" role="listitem">' +
+      BG.playerProfile.playerHTML(player, "dm-seat-avatar") +
+      '<span class="dm-seat-copy"><strong>' + esc(player.name) +
+      (player.isCpu ? ' <i class="dm-cpu-mark" aria-hidden="true">🤖</i>' : "") + "</strong>" +
+      "<small>" + ar(player.hand.length) + " أحجار · " + ar(state.scores[player.index] || 0) + " نقطة</small></span>" +
+      "</div>"
+    );
+  }
+
+  function seatsHTML() {
+    const anchor = viewerSeat();
+    const list = state.players.filter((player) => player.index !== anchor);
+    const total = Math.max(1, Math.min(4, list.length));
+    return '<div class="dm-seats" role="list" aria-label="اللاعبون حول الطاولة">' +
+      list.map((player, index) => seatHTML(player, index, total)).join("") + "</div>";
+  }
+
+  function handTileWidth() {
+    const vw = Math.max(320, window.innerWidth || 1280);
+    const hw = vw <= 700
+      ? Math.max(42, Math.min(52, vw * 0.11))
+      : Math.max(44, Math.min(58, vw * 0.065));
+    return hw * 2.02;
+  }
+
+  function handFanStyle(index, total) {
+    const mid = (total - 1) / 2;
+    const step = total > 1 ? Math.min(4.4, 28 / (total - 1)) : 0;
+    const tileW = handTileWidth();
+    const avail = Math.max(260, Math.min((window.innerWidth || 1280) - 36, 1000));
+    const fit = (avail - tileW) / Math.max(1, (total - 1) * tileW);
+    const gap = Math.max(0.07, Math.min(0.52, fit));
+    const lift = Math.min(Math.abs(index - mid) * (total > 9 ? 0.045 : 0.07), 0.28);
+    return "--i:" + index + ";--mid:" + mid.toFixed(2) + ";" +
+      "--fan-step:" + step.toFixed(2) + "deg;--fan-gap:" + gap.toFixed(3) + ";" +
+      "--fan-y:calc(var(--dm-hw) * " + lift.toFixed(3) + ");--z:" + (10 + index);
   }
 
   function chainHTML() {
@@ -610,89 +637,116 @@
   function handHTML() {
     const player = viewerPlayer();
     if (!player) {
-      return '<section class="dm-hand-area"><div class="dm-hand-head"><span class="cg-kicker">👁 مشاهدة</span>' +
-        '<span class="cg-count">أحجار اللاعبين مخفية</span></div>' +
-        '<div class="dm-hand"><span class="dm-empty">تتابع السلسلة مباشرة — لا تُعرض أحجار الآخرين.</span></div></section>';
+      return '<div class="dm-hand is-watch"><span class="dm-empty">👁 مشاهدة — أحجار اللاعبين مخفية</span></div>';
+    }
+    if (!player.hand.length) {
+      return '<div class="dm-hand is-watch"><span class="dm-empty">لا أحجار في اليد — انتهت الجولة.</span></div>';
     }
     const mine = humanCanAct(player);
     const legal = new Set(legalTiles(player).map((tile) => tile.id));
-    const hand = player.hand.length
-      ? player.hand.map((tile) => tileHTML(tile, {
+    const total = player.hand.length;
+    const tiles = player.hand.map((tile, index) => {
+      const isLegal = mine && legal.has(tile.id);
+      return '<span class="dm-hand-slot" style="' + handFanStyle(index, total) + '">' +
+        tileHTML(tile, {
           piece: "dm-hand-" + tile.id,
           enter: "deal",
-          interactive: mine && legal.has(tile.id),
-          dim: mine && !legal.has(tile.id),
+          interactive: isLegal,
+          dim: mine && !isLegal,
           selected: state.last && state.last.tile && state.last.tile.id === tile.id && state.last.seat === player.index,
-        })).join("")
-      : '<span class="dm-empty">لا أحجار في اليد.</span>';
+        }) + "</span>";
+    }).join("");
+    return '<div class="dm-hand' + (mine ? " is-active" : "") + (total > 9 ? " is-tight" : "") + '">' + tiles + "</div>";
+  }
+
+  function controlsHTML(mine) {
+    const canAct = mine && !state.busy && !state.roundOver && !state.over;
+    const drawLive = canAct && state.awaiting === "draw";
+    const passLive = canAct && state.awaiting === "pass";
     return (
-      '<section class="dm-hand-area">' +
-      '<div class="dm-hand-head"><span class="cg-kicker">يد ' + esc(player.name) + "</span>" +
-      '<span class="cg-count">' + ar(player.hand.length) + " حجر · " + ar(handPips(player)) + " نقطة</span></div>" +
-      '<div class="dm-hand' + (mine ? " is-live" : "") + '">' + hand + "</div>" +
-      (mine
-        ? '<p class="dm-hint">' + (state.chain.length
-            ? "الأحجار المتوهجة تُطابق أحد الطرفين. اضغط حجرًا للعبها."
-            : "اضغط أي حجر لبدء السلسلة.") + "</p>"
-        : '<p class="dm-hint">' + (state.current === player.index
-            ? "بانتظار " + esc(player.name) + (player.isCpu ? " (كمبيوتر)…" : "…")
-            : "يدك محفوظة — ستُفتح عند دورك. تشاهد دور " + esc(state.players[state.current].name) + " الآن.") + "</p>") +
-      "</section>"
+      '<div class="dm-controls">' +
+      '<button type="button" class="dm-draw' + (drawLive ? " is-live" : "") + '" data-dm-action="draw"' +
+      (drawLive ? "" : " disabled") +
+      ' aria-label="السوق — ' + ar(state.boneyard.length) + ' حجرًا' + (drawLive ? "، اسحب حجرًا" : "") + '">' +
+      '<span class="dm-draw-stack" aria-hidden="true"><i></i><i></i><i></i><b>' + ar(state.boneyard.length) + "</b></span>" +
+      '<span class="dm-draw-label">' + (drawLive ? "اسحب حجرًا" : "السوق") + "</span>" +
+      "</button>" +
+      (passLive
+        ? '<button type="button" class="dm-pass" data-dm-action="pass"><span aria-hidden="true">⏭</span><b>مرّر الدور</b></button>'
+        : "") +
+      "</div>"
     );
+  }
+
+  function syncChainScroll() {
+    const zone = rootRef && rootRef.querySelector(".dm-chain-zone");
+    if (!zone) return;
+    if (zone.scrollWidth > zone.clientWidth + 4) {
+      zone.scrollLeft = state && state.last && state.last.side === "left" ? 0 : zone.scrollWidth;
+    }
   }
 
   function render() {
     if (!rootRef || !state) return;
     const player = cur();
     const mine = humanCanAct(player);
-    const top =
-      '<div class="cg-top">' +
-      '<div class="cg-brand"><span class="cg-emblem">🁣</span><div><strong>دومينو</strong>' +
-      "<small>طابق أطراف السلسلة وتخلّص من أحجارك قبل الجميع — حتى " + ar(state.target) + " نقطة</small></div></div>" +
-      '<div class="cg-pills">' +
-      '<span class="cg-pill">جولة <b>' + ar(state.round) + "</b></span>" +
-      '<span class="cg-pill">السوق <b>' + ar(state.boneyard.length) + "</b></span>" +
-      '<span class="cg-pill">الطرفان <b>' + (state.ends[0] == null ? "—" : ar(state.ends[0]) + " / " + ar(state.ends[1])) + "</b></span>" +
-      (isOnline() ? '<span class="cg-pill is-net">🌐 ' + (apiRef.net.isHost ? "المضيف" : "لاعب") + "</span>" : "") +
-      "</div></div>";
-
-    const board =
-      '<section class="dm-board">' +
-      '<div class="dm-board-head"><span class="cg-kicker">سلسلة الطاولة</span>' +
-      '<span class="cg-count">' + ar(state.chain.length) + " حجر</span></div>" +
-      '<div class="dm-chain-wrap"><div class="dm-chain">' + chainHTML() + "</div></div>" +
-      '<div class="dm-ends">' +
-      '<span class="dm-end is-left">الطرف الأيسر <b>' + (state.ends[0] == null ? "—" : ar(state.ends[0])) + "</b></span>" +
-      '<span class="dm-end is-right">الطرف الأيمن <b>' + (state.ends[1] == null ? "—" : ar(state.ends[1])) + "</b></span>" +
+    const who = state.over && state.winner ? state.winner : player;
+    const ends = state.ends[0] == null ? "—" : ar(state.ends[0]) + " / " + ar(state.ends[1]);
+    let notice = state.notice || "";
+    if (state.over) {
+      notice = state.winner ? "انتهت المباراة — فاز " + state.winner.name + "." : "انتهت المباراة.";
+    } else if (state.roundOver) {
+      notice = state.notice || "انتهت الجولة.";
+    } else if (mine) {
+      notice = state.awaiting === "draw"
+        ? "لا يوجد حجر مطابق — اسحب حجرًا من السوق."
+        : state.awaiting === "pass"
+          ? "لا يوجد حجر مطابق ولا حجارة في السوق — مرّر الدور."
+          : state.chain.length
+            ? "دورك — العب حجرًا متوهجًا يطابق أحد الطرفين."
+            : "دورك — ابدأ السلسلة بأي حجر.";
+    }
+    const topbar =
+      '<div class="dm-topbar">' +
+      '<div class="dm-chip dm-chip-round"><span>جولة</span><b>' + ar(state.round) + '</b><small>هدف ' + ar(state.target) + "</small></div>" +
+      '<div class="dm-turn-badge" role="status" aria-live="polite">' +
+      '<span class="dm-turn-label">' + (state.over ? "الفائز" : state.roundOver ? "الجولة" : "دور") + "</span>" +
+      (FX && FX.diceWhoHTML ? FX.diceWhoHTML(who, "dm-who-pill dm-p" + (who && Number.isInteger(who.index) ? who.index % 4 : 0)) : "") +
       "</div>" +
-      '<p class="dm-rule-line">إذا لم يطابق أي حجر، اضغط «اسحب حجرًا» في منتصف الطاولة (وتلقائيًا في الأونلاين وللكمبيوتر). إن لم يوجد مطابق يُمرَّر الدور.</p>' +
-      "</section>";
-
-    const side =
-      '<aside class="cg-side">' +
-      '<div class="cg-panel"><div class="cg-side-head"><span class="cg-kicker">اللاعبون</span></div>' +
-      '<div class="dm-players">' + playersHTML() + "</div></div>" +
-      '<div class="dm-notice">' + esc(state.notice) + "</div>" +
-      '<div class="cg-panel dm-last"><span class="cg-kicker">آخر حركة</span>' +
-      (state.last
-        ? "<strong>" + esc(state.last.tile.a + "–" + state.last.tile.b) + "</strong><small>" + esc(state.players[state.last.seat].name) + "</small>"
-        : "<small>لم تُلعب أحجار بعد.</small>") +
-      "</div>" +
-      "</aside>";
-
+      '<div class="dm-chip dm-chip-market"><span>السوق</span><b>' + ar(state.boneyard.length) + '</b><small>الأطراف ' + ends + "</small></div>" +
+      "</div>";
+    const chainClass = state.chain.length > 14 ? " is-long" : state.chain.length > 8 ? " is-mid" : "";
+    const chainCount = Math.max(1, state.chain.length);
     rootRef.innerHTML =
-      '<div class="cg-game dm-game' + (state.over ? " is-over" : "") + '">' + top +
-      '<div class="cg-grid">' + board + side + "</div>" +
-      '<div class="dm-foot">' + handHTML() + "</div></div>";
-
+      '<div class="cg-game dm-game' + (state.over ? " is-over" : "") + (state.roundOver ? " is-round-over" : "") + '">' +
+      '<section class="dm-layout seats-' + state.players.length + '">' +
+      topbar +
+      '<div class="dm-stage">' +
+      '<div class="dm-table-wrap" aria-hidden="true"><div class="dm-table"><div class="dm-felt"></div></div></div>' +
+      '<div class="dm-chain-zone"><div class="dm-chain' + chainClass + '" style="--dm-count:' + chainCount + '">' +
+      chainHTML() + "</div></div>" +
+      seatsHTML() +
+      "</div>" +
+      '<div class="dm-hand-dock">' +
+      '<p class="dm-notice" aria-live="polite">' + esc(notice) + "</p>" +
+      controlsHTML(mine) +
+      handHTML() +
+      "</div>" +
+      "</section></div>";
     if (FX) FX.screenEnter(rootRef.firstElementChild);
-    syncCenterPad();
+    requestAnimationFrame(syncChainScroll);
   }
 
   /* ------------------------------ الأحداث ------------------------------ */
 
   function onClick(event) {
     if (!state || state.over || state.roundOver) return;
+    const actionNode = event.target.closest ? event.target.closest("[data-dm-action]") : null;
+    if (actionNode) {
+      const kind = actionNode.getAttribute("data-dm-action");
+      if (kind === "draw" || kind === "pass") humanStuckAction(kind);
+      return;
+    }
     const tileNode = event.target.closest ? event.target.closest("[data-dm-tile]") : null;
     if (!tileNode) return;
     const player = cur();

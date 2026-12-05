@@ -764,8 +764,9 @@
     const extra = hasPower(player, "die") ? 1 : 0;
     const total = 6 + extra;
     const dice = state.dice.length ? state.dice : Array.from({ length: total }, () => null);
-    return '<div class="xg-panel kt-roll"><div class="xg-spread"><h3>نرد ' + esc(player.name) + "</h3>" +
+    return '<div class="xg-panel kt-roll"><div class="xg-spread"><h3>النرد</h3>' +
       '<span class="xg-chip ' + (state.rolls ? "is-live" : "") + '">الرمية ' + ar(state.rolls) + " / ٣</span></div>" +
+      FX.diceWhoHTML(player, "kt-who-pill") +
       '<div class="kt-dice">' + dice.map((value, index) => value == null
         ? '<span class="kt-die is-empty">?</span>'
         : dieHtml(value, !!state.kept[index], index, can && state.rolls > 0)).join("") + "</div>" +

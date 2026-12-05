@@ -1792,7 +1792,8 @@
       '<span class="board-head-icon"><svg class="ic" aria-hidden="true"><use href="#g-catan"/></svg></span>' +
       '<div class="board-head-copy"><span class="board-head-kicker">جزيرة كاتان</span><strong>ابنِ، تطوّر، وسّع</strong></div>' +
       '<span class="board-head-hint">انقر على تقاطع لبناء مستوطنة أو ضلع لطريق · اسحب اللوحة أفقيًا على الشاشات الصغيرة</span>' +
-      "</div>" + drawBoard();
+      "</div>" +
+      '<div class="cat-board-stage">' + drawBoard() + "</div>";
     wrap.appendChild(boardWrap);
 
     const side = document.createElement("aside");

@@ -618,7 +618,6 @@
     const turnName = player ? esc(player.name) : "";
     const turnHTML = state.over ? "" :
       '<div class="cg-turn sn-turn" style="--turn-color:' + turnColor + '" aria-hidden="true">' +
-      '<span class="cg-turn-pawn" aria-hidden="true"></span>' +
       '<span class="cg-turn-label">دور</span>' +
       '<strong class="cg-turn-name">' + turnName + "</strong>" +
       "</div>";
@@ -630,10 +629,10 @@
       '<section class="sn-board-wrap" aria-label="لوحة السلم والثعبان">' +
       '<div class="sn-board" role="img" aria-label="لوحة مرقمة من ١ إلى ١٠٠؛ السلالم تصعد بك والثعابين تعيدك للخلف">' + boardHTML() + overlayHTML() + '<div class="sn-pawns">' + tokensHTML() + "</div></div>" +
       "</section>" +
+      "</div>" +
       '<div class="sn-sr-actions">' +
       '<button type="button" class="ld-roll' + (canRoll ? " is-live" : "") + '" data-sn-roll aria-label="' + esc(label) + '"' + (canRoll ? "" : " disabled") + ">" +
       dieHTML(state.dice) + "<span>" + esc(label) + "</span></button>" +
-      "</div>" +
       "</div>" +
       '<div class="sn-notice" role="status" aria-live="polite" aria-atomic="true">' + esc(state.notice) + "</div>" +
       "</div>";

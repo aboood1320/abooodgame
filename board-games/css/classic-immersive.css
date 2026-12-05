@@ -245,6 +245,67 @@ body.fullscreen-game.game-mode:has(.sn-game) .game-stage {
   color: #ffe3a8;
 }
 
+/* ------------------------------ نرد منتصف لوحة السلم والثعبان ------------------------------ */
+
+/* النرد يظهر فوق منتصف اللوحة مباشرة بدل الشريط السفلي. */
+.sn-board > .fx-rollpad {
+  z-index: 45;
+}
+
+.sn-board > .fx-rollpad .fx-pad-disc,
+.sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+  width: 80px;
+  height: 80px;
+  border-width: 3px;
+}
+.sn-board > .fx-rollpad .fx-tumble-die {
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border-radius: 12px;
+}
+.sn-board > .fx-rollpad small {
+  margin-top: -12px;
+  padding: 5px 14px 6px;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .sn-board > .fx-rollpad .fx-pad-disc,
+  .sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+    width: 66px;
+    height: 66px;
+  }
+  .sn-board > .fx-rollpad .fx-tumble-die {
+    width: 36px;
+    height: 36px;
+    padding: 5px;
+  }
+  .sn-board > .fx-rollpad small {
+    margin-top: -10px;
+    padding: 4px 11px 5px;
+    font-size: 0.6rem;
+  }
+}
+
+@media (max-height: 620px) {
+  .sn-board > .fx-rollpad .fx-pad-disc,
+  .sn-board > .fx-rollpad .fx-pad-disc.is-dice.is-single {
+    width: 58px;
+    height: 58px;
+  }
+  .sn-board > .fx-rollpad .fx-tumble-die {
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+  }
+  .sn-board > .fx-rollpad small {
+    margin-top: -9px;
+    padding: 3px 9px 4px;
+    font-size: 0.54rem;
+  }
+}
+
 /* ------------------------------ مؤشر الدور ------------------------------ */
 
 /* شارة عائمة ذهبية نابضة فوق اللوحة: اسم صاحب الدور ولونه بلا لبس. */
