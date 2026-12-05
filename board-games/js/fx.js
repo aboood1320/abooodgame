@@ -2029,6 +2029,9 @@
   const BO_SIDE = /(^|[\s_-])(side|aside|sidebar|rail)([\s_-]|$)/i;
   const BO_SKIP = ".bg-win-tools,.bg-win-hint,.bo-tray,.bo-drawer-bar,.bo-scrim";
   const BO_ACTION_SKIP = BO_SKIP + ",.secret-toggle";
+  /* أوامر عامة لا معنى لها داخل وضع اللوحة فقط: القواعد ولعبة جديدة والأدوات
+     موجودة في شريط الموقع المخفي، وتكرارها كشرائح يزحم الشريط السفلي. */
+  const BO_DROP_ACTION = /^(?:لعبة جديدة|إعادة اللعبة|إعادة البدء|من جديد|إعادة ضبط(?: اللعبة)?|القواعد|قواعد اللعبة|طريقة اللعب|الأدوات|لوحات اللعبة|الإعدادات|new game|restart(?: game)?|reset(?: game)?|rules|how to play|tools|settings)(?=$|[\s:：—–-])/i;
   let boOn = false;
   let boActive = false;
   let boApplying = false;
@@ -2246,15 +2249,6 @@
   }
 
   function boUpdateDrawerUi() {
-    if (boTray) {
-      const tools = boTray.querySelector('[data-bo-tool="tools"]');
-      if (tools) {
-        tools.setAttribute("aria-expanded", boDrawerOpen ? "true" : "false");
-        tools.classList.toggle("is-active", boDrawerOpen);
-        tools.setAttribute("aria-label", boDrawerOpen ? "إغلاق لوحات اللعبة" : "لوحات اللعبة والأدوات");
-        tools.title = boDrawerOpen ? "إغلاق لوحات اللعبة" : "لوحات اللعبة والأدوات";
-      }
-    }
     if (boDrawerBar) boDrawerBar.hidden = !boDrawerOpen;
     if (boScrim) boScrim.hidden = !boDrawerOpen;
   }
@@ -2326,13 +2320,20 @@
       if (button.hasAttribute("hidden") || button.closest("[hidden]")) return;
       if (button.closest("details:not([open])")) return;
       if (!button.getClientRects().length) return;
-      const text = (button.getAttribute("aria-label") || button.textContent || "").replace(/\s+/g, " ").trim();
+      const text = (button.getAttribute("aria-label") || button.getAttribute("title") || button.textContent || "").replace(/\s+/g, " ").trim();
       if (!text || text.length > 26) return;
+      const plain = text.replace(/^[^\p{L}\p{N}]+/u, "");
+      if (BO_DROP_ACTION.test(plain)) return;
       if (list.some((item) => item.text === text)) return;
-      list.push({ el: button, text: text, primary: button.classList.contains("primary") });
+      /* القطع والأوراق والحجارة أولاً حتى تظهر على الجوال قبل أوامر ثانوية
+         مثل الترتيب والتمرير، فبعض الألعاب لا تعرضها إلا داخل اللوحة الجانبية. */
+      const piece = /(?:tile|card|rack|hand|piece|token|meeple|dice|die)/i.test(boClass(button));
+      list.push({ el: button, text: text, primary: button.classList.contains("primary"), piece: piece });
     });
-    list.sort((a, b) => Number(b.primary) - Number(a.primary));
-    return list.slice(0, 10);
+    list.sort((a, b) => (Number(b.primary) - Number(a.primary)) || (Number(b.piece) - Number(a.piece)));
+    /* نحتفظ بعدد كافٍ من أزرار اللوحة الجانبية (مثل حجارة سكرابل وأوراق
+       تذكرة القطار) حتى لا يصبح بعضها غير قابل للوصول بعد إخفاء زر الأدوات. */
+    return list.slice(0, 20);
   }
 
   /* زر الرمي الفعلي عندما يكون نرد منتصف اللوحة ظاهراً. نضيفه إلى شريط
@@ -2377,10 +2378,7 @@
         '<span class="bo-status" data-bo-status hidden></span>' +
         '<div class="bo-actions" data-bo-actions role="group" aria-label="أوامر اللعبة"></div>' +
       '</div>' +
-      '<div class="bo-tray-tools" role="group" aria-label="أدوات وضع اللوحة">' +
-        '<button type="button" class="bo-tool" data-bo-tool="rules" aria-label="القواعد" title="القواعد"><span aria-hidden="true">📖</span><span class="bo-tool-label">القواعد</span></button>' +
-        '<button type="button" class="bo-tool" data-bo-tool="new" aria-label="لعبة جديدة" title="لعبة جديدة"><span aria-hidden="true">↻</span><span class="bo-tool-label">جديدة</span></button>' +
-        '<button type="button" class="bo-tool" data-bo-tool="tools" aria-label="لوحات اللعبة والأدوات" aria-expanded="false" title="لوحات اللعبة والأدوات"><span aria-hidden="true">☰</span><span class="bo-tool-label">الأدوات</span></button>' +
+      '<div class="bo-tray-tools" role="group" aria-label="الخروج من وضع اللوحة">' +
         '<button type="button" class="bo-tool bo-exit" data-bo-tool="exit" aria-label="الخروج من وضع اللوحة فقط (Esc)" aria-keyshortcuts="Escape" title="الخروج من وضع اللوحة فقط (Esc)"><span aria-hidden="true">✕</span><span class="bo-tool-label">خروج</span></button>' +
       '</div>';
     boTray.addEventListener("click", boTrayClick);
@@ -2395,20 +2393,8 @@
   }
 
   function boTrayClick(event) {
-    const tool = event.target.closest("[data-bo-tool]");
-    if (tool) {
-      const action = tool.getAttribute("data-bo-tool");
-      if (action === "exit") {
-        setBoardOnly(false);
-      } else if (action === "tools") {
-        boSetDrawer(!boDrawerOpen, true);
-      } else if (action === "rules") {
-        const rules = document.getElementById("btnGameRules");
-        if (rules) rules.click();
-      } else if (action === "new") {
-        const fresh = document.getElementById("btnGameNew");
-        if (fresh && !fresh.hidden && !fresh.disabled) fresh.click();
-      }
+    if (event.target.closest('[data-bo-tool="exit"]')) {
+      setBoardOnly(false);
       return;
     }
     const chip = event.target.closest(".bo-chip");
@@ -2471,18 +2457,7 @@
     boQuick = items;
     boTray._items = items;
 
-    const rules = document.getElementById("btnGameRules");
-    const fresh = document.getElementById("btnGameNew");
-    const tools = boTray.querySelector('[data-bo-tool="tools"]');
-    const newTool = boTray.querySelector('[data-bo-tool="new"]');
-    if (tools) tools.hidden = !boSide;
-    if (newTool) newTool.hidden = !(fresh && !fresh.hidden && !fresh.disabled);
-    const rulesTool = boTray.querySelector('[data-bo-tool="rules"]');
-    if (rulesTool) rulesTool.hidden = !rules;
-    boUpdateDrawerUi();
-
-    const sig = status + "||" + items.map((item) => item.text + (item.primary ? "*" : "")).join("|") +
-      "||" + (boSide ? "1" : "0") + (rules ? "1" : "0") + (fresh && !fresh.hidden && !fresh.disabled ? "1" : "0");
+    const sig = status + "||" + items.map((item) => item.text + (item.primary ? "*" : "")).join("|");
     if (boTray._sig === sig) {
       boMeasureTray();
       return;
