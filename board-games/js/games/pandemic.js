@@ -235,8 +235,12 @@
   let state = null;
   let cardSerial = 1;
   let cpuTimer = null;
+  let infectTimer = null;
   let phaseTimers = [];
   let animCleanupTimer = null;
+  /* كتم إرسال اللقطات أثناء تطبيق لقطة واردة كي لا تدور الرسائل بين الطرفين. */
+  let applyingNet = false;
+  let netMuteUntil = 0;
   let mapView = { x: 0, y: 0, k: 1, run: -1 };
   let selectedCity = null;
   let mapBound = false;
@@ -769,7 +773,7 @@
     setNotice("انتشار العدوى: " + state.infectTotal + " مدينة ستُصاب الآن.");
     log("🦠 انتشار العدوى: " + state.infectTotal + " بطاقة عدوى.", "warn");
     render();
-    phaseTimers.push(setTimeout(infectStep, 380));
+    scheduleInfectStep(380);
     return true;
   }
 
@@ -811,7 +815,7 @@
     }
     if (state.over) return;
     render();
-    phaseTimers.push(setTimeout(infectStep, state.infectLeft > 0 ? 380 : 520));
+    scheduleInfectStep(state.infectLeft > 0 ? 380 : 520);
   }
 
   function finishTurn() {
@@ -824,6 +828,9 @@
     startTurn(false);
     if (apiRef) apiRef.toast("دور " + cur().name + " — " + ROLES[cur().role].name);
     render();
+    /* انتقال الدور يغيّر صاحب القيادة، لذا ندفع اللقطة الجديدة قسرًا كي يعرف
+       المضيف أن الدور انتقل إلى مقعد آخر. */
+    netSync(true);
     scheduleCpu();
     if (previous && previous.index === state.current) return;
   }
@@ -1337,9 +1344,31 @@
     return id;
   }
 
+  /* خطوة انتشار العدوى الواحدة. نُبقي مرجعًا مستقلًا كي يمكن إعادة جدولتها بعد
+     تحميل لقطة شبكية (netLoad يوقف كل مؤقّتات الطور) دون خطوات مكررة. */
+  function scheduleInfectStep(delay) {
+    if (infectTimer) {
+      clearTimeout(infectTimer);
+      phaseTimers = phaseTimers.filter((timer) => timer !== infectTimer);
+      infectTimer = null;
+    }
+    if (!state || state.over || state.phase !== "infecting") return;
+    const id = setTimeout(() => {
+      infectTimer = null;
+      phaseTimers = phaseTimers.filter((timer) => timer !== id);
+      infectStep();
+    }, Math.max(0, Number(delay) || 0));
+    infectTimer = id;
+    phaseTimers.push(id);
+  }
+
   function clearTimers() {
     phaseTimers.forEach((timer) => clearTimeout(timer));
     phaseTimers = [];
+    if (infectTimer) {
+      clearTimeout(infectTimer);
+      infectTimer = null;
+    }
     if (cpuTimer) {
       clearTimeout(cpuTimer);
       cpuTimer = null;
@@ -1414,6 +1443,24 @@
     if (!net || !net.enabled) return !AI.isCpu(cur());
     if (net.seat == null || net.seat < 0) return false;
     return !!cur() && cur().index === net.seat && !AI.isCpu(cur());
+  }
+
+  /* مزامنة لقطة اللعبة مع المضيف بعد كل تغيير حالة محلي. المضيف يبثّها بدوره
+     إلى بقية اللاعبين، فيبقى الجميع على نفس الحالة بلا نبضات قديمة تتراجع. */
+  function netSync(force) {
+    const net = apiRef && apiRef.net;
+    if (!net || !net.enabled || net.boot) return false;
+    if (applyingNet || Date.now() < netMuteUntil) return false;
+    const player = cur();
+    const driver = localCanDrivePhase() ||
+      !!(net.isHost && player && AI.isCpu(player) && AI.autoAllowed(apiRef, player));
+    if (!force && !driver) return false;
+    try {
+      if (typeof net.sendState === "function") net.sendState();
+      return true;
+    } catch (err) {
+      return false;
+    }
   }
 
   function canHumanMove() {
@@ -1941,6 +1988,7 @@
     if (apiRef && !state.over) {
       apiRef.setStatus(PHASE_LABELS[state.phase] + " · " + (player ? player.name : ""), "live");
     }
+    netSync();
   }
 
   /* ------------------------------ حركة الخريطة ------------------------------ */
@@ -3324,36 +3372,41 @@
       netLoad(snapshot) {
         if (!snapshot || !Array.isArray(snapshot.players) || !snapshot.players.length) return false;
         clearTimers();
+        applyingNet = true;
         try {
           state = JSON.parse(JSON.stringify(snapshot));
+          state.players.forEach((player, index) => {
+            player.index = index;
+            player.hand = Array.isArray(player.hand) ? player.hand : [];
+            player.plannerCard = player.plannerCard || null;
+            player.opsMoveUsed = !!player.opsMoveUsed;
+            player.type = player.type === "cpu" ? "cpu" : "human";
+            player.isCpu = player.type === "cpu";
+            player.level = AI.level(player.level);
+          });
+          state.cures = Object.assign({ blue: false, yellow: false, black: false, red: false }, state.cures || {});
+          state.eradicated = Object.assign({ blue: false, yellow: false, black: false, red: false }, state.eradicated || {});
+          state.cubes = state.cubes || {};
+          state.stations = state.stations || { [STATION_CITY]: true };
+          state.skipInfect = !!state.skipInfect;
+          state.discardResume = state.discardResume || (state.phase === "discard" ? "infect" : null);
+          state.discardPlayer = Number.isInteger(state.discardPlayer) ? state.discardPlayer : (state.phase === "discard" ? state.current : null);
+          ["playerDeck", "playerDiscard", "infectionDeck", "infectionDiscard", "removed", "feed", "lastInfected"].forEach((key) => {
+            if (!Array.isArray(state[key])) state[key] = [];
+          });
+          state.lastOutbreakAt = Number(state.lastOutbreakAt) || 0;
+          state.lastInfected = state.lastInfected
+            .map((entry) => (entry && typeof entry === "object" ? Object.assign({}, entry, { at: Number(entry.at) || 0 }) : null))
+            .filter(Boolean);
+          bumpCardSerial();
+          render();
         } catch (err) {
           return false;
+        } finally {
+          applyingNet = false;
+          /* نمنع ردّ اللقطة نفسها إلى المرسل فور تطبيقها (يمنع حلقة رسائل). */
+          netMuteUntil = Date.now() + 350;
         }
-        state.players.forEach((player, index) => {
-          player.index = index;
-          player.hand = Array.isArray(player.hand) ? player.hand : [];
-          player.plannerCard = player.plannerCard || null;
-          player.opsMoveUsed = !!player.opsMoveUsed;
-          player.type = player.type === "cpu" ? "cpu" : "human";
-          player.isCpu = player.type === "cpu";
-          player.level = AI.level(player.level);
-        });
-        state.cures = Object.assign({ blue: false, yellow: false, black: false, red: false }, state.cures || {});
-        state.eradicated = Object.assign({ blue: false, yellow: false, black: false, red: false }, state.eradicated || {});
-        state.cubes = state.cubes || {};
-        state.stations = state.stations || { [STATION_CITY]: true };
-        state.skipInfect = !!state.skipInfect;
-        state.discardResume = state.discardResume || (state.phase === "discard" ? "infect" : null);
-        state.discardPlayer = Number.isInteger(state.discardPlayer) ? state.discardPlayer : (state.phase === "discard" ? state.current : null);
-        ["playerDeck", "playerDiscard", "infectionDeck", "infectionDiscard", "removed", "feed", "lastInfected"].forEach((key) => {
-          if (!Array.isArray(state[key])) state[key] = [];
-        });
-        state.lastOutbreakAt = Number(state.lastOutbreakAt) || 0;
-        state.lastInfected = state.lastInfected
-          .map((entry) => (entry && typeof entry === "object" ? Object.assign({}, entry, { at: Number(entry.at) || 0 }) : null))
-          .filter(Boolean);
-        bumpCardSerial();
-        render();
         scheduleCpu();
         return true;
       },
@@ -3366,6 +3419,12 @@
       netResume() {
         if (!state) return;
         render();
+        /* لقطة الشبكة توقف مؤقّتات الطور؛ نستأنف طور الانتشار على الجهاز المسؤول
+           عن الدور فقط (لاعب محلي، أو المضيف إن كان الدور لكمبيوتر) دون خطوات مكررة. */
+        if (state.phase === "infecting" && !state.over) {
+          const driver = localCanDrivePhase() || (AI.isCpu(cur()) && AI.autoAllowed(apiRef, cur()));
+          if (driver) scheduleInfectStep(380);
+        }
         scheduleCpu();
       },
       destroy() {

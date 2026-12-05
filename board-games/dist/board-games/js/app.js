@@ -1845,6 +1845,8 @@
       if (instance && importState && typeof instance.netLoad === "function") {
         BG.closeDialogs();
         instance.netLoad(importState);
+        /* نُطفئ boot قبل netResume كي تسمح autoAllowed للذكاء بجدولة دوره فورًا. */
+        if (currentApi.net) currentApi.net.boot = false;
         if (typeof instance.netResume === "function" && !(netCtx && netCtx.spectate)) instance.netResume();
       }
     } catch (err) {
@@ -2112,6 +2114,20 @@
     if (instance && typeof instance.netResume === "function") instance.netResume();
   }
 
+  /* إعادة تشغيل مؤقّتات الكمبيوتر بعد تحميل لقطة شبكية. المضيف مسؤول عن مقاعد
+     الكمبيوتر دائمًا، حتى إن كان مقعده هو نفسه مستبدلًا (وضع المشاهدة بعد الغياب). */
+  function netResumeAI() {
+    if (!instance || !currentNet || !currentNet.isHost) return false;
+    if (typeof instance.netResume !== "function") return false;
+    try {
+      instance.netResume();
+      return true;
+    } catch (err) {
+      console.warn(err);
+      return false;
+    }
+  }
+
   function setMountVisible(visible) {
     if (gameMount) gameMount.hidden = !visible;
   }
@@ -2136,7 +2152,11 @@
     try {
       BG.closeDialogs({ keep: "[data-sync-keep]" });
       instance.netLoad(snap);
-      if (typeof instance.netResume === "function" && !(currentNet && currentNet.spectate)) instance.netResume();
+      /* المضيف يجب أن يستأنف الكمبيوتر حتى وهو مشاهد بعد استبدال مقعده مؤقتًا. */
+      const hostRunsAi = !!(currentNet && currentNet.isHost);
+      if (typeof instance.netResume === "function" && (hostRunsAi || !(currentNet && currentNet.spectate))) {
+        instance.netResume();
+      }
     } catch (err) {
       console.warn(err);
       return false;
@@ -2157,7 +2177,8 @@
     roster.profile = profile;
     roster.avatar = BG.playerProfile.avatarEmoji(profile.avatar);
     roster.profileColor = profile.color;
-    if (instance && (typeof instance.netSnapshot === "function" || typeof instance.saveSnapshot === "function") && typeof instance.netLoad === "function" && !(currentNet && currentNet.spectate)) {
+    const hostRunsAi = !!(currentNet && currentNet.isHost);
+    if (instance && (typeof instance.netSnapshot === "function" || typeof instance.saveSnapshot === "function") && typeof instance.netLoad === "function" && (hostRunsAi || !(currentNet && currentNet.spectate))) {
       try {
         const snapshot = fullSnapshot();
         const player = snapshot && snapshot.players && snapshot.players[index];
@@ -2225,6 +2246,7 @@
     netSeat,
     netOver,
     netResume,
+    netResumeAI,
     setMountVisible,
     appendLog,
     goLibrary,
