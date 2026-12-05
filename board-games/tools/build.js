@@ -101,6 +101,7 @@ const required = [
   "manifest.webmanifest",
   "sw.js",
   "css/classic.css",
+  "css/domino.css",
   "css/fx.css",
   "css/library.css",
   "css/site-refresh.css",

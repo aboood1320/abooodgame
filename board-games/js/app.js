@@ -971,7 +971,7 @@
   }
 
   // الألعاب التي تملك مؤشر دور مخصصًا داخل اللوحة لا تحتاج الشارة العامة.
-  const TURN_BEACON_SKIP = { ludo: true, snakes: true, uno: true, kootbositta: true };
+  const TURN_BEACON_SKIP = { ludo: true, snakes: true, uno: true, kootbositta: true, domino: true };
 
   function syncTurnBeacon() {
     const node = els.gameTurnBeacon;

@@ -5,7 +5,7 @@
    ========================================================================== */
 "use strict";
 
-const VERSION = "1.9.64";
+const VERSION = "1.9.69";
 const CACHE = "bg-shell-v" + VERSION + "-r1";
 const OFFLINE_URL = "index.html";
 
@@ -18,6 +18,7 @@ const CORE = [
   "css/carcassonne.css",
   "css/cards.css",
   "css/classic.css",
+  "css/domino.css",
   "css/cluedo.css",
   "css/fx.css",
   "css/net.css",
