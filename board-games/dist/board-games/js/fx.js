@@ -1980,6 +1980,7 @@
     if (window.getComputedStyle(host).position === "static") host.style.position = "relative";
     const pad = buildActionPad(spec.icon || "✅", spec.label || "");
     pad.setAttribute("data-pad", "game");
+    pad.dataset.key = String(spec.key || "");
     pad._key = spec.key;
     pad._onClick = spec.onClick;
     pad.addEventListener("click", (event) => {
@@ -2816,13 +2817,13 @@
     };
     const actions = document.querySelector(".game-toolbar-actions");
     if (actions) {
-      const button = make("btnGameBoardOnly", "bg-btn small", '<span aria-hidden="true">◱</span><span>اللوحة فقط</span>');
+      const button = make("btnGameBoardOnly", "bg-btn small", '<svg class="ic" aria-hidden="true"><use href="#i-board"/></svg><span>اللوحة فقط</span>');
       const anchor = document.getElementById("btnGameFullscreen");
       if (button) actions.insertBefore(button, anchor || null);
     }
     const hud = document.getElementById("fsHud");
     if (hud) {
-      const button = make("btnFsBoardOnly", "fs-win-toggle", '<span aria-hidden="true">◱</span><span>اللوحة</span>');
+      const button = make("btnFsBoardOnly", "fs-win-toggle", '<svg class="ic" aria-hidden="true"><use href="#i-board"/></svg><span>اللوحة</span>');
       const anchor = document.getElementById("btnExitFullscreen");
       if (button) hud.insertBefore(button, anchor || null);
     }
