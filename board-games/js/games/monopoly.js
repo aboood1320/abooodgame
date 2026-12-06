@@ -10,16 +10,16 @@
   const AI = BG.ai;
 
   const GROUP_COLORS = {
-    brown: "#8a5a34",
-    lightblue: "#7dc7df",
-    pink: "#d56ba2",
-    orange: "#e8954b",
-    red: "#d5544f",
-    yellow: "#f0cb4c",
-    green: "#4eaa7a",
-    darkblue: "#4d6fce",
-    rail: "#2a3439",
-    utility: "#b9c3c7",
+    brown: "#955436",
+    lightblue: "#a9def2",
+    pink: "#d93a96",
+    orange: "#f28c28",
+    red: "#e13b3b",
+    yellow: "#f2d21d",
+    green: "#25a45c",
+    darkblue: "#2f6fce",
+    rail: "#33464f",
+    utility: "#9fb4bd",
   };
 
   const GROUP_NAMES = {
@@ -44,6 +44,7 @@
   const BANK_HOUSES = 32;
   const BANK_HOTELS = 12;
   const GO_SALARY = 200;
+  const JAIL_CARD_VALUE = 90;
 
   const SPACES = [
     { type: "go", name: "الانطلاق", short: "الانطلاق", icon: "➜" },
@@ -87,6 +88,20 @@
     { type: "tax", name: "ضريبة الرفاهية", short: "رفاهية", icon: "💎", amount: 100 },
     { type: "prop", name: "بوردووك", short: "بوردووك", group: "darkblue", price: 400, house: 200, rent: [50, 200, 600, 1400, 1700, 2000] },
   ];
+
+  /* الأسماء الإنجليزية الرسمية — تظهر على الأصقاع وصكوك الملكية لتمنح الرقعة
+     إحساس نسخة مونوبولي الأصلية بدل الأسماء العربية وحدها. */
+  const SPACE_EN = [
+    "GO", "Mediterranean Avenue", "Community Chest", "Baltic Avenue", "Income Tax",
+    "Reading Railroad", "Oriental Avenue", "Chance", "Vermont Avenue", "Connecticut Avenue",
+    "JAIL / JUST VISITING", "St. Charles Place", "Electric Company", "States Avenue", "Virginia Avenue",
+    "Pennsylvania Railroad", "St. James Place", "Community Chest", "Tennessee Avenue", "New York Avenue",
+    "FREE PARKING", "Kentucky Avenue", "Chance", "Indiana Avenue", "Illinois Avenue",
+    "B&O Railroad", "Atlantic Avenue", "Ventnor Avenue", "Water Works", "Marvin Gardens",
+    "GO TO JAIL", "Pacific Avenue", "North Carolina Avenue", "Community Chest", "Pennsylvania Avenue",
+    "Short Line", "Chance", "Park Place", "Luxury Tax", "Boardwalk",
+  ];
+  SPACES.forEach((space, index) => { space.en = SPACE_EN[index] || ""; });
 
   const CHANCE = [
     { id: "go", title: "تقدّم إلى الانطلاق", text: "تحرّك إلى مربع الانطلاق واستلم 200 دولار." },
@@ -133,6 +148,10 @@
   let aiRunner = null;
   let tokenPositions = new Map();
   let tokenTimers = [];
+  let uiTimers = [];
+  let fitBound = null;
+  let fitObserver = null;
+  let fitRaf = 0;
   let cpuBuildCount = 0;
 
   /* ------------------------------ أصول الواجهة ------------------------------ */
@@ -159,6 +178,10 @@
       svg: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="38.7" rx="16" ry="4" fill="#0f1619" opacity=".27"/><path d="M17.1 12.4l7.1.9c1.2.2 2 1.2 2 2.4l-.2 7.2c-.1 3.3 1.3 5.9 4.1 7.8l4.2 2.9c2.3 1.6 3.6 4.1 3.6 6.8H13.4c-1.6 0-2.9-1.3-2.9-2.9V31c0-1.6.7-3 1.9-4l3.4-2.9c1.5-1.3 2.4-3 2.5-5l.1-4.4c0-1.2-.7-2.3-1.3-2.3z" fill="#7a4a2e"/><path d="M15.8 12.2l8.5 1.1" stroke="#a57651" stroke-width="1.3" stroke-linecap="round"/><path d="M12.7 31.5c4.3 1 8.3 1 11.9 0 3.6 2 7.2 2.9 11.3 2.8" stroke="#5c3520" stroke-width="1.2" fill="none"/><path d="M11.4 36.5h27.3" stroke="#25160d" stroke-width="2.2"/></svg>',
     },
     {
+      name: "الكشتبان",
+      svg: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="38.4" rx="14" ry="4" fill="#0f1619" opacity=".28"/><path d="M14.6 33V17.8c0-5.8 4.2-10.2 9.4-10.2s9.4 4.4 9.4 10.2V33z" fill="url(#thimble-steel)"/><path d="M14.6 33h18.8l1.7 3.2c.4.8-.2 1.7-1.1 1.7H14c-.9 0-1.5-.9-1.1-1.7z" fill="#8d9396"/><path d="M17.2 32.6h13.6" stroke="#5e6569" stroke-width="1.1"/><circle cx="19.6" cy="16.4" r="1.05" fill="#6f767a"/><circle cx="24" cy="14.6" r="1.05" fill="#6f767a"/><circle cx="28.4" cy="16.4" r="1.05" fill="#6f767a"/><circle cx="19.6" cy="21" r="1.05" fill="#6f767a"/><circle cx="24" cy="19.2" r="1.05" fill="#6f767a"/><circle cx="28.4" cy="21" r="1.05" fill="#6f767a"/><circle cx="19.6" cy="25.6" r="1.05" fill="#6f767a"/><circle cx="24" cy="23.8" r="1.05" fill="#6f767a"/><circle cx="28.4" cy="25.6" r="1.05" fill="#6f767a"/><defs><linearGradient id="thimble-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef1f0"/><stop offset=".42" stop-color="#aeb6b8"/><stop offset="1" stop-color="#697276"/></linearGradient></defs></svg>',
+    },
+    {
       name: "التاج",
       svg: '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="38" rx="15" ry="4" fill="#0f1619" opacity=".26"/><path d="M10.2 16.8l7.6 5.5 6.2-9.7 6.2 9.7 7.6-5.5-2.5 16.1c-.2 1.2-1.2 2.1-2.4 2.1H15.1c-1.2 0-2.2-.9-2.4-2.1z" fill="#e1b44d"/><path d="M13.2 31.2h21.6" stroke="#f8dda0" stroke-width="1.6"/><circle cx="10" cy="15.4" r="2.3" fill="#f4d47b"/><circle cx="24" cy="10.4" r="2.5" fill="#f4d47b"/><circle cx="38" cy="15.4" r="2.3" fill="#f4d47b"/><circle cx="18.1" cy="27.5" r="1.5" fill="#b48421"/><circle cx="24" cy="27.5" r="1.5" fill="#cf4e44"/><circle cx="29.9" cy="27.5" r="1.5" fill="#4e8a68"/></svg>',
     },
@@ -176,6 +199,55 @@
     utility: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 7L14 27h9l-2 14 13-21h-9z" fill="#e1b44d" stroke="#a87a21" stroke-width="1.4" stroke-linejoin="round"/></svg>',
     water: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c6.5 8.3 11 14.4 11 21a11 11 0 0 1-22 0c0-6.6 4.5-12.7 11-21z" fill="#5db8d8" stroke="#2e7896" stroke-width="1.6"/><path d="M18 29a6 6 0 0 0 6 5.4" stroke="#e8f8ff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   };
+
+  /* أفق مدينة حيّ يملأ قلب الرقعة: ناطحات سحاب مضيئة، عجلة مدينة، وطريق
+     سريع — مستوحى من الرقعة الحيّة في NEW MONOPOLY على Steam. */
+  const CITY_ART =
+    '<svg class="mcity-art" viewBox="0 0 480 196" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<defs>' +
+    '<linearGradient id="mc-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c7f8c"/><stop offset="1" stop-color="#123b4b"/></linearGradient>' +
+    '<linearGradient id="mc-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5868"/><stop offset="1" stop-color="#0a2634"/></linearGradient>' +
+    '<pattern id="mc-windows" width="11" height="13" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="4" height="5" rx="0.7" fill="#ffd98a" opacity="0.75"/></pattern>' +
+    '<pattern id="mc-windows2" width="9" height="11" patternUnits="userSpaceOnUse"><rect x="2.5" y="2.5" width="3" height="4" rx="0.5" fill="#9fe8df" opacity="0.55"/></pattern>' +
+    '</defs>' +
+    '<circle cx="392" cy="44" r="26" fill="#f7d489" opacity="0.18"/>' +
+    '<circle cx="392" cy="44" r="15" fill="#f7d489" opacity="0.32"/>' +
+    '<g fill="url(#mc-far)" opacity="0.8">' +
+    '<rect x="8" y="92" width="42" height="104"/><rect x="54" y="112" width="34" height="84"/>' +
+    '<rect x="94" y="74" width="30" height="122"/><rect x="130" y="102" width="44" height="94"/>' +
+    '<rect x="178" y="88" width="26" height="108"/><rect x="210" y="68" width="38" height="128"/>' +
+    '<rect x="254" y="104" width="30" height="92"/><rect x="290" y="84" width="46" height="112"/>' +
+    '<rect x="342" y="108" width="28" height="88"/><rect x="376" y="92" width="38" height="104"/>' +
+    '<rect x="420" y="118" width="26" height="78"/><rect x="450" y="98" width="26" height="98"/>' +
+    '</g>' +
+    '<g fill="url(#mc-windows2)" opacity="0.55">' +
+    '<rect x="8" y="92" width="42" height="104"/><rect x="94" y="74" width="30" height="122"/>' +
+    '<rect x="210" y="68" width="38" height="128"/><rect x="290" y="84" width="46" height="112"/>' +
+    '<rect x="376" y="92" width="38" height="104"/>' +
+    '</g>' +
+    '<g fill="url(#mc-near)">' +
+    '<rect x="20" y="128" width="54" height="68"/><rect x="82" y="118" width="40" height="78"/>' +
+    '<rect x="128" y="138" width="52" height="58"/><rect x="186" y="120" width="44" height="76"/>' +
+    '<rect x="236" y="132" width="34" height="64"/><rect x="276" y="114" width="52" height="82"/>' +
+    '<rect x="334" y="136" width="40" height="60"/><rect x="380" y="122" width="48" height="74"/>' +
+    '<rect x="434" y="138" width="34" height="58"/>' +
+    '</g>' +
+    '<g fill="url(#mc-windows)">' +
+    '<rect x="20" y="128" width="54" height="68"/><rect x="82" y="118" width="40" height="78"/>' +
+    '<rect x="186" y="120" width="44" height="76"/><rect x="276" y="114" width="52" height="82"/>' +
+    '<rect x="380" y="122" width="48" height="74"/>' +
+    '</g>' +
+    '<g opacity="0.85">' +
+    '<rect x="248" y="44" width="3" height="48" fill="#0a2634"/><circle cx="249.5" cy="44" r="2.4" fill="#f7d489"/>' +
+    '<rect x="330" y="58" width="2.4" height="34" fill="#0a2634"/><circle cx="331.2" cy="58" r="2" fill="#f7d489"/>' +
+    '</g>' +
+    '<g transform="translate(408 96)" fill="none" stroke="#67c9c2" stroke-width="2" opacity="0.9">' +
+    '<circle r="19"/><circle r="3" fill="#ffd98a" stroke="none"/>' +
+    '<path d="M-19 0h38M0-19v38M-13.4-13.4l26.8 26.8M13.4-13.4l-26.8 26.8"/>' +
+    '</g>' +
+    '<path d="M0 184h480" stroke="#f4c76b" stroke-width="2" opacity="0.55"/>' +
+    '<path d="M0 189h480" stroke="#d9f4ef" stroke-width="1.2" stroke-dasharray="12 10" opacity="0.5"/>' +
+    '</svg>';
 
   function tokenArt(index) {
     return TOKEN_ART[((index % TOKEN_ART.length) + TOKEN_ART.length) % TOKEN_ART.length];
@@ -400,9 +472,18 @@
           render, buyProperty, skipBuy, buildHouse, sellHouse, mortgage, unmortgage,
           moveTo, sendToJail, endTurn, charge, ownsGroup, groupSpaces,
           onRoll, payJail, useJailCard, resolveLanding, drawCard, runAuction,
+          applyRoll, applyJailRoll, openTrade, cpuAcceptsTrade,
         };
       }
       api.log("بدأت لعبة مونوبولي — كل لاعب يملك <strong>" + U.money(startMoney) + "</strong>.");
+      clearUiTimers();
+      if (fitBound) {
+        window.removeEventListener("resize", fitBound);
+        window.removeEventListener("orientationchange", fitBound);
+      }
+      fitBound = onViewportChange;
+      window.addEventListener("resize", fitBound, { passive: true });
+      window.addEventListener("orientationchange", fitBound, { passive: true });
       render();
       return {
         netSnapshot() {
@@ -470,10 +551,22 @@
           return askAuctionBid(bidder, space, Math.max(0, Number(info.highest) || 0));
         },
         destroy() {
+          if (fitBound) {
+            window.removeEventListener("resize", fitBound);
+            window.removeEventListener("orientationchange", fitBound);
+            fitBound = null;
+          }
+          if (fitObserver) {
+            fitObserver.disconnect();
+            fitObserver = null;
+          }
+          if (fitRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(fitRaf);
+          fitRaf = 0;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
           clearRoll();
           clearTokenTimers();
+          clearUiTimers();
           tokenPositions = new Map();
         },
       };
@@ -772,6 +865,7 @@
     p.inJail = true;
     p.jailTurns = 0;
     state.extraRoll = false;
+    state.doubles = 0;
     state.phase = "end";
     state.notice = "أنت في السجن. في دورك القادم يمكنك الدفع أو استخدام بطاقة أو رمي المزدوج.";
     apiRef.log("دخل <strong>" + U.escape(p.name) + "</strong> السجن" + (reason ? " — " + reason : "") + ".", "warn");
@@ -1351,26 +1445,46 @@
     return Math.max(0, Math.min(p.money, limit));
   }
 
-  function askAuctionBid(p, space, highest) {
+  function askAuctionBid(p, space, highest, context) {
+    const ctx = context || {};
     const min = highest + 10;
     if (min > p.money) return Promise.resolve(0);
+    const history = Array.isArray(ctx.history) ? ctx.history : [];
+    const leader = ctx.leader || "";
+    const color = space.group ? groupColor(space.group) : groupColor(space.type);
     const body = BG.el("div", { class: "mono-auction" });
+    const heroIcon = space.type === "prop" ? houseArt("hotel") : (ICON_ART[space.type === "utility" ? "utility" : space.type] || ICON_ART.chance);
+    const quick = [min, min + 20, min + 50, min + 100, p.money]
+      .filter((v, i, arr) => v <= p.money && arr.indexOf(v) === i)
+      .slice(0, 5);
     body.innerHTML =
-      '<div class="mono-auction-head"><span class="mono-kicker">' + (state.bankQueue && state.bankQueue.length ? "مزاد بنكي" : "مزاد علني") + "</span>" +
-      "<h3>" + U.escape(space.name) + "</h3><p>السعر الأصلي " + U.money(space.price || 0) + "</p></div>" +
-      '<div class="mono-auction-stats"><div><span>أعلى مزايدة</span><strong>' + (highest ? U.money(highest) : "—") + "</strong></div>" +
-      "<div><span>أقل مزايدة</span><strong>" + U.money(min) + "</strong></div>" +
-      "<div><span>رصيدك</span><strong>" + U.money(p.money) + "</strong></div></div>" +
-      '<label class="mono-field"><span>مزايدتك يا ' + U.escape(p.name) + "</span>" +
-      '<input name="bid" type="number" min="' + min + '" max="' + p.money + '" step="10" value="' + min + '" /></label>' +
-      '<div class="mono-quick-bids">' +
-      [min, min + 20, min + 50, Math.min(p.money, min + 100)].filter((v, i, a) => a.indexOf(v) === i && v <= p.money)
-        .map((v) => '<button type="button" class="mini-chip" data-bid="' + v + '">' + U.money(v) + "</button>").join("") +
+      '<div class="mono-auction-hero" style="--group:' + color + '">' +
+      '<span class="mono-auction-band"></span>' +
+      '<div class="mono-auction-hero-copy"><span class="mono-kicker">مزاد علني · MONOPOLY</span>' +
+      "<h3>" + U.escape(space.name) + "</h3><p>" + U.escape(space.en || "Title Deed") + " · السعر الأصلي " + U.money(space.price || 0) + "</p></div>" +
+      '<span class="mono-auction-hero-icon">' + heroIcon + "</span>" +
       "</div>" +
-      '<p class="mono-fine">أعلى مزايدة تفوز وتدفع للبنك. الانسحاب نهائي في هذا المزاد.</p>';
+      '<div class="mono-auction-board">' +
+      '<div class="mono-auction-lead"><span>أعلى مزايدة</span><strong>' + (highest ? U.money(highest) : "—") + "</strong><small>" +
+      (leader ? "بقيادة " + U.escape(leader) : "لم تبدأ المزايدة بعد") + "</small></div>" +
+      '<div class="mono-auction-stats"><div><span>أقل مزايدة</span><strong>' + U.money(min) + "</strong></div>" +
+      "<div><span>رصيدك</span><strong>" + U.money(p.money) + "</strong></div>" +
+      "<div><span>المتنافسون</span><strong>" + Math.max(1, Number(ctx.contenders) || 1) + "</strong></div></div>" +
+      "</div>" +
+      (history.length
+        ? '<div class="mono-auction-history" aria-label="سجل المزايدات">' + history.slice(-6).map((entry, i, arr) =>
+            '<span class="mono-auction-bid' + (i === arr.length - 1 ? " is-latest" : "") + '"><b>' + U.escape(entry.name) + "</b><em>" + U.money(entry.amount) + "</em></span>"
+          ).join("") + "</div>"
+        : '<p class="mono-auction-prompt">بِدءًا من ' + U.money(min) + " — كل مزايدة ترفع السعر بعشرة دولارات على الأقل.</p>") +
+      '<label class="mono-field mono-auction-field"><span>مزايدتك يا ' + U.escape(p.name) + " <small>حتى " + U.money(p.money) + "</small></span>" +
+      '<input name="bid" type="number" min="' + min + '" max="' + p.money + '" step="10" value="' + min + '" inputmode="numeric" /></label>' +
+      '<div class="mono-quick-bids">' +
+      quick.map((v) => '<button type="button" class="mini-chip" data-bid="' + v + '">' + (v === p.money ? "كل رصيدك · " : "") + U.money(v) + "</button>").join("") +
+      "</div>" +
+      '<p class="mono-fine">أعلى مزايدة تفوز وتدفع للبنك. الانسحاب نهائي في هذا المزاد — لا يمكن التراجع.</p>';
     const input = body.querySelector('[name="bid"]');
     body.querySelectorAll("[data-bid]").forEach((button) => {
-      button.addEventListener("click", () => { input.value = button.dataset.bid; });
+      button.addEventListener("click", () => { input.value = button.dataset.bid; input.focus(); });
     });
     const dlg = BG.openDialog({
       title: "مزاد على " + space.name,
@@ -1402,6 +1516,7 @@
     if (!space) { state.phase = "end"; if (!opts.fromQueue) finishStep(); return; }
     const bidders = activePlayers().filter((p) => p.money > 0);
     const out = new Set();
+    const history = [];
     let highest = 0;
     let winner = null;
     let rounds = 0;
@@ -1439,13 +1554,18 @@
           bid = Math.max(0, Math.min(p.money, Math.floor(Number(answer) || 0)));
           if (bid < min) bid = 0;
         } else {
-          bid = await askAuctionBid(p, space, highest);
+          bid = await askAuctionBid(p, space, highest, {
+            leader: winner ? winner.name : "",
+            history,
+            contenders: contenders.length,
+          });
         }
         if (bid > highest) {
           highest = bid;
           winner = p;
           any = true;
-          state.notice = "أعلى مزايدة الآن " + U.money(highest) + " من " + p.name + ".";
+          history.push({ name: p.name, amount: bid });
+          state.notice = "أعلى مزايدة الآن " + U.money(highest) + " من " + p.name + " — المزاد مستمر.";
           render();
         } else {
           out.add(p.index);
@@ -1634,8 +1754,8 @@
   function cpuAcceptsTrade(target, offer) {
     const level = AI.level(target.level);
     const factor = level === "easy" ? 1.22 : level === "hard" ? 0.9 : 1.02;
-    const gain = (offer.pay || 0) + tradeBundleValue(target, offer.giveIdxs || []);
-    const loss = (offer.receive || 0) + tradeBundleValue(target, offer.takeIdxs || []);
+    const gain = (offer.pay || 0) + (offer.giveCards || 0) * JAIL_CARD_VALUE + tradeBundleValue(target, offer.giveIdxs || []);
+    const loss = (offer.receive || 0) + (offer.takeCards || 0) * JAIL_CARD_VALUE + tradeBundleValue(target, offer.takeIdxs || []);
     if (gain <= 0) return false;
     if (gain < loss * factor) return false;
     // الذكاء الصعب يرفض تمكين خصم من إكمال مجموعة لونية إلا مقابل علاوة واضحة.
@@ -1670,7 +1790,7 @@
     const others = activePlayers().filter((x) => x.index !== p.index);
     if (!others.length) { BG.toast("لا يوجد لاعب آخر للتبادل.", "warn"); return; }
     let target = others[0];
-    const offer = { giveIdxs: [], takeIdxs: [], pay: 0, receive: 0 };
+    const offer = { giveIdxs: [], takeIdxs: [], giveCards: 0, takeCards: 0, pay: 0, receive: 0 };
     const body = BG.el("div", { class: "mono-trade" });
 
     function valueOf(ids, player) {
@@ -1680,8 +1800,8 @@
     function summaryHTML() {
       const pay = Math.max(0, Math.min(p.money, Number(body.querySelector('[name="pay"]')?.value) || 0));
       const receive = Math.max(0, Math.min(target.money, Number(body.querySelector('[name="receive"]')?.value) || 0));
-      const mineValue = valueOf(offer.giveIdxs, p) + pay;
-      const theirValue = valueOf(offer.takeIdxs, target) + receive;
+      const mineValue = valueOf(offer.giveIdxs, p) + pay + offer.giveCards * JAIL_CARD_VALUE;
+      const theirValue = valueOf(offer.takeIdxs, target) + receive + offer.takeCards * JAIL_CARD_VALUE;
       const diff = mineValue - theirValue;
       const cpuEval = AI.isCpu(target) ? cpuAcceptsTrade(target, offer) : null;
       return (
@@ -1698,17 +1818,24 @@
       const owner = side === "give" ? p : target;
       const list = ownedList(owner);
       const ids = side === "give" ? offer.giveIdxs : offer.takeIdxs;
+      const cards = side === "give" ? offer.giveCards : offer.takeCards;
+      const cardStock = Math.max(0, Number(owner.jailCards) || 0);
       return (
         '<section class="mono-trade-pane" data-trade-pane="' + side + '">' +
         '<header><h3>' + (side === "give" ? "أنت تعرض" : "أنت تطلب من " + U.escape(target.name)) + "</h3><span>" + U.money(owner.money) + "</span></header>" +
         '<div class="mono-trade-drop" data-trade-drop="' + side + '">' +
-        (ids.length
+        (ids.length || cards
           ? ids.map((idx) => {
               const sp = SPACES[idx];
               return '<span class="mono-trade-chip" style="--group:' + (sp.group ? groupColor(sp.group) : groupColor(sp.type)) + '">' + U.escape(sp.short || sp.name) + '<button type="button" data-trade-remove="' + side + ":" + idx + '" aria-label="إزالة">×</button></span>';
-            }).join("")
+            }).join("") +
+            (cards ? '<span class="mono-trade-chip is-jail">🎫 بطاقة خروج ×' + cards + '<button type="button" data-trade-card-remove="' + side + '" aria-label="إزالة">×</button></span>' : "")
           : '<span class="mono-trade-placeholder">اسحب العقارات هنا أو اضغط عليها لإضافتها</span>') +
         "</div>" +
+        '<div class="mono-trade-jail"><span class="mono-trade-jail-label">🎫 بطاقة الخروج من السجن</span>' +
+        '<div class="mono-trade-jail-ctl"><button type="button" data-trade-card-step="' + side + ':-1" ' + (cards <= 0 ? "disabled" : "") + ' aria-label="إنقاص البطاقات">−</button>' +
+        "<b>" + cards + " / " + cardStock + "</b>" +
+        '<button type="button" data-trade-card-step="' + side + ':1" ' + (cards >= cardStock ? "disabled" : "") + ' aria-label="زيادة البطاقات">+</button></div></div>' +
         '<div class="mono-trade-pool">' +
         (list.length ? list.map(({ idx }) => tradeCardHTML(owner, idx, side, ids.includes(idx))).join("") : '<p class="mono-fine">لا توجد عقارات.</p>') +
         "</div></section>"
@@ -1756,6 +1883,23 @@
     }
 
     body.addEventListener("click", (event) => {
+      const cardRemove = event.target.closest("[data-trade-card-remove]");
+      if (cardRemove) {
+        if (cardRemove.dataset.tradeCardRemove === "give") offer.giveCards = 0;
+        else offer.takeCards = 0;
+        renderTrade();
+        return;
+      }
+      const cardStep = event.target.closest("[data-trade-card-step]");
+      if (cardStep) {
+        const [side, step] = String(cardStep.dataset.tradeCardStep || "").split(":");
+        const owner = side === "give" ? p : target;
+        const max = Math.max(0, Number(owner.jailCards) || 0);
+        if (side === "give") offer.giveCards = Math.max(0, Math.min(max, offer.giveCards + Number(step || 0)));
+        else offer.takeCards = Math.max(0, Math.min(max, offer.takeCards + Number(step || 0)));
+        renderTrade();
+        return;
+      }
       const remove = event.target.closest("[data-trade-remove]");
       if (remove) {
         const [side, idx] = remove.dataset.tradeRemove.split(":");
@@ -1793,6 +1937,8 @@
       target = state.players[Number(event.target.value)] || others[0];
       offer.giveIdxs = [];
       offer.takeIdxs = [];
+      offer.giveCards = 0;
+      offer.takeCards = 0;
       offer.pay = 0;
       offer.receive = 0;
       renderTrade();
@@ -1841,8 +1987,8 @@
           onClick: ({ close }) => {
             offer.pay = Math.max(0, Math.min(p.money, Number(body.querySelector('[name="pay"]')?.value) || 0));
             offer.receive = Math.max(0, Math.min(target.money, Number(body.querySelector('[name="receive"]')?.value) || 0));
-            if (!offer.giveIdxs.length && !offer.takeIdxs.length && !offer.pay && !offer.receive) {
-              BG.toast("أضف عقارًا أو مبلغًا إلى العرض.", "warn");
+            if (!offer.giveIdxs.length && !offer.takeIdxs.length && !offer.giveCards && !offer.takeCards && !offer.pay && !offer.receive) {
+              BG.toast("أضف عقارًا أو مبلغًا أو بطاقة إلى العرض.", "warn");
               return;
             }
             close("sent");
@@ -1858,9 +2004,11 @@
       const text = "<div class='trade-summary'>" +
         "<p><strong>" + U.escape(p.name) + "</strong> يعرض:</p><ul>" +
         (giveNames.length ? giveNames.map((n) => "<li>" + U.escape(n) + "</li>").join("") : "<li>لا عقارات</li>") +
+        (offer.giveCards ? "<li>بطاقة خروج من السجن ×" + offer.giveCards + "</li>" : "") +
         (offer.pay ? "<li>" + U.money(offer.pay) + "</li>" : "") + "</ul>" +
         "<p>مقابل من <strong>" + U.escape(target.name) + "</strong>:</p><ul>" +
         (takeNames.length ? takeNames.map((n) => "<li>" + U.escape(n) + "</li>").join("") : "<li>لا عقارات</li>") +
+        (offer.takeCards ? "<li>بطاقة خروج من السجن ×" + offer.takeCards + "</li>" : "") +
         (offer.receive ? "<li>" + U.money(offer.receive) + "</li>" : "") + "</ul>" +
         "<p>هل تقبل يا " + U.escape(target.name) + "؟</p></div>";
       const net = apiRef && apiRef.net;
@@ -1884,9 +2032,16 @@
       for (const idx of offer.takeIdxs) {
         if (state.props[idx] && state.props[idx].owner === target.index) state.props[idx].owner = p.index;
       }
+      const giveCards = Math.min(Math.max(0, offer.giveCards || 0), Math.max(0, p.jailCards || 0));
+      const takeCards = Math.min(Math.max(0, offer.takeCards || 0), Math.max(0, target.jailCards || 0));
+      p.jailCards -= giveCards;
+      target.jailCards += giveCards;
+      target.jailCards -= takeCards;
+      p.jailCards += takeCards;
       p.money = Math.max(0, p.money - offer.pay + offer.receive);
       target.money = Math.max(0, target.money + offer.pay - offer.receive);
-      apiRef.log("تم تبادل: <strong>" + U.escape(p.name) + "</strong> ↔ <strong>" + U.escape(target.name) + "</strong>.", "good");
+      apiRef.log("تم تبادل: <strong>" + U.escape(p.name) + "</strong> ↔ <strong>" + U.escape(target.name) + "</strong>." +
+        (giveCards || takeCards ? " بطاقات خروج: " + giveCards + " / " + takeCards + "." : ""), "good");
       BG.toast("تم تنفيذ التبادل.", "good");
       if (FX) FX.sound("trade");
       render();
@@ -2060,6 +2215,13 @@
       label.textContent = space.short || space.name;
       cell.appendChild(label);
 
+      if (edge === "corner" && space.en) {
+        const en = document.createElement("span");
+        en.className = "men";
+        en.textContent = space.en;
+        cell.appendChild(en);
+      }
+
       if (space.price) {
         const price = document.createElement("span");
         price.className = "mprice";
@@ -2090,14 +2252,16 @@
       tokens.className = "mtokens";
       state.players.forEach((p) => {
         if (p.bankrupt || p.pos !== i) return;
+        const art = tokenArt(p.index);
         const t = document.createElement("span");
         t.className = "mtoken p" + (p.index % 6) + (state.current === p.index ? " active" : "") + (p.inJail && i === 10 ? " jailed" : "");
         t.setAttribute("data-fx-piece", "mp-" + p.index);
         t.setAttribute("data-fx-enter", "pop");
+        t.setAttribute("aria-label", p.name + " — " + art.name);
         t.style.setProperty("--profile-color", p.color || PLAYER_COLORS[p.index % PLAYER_COLORS.length]);
         t.style.setProperty("--p", p.color || PLAYER_COLORS[p.index % PLAYER_COLORS.length]);
-        t.innerHTML = '<span class="mtoken-art">' + U.escape(BG.playerProfile.avatarEmoji(p.profile)) + '</span><b class="mtoken-num">' + (p.index + 1) + "</b>";
-        t.title = p.name;
+        t.innerHTML = '<span class="mtoken-art">' + art.svg + '</span><b class="mtoken-num">' + (p.index + 1) + "</b>";
+        t.title = p.name + " — " + art.name;
         tokens.appendChild(t);
       });
       cell.appendChild(tokens);
@@ -2109,18 +2273,25 @@
     const p = cur();
     const pot = Number(state.pot) || 0;
     const isRollPhase = state.phase === "roll" && p && !AI.isCpu(p) && canActNow();
+    const diceSum = state.dice ? state.dice[0] + state.dice[1] : 0;
+    const completeSets = p
+      ? Object.keys(GROUP_NAMES).filter((group) => ownsGroup(p, group)).length
+      : 0;
     center.innerHTML =
-      '<div class="mcenter-brand"><span class="mcenter-star">✦</span><div class="mlogo">MONOPOLY<span>نُبلاء المدينة</span></div><span class="mcenter-star">✦</span></div>' +
+      '<div class="mcity" aria-hidden="true">' + CITY_ART + "</div>" +
+      '<div class="mcenter-brand"><span class="mcenter-star">★</span><div class="mlogo">MONOPOLY<span>نُبلاء المدينة</span></div><span class="mcenter-star">★</span></div>' +
       (p ? '<div class="mturn">' + FX.diceWhoHTML(p, "mono-who-pill") + '<b>' + U.money(p.money) + '</b></div>' : "") +
-      '<div class="mdice' + (isRollPhase ? " mdice-action" : "") + '"' + (isRollPhase ? ' data-act="roll" role="button" tabindex="0" title="ارمِ النرد"' : "") + ">" +
+      '<div class="mdice' + (isRollPhase ? " mdice-action" : "") + '"' + (isRollPhase ? ' data-act="roll" role="button" tabindex="0" aria-label="ارمِ النرد" title="ارمِ النرد"' : "") + ">" +
       (state.dice ? dieMarkup(state.dice[0]) + dieMarkup(state.dice[1]) : '<span class="mdice-empty">' + (isRollPhase ? "اضغط لرمي النرد" : "بانتظار النرد") + "</span>") +
+      (state.dice ? '<span class="mdice-sum"><small>المجموع</small><b>' + diceSum + "</b></span>" : "") +
       "</div>" +
       '<div class="mcenter-divider"><span></span><i>◆</i><span></span></div>' +
       '<div class="mnotice">' + U.escape(state.notice || "") + "</div>" +
       (state.lastCard
         ? '<div class="mcard"><span>' + U.escape(state.lastCard.deck) + "</span><strong>" + U.escape(state.lastCard.title) + "</strong><small>" + U.escape(state.lastCard.text) + "</small></div>"
         : '<div class="mcard empty"><span>مركز المدينة</span><strong>اشترِ، ابنِ، وازدهر</strong><small>كل مجموعة لونية كاملة تضاعف الأجرة وتفتح باب البناء.</small></div>') +
-      '<div class="mcenter-foot"><span>البنك: ' + (state.bank ? state.bank.houses : 0) + " منزل · " + (state.bank ? state.bank.hotels : 0) + " فندق</span>" +
+      '<div class="mcenter-foot"><span>بنك المدينة: ' + (state.bank ? state.bank.houses : 0) + " منزل · " + (state.bank ? state.bank.hotels : 0) + " فندق</span>" +
+      (p ? "<span>مجموعاتك المكتملة: " + completeSets + " / 8</span>" : "") +
       (state.config && state.config.freeParking ? "<span>الموقف: " + U.money(pot) + "</span>" : "") + "</div>";
     center.addEventListener("click", (event) => {
       if (event.target.closest("[data-act]")) return;
@@ -2136,6 +2307,118 @@
   function clearTokenTimers() {
     tokenTimers.forEach((id) => clearTimeout(id));
     tokenTimers = [];
+  }
+
+  function clearUiTimers() {
+    uiTimers.forEach((id) => clearTimeout(id));
+    uiTimers = [];
+  }
+
+  /**
+   * حركة دخول الشاشة تترك تحويلًا على جذر اللعبة، وهو ما يجعل الحوض السفلي
+   * المرساة بـposition:fixed يتموضع داخل الجذر بدل نافذة المتصفح. نلغي الحركة
+   * على مستوى هذه اللعبة فقط كي تبقى القياسات ثابتة من أول إطار.
+   */
+  function settleScreenMotion() {
+    if (!rootRef) return;
+    const nodes = [rootRef, rootRef.closest(".game-stage"), rootRef.closest("#gameView")];
+    nodes.forEach((node) => {
+      if (!node || typeof node.getAnimations !== "function") return;
+      node.getAnimations().forEach((anim) => {
+        try {
+          const timing = anim.effect && anim.effect.getComputedTiming ? anim.effect.getComputedTiming() : null;
+          if (timing && timing.iterations === Infinity) return;
+          anim.cancel();
+        } catch (err) {
+          /* تجاهل */
+        }
+      });
+    });
+  }
+
+  /**
+   * تحجيم الرقعة مربّعًا ليلائم المساحة الفعلية فوق حوض الأوامر،
+   * كي تبقى اللوحة والـHUD داخل 100vh بلا تمرير للصفحة.
+   */
+  function fitMonopolyBoard(wrap) {
+    if (!wrap || !state) return;
+    const boardWrap = wrap.querySelector(".mono-board-wrap");
+    const board = boardWrap && boardWrap.querySelector(".mono-board");
+    if (!boardWrap || !board) return;
+    const side = wrap.querySelector(".mono-side");
+    const hud = boardWrap.querySelector(".mono-hud");
+    /* الهامش العلوي يضيفه هذا التابع للتوسيط؛ نطرحه كي تبقى المساحة الطبيعية ثابتة */
+    const appliedOffset = parseFloat(boardWrap.style.marginTop) || 0;
+    const rect = boardWrap.getBoundingClientRect();
+    const naturalTop = rect.top - appliedOffset;
+    const toolbar = document.querySelector(".game-toolbar");
+    const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
+    const toolbarBottom = toolbarRect && toolbarRect.height > 0 ? toolbarRect.bottom + 6 : 0;
+    const top = Math.max(naturalTop, toolbarBottom, 4);
+    const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
+    let bottom = viewportH - 8;
+    if (side) {
+      /* الحوض مرساة أسفل نافذة المتصفح، لذا يكفي ارتفاعه لا موضعه */
+      const sideH = side.getBoundingClientRect().height;
+      if (sideH > 0) bottom = Math.min(bottom, viewportH - sideH - 6);
+    }
+    const hudH = hud ? hud.getBoundingClientRect().height + 6 : 0;
+    const availH = bottom - top - hudH - 4;
+    const availW = boardWrap.clientWidth || rect.width || viewportH;
+    const size = Math.floor(Math.max(150, Math.min(availW, availH)));
+    boardWrap.style.setProperty("--mono-board-size", size + "px");
+    boardWrap.style.setProperty("--mono-board-fs", Math.max(6.2, Math.min(12.6, size * 0.0205)).toFixed(2) + "px");
+    board.dataset.scale = size < 400 ? "xs" : size < 540 ? "sm" : size < 720 ? "md" : "lg";
+    /* توسيط عمودي بين الشريط العلوي وحوض الأوامر بدل ترك فراغ أسفل الرقعة */
+    const free = Math.max(0, bottom - top - hudH - size - 4);
+    const offset = Math.round(free / 2);
+    if (offset !== appliedOffset) boardWrap.style.marginTop = offset + "px";
+  }
+
+  function scheduleBoardFit(wrap) {
+    const target = wrap;
+    [60, 220].forEach((delay) => {
+      uiTimers.push(setTimeout(() => {
+        if (!rootRef || !state) return;
+        const live = target && target.isConnected ? target : rootRef.querySelector(".mono-layout");
+        fitMonopolyBoard(live);
+      }, delay));
+    });
+    if (typeof requestAnimationFrame === "function") {
+      if (fitRaf) cancelAnimationFrame(fitRaf);
+      fitRaf = requestAnimationFrame(() => {
+        fitRaf = requestAnimationFrame(() => {
+          fitRaf = 0;
+          if (!rootRef || !state) return;
+          const live = target && target.isConnected ? target : rootRef.querySelector(".mono-layout");
+          fitMonopolyBoard(live);
+        });
+      });
+    }
+  }
+
+  function watchBoardFit(wrap) {
+    if (typeof ResizeObserver !== "function" || !wrap) return;
+    if (fitObserver) fitObserver.disconnect();
+    const boardWrap = wrap.querySelector(".mono-board-wrap");
+    const side = wrap.querySelector(".mono-side");
+    fitObserver = new ResizeObserver(() => {
+      if (!rootRef || !state) return;
+      const live = rootRef.querySelector(".mono-layout");
+      if (live) fitMonopolyBoard(live);
+    });
+    if (boardWrap) fitObserver.observe(boardWrap);
+    if (side) fitObserver.observe(side);
+  }
+
+  function onViewportChange() {
+    if (!rootRef || !state) return;
+    clearUiTimers();
+    const wrap = rootRef.querySelector(".mono-layout");
+    if (wrap) {
+      fitMonopolyBoard(wrap);
+      scheduleBoardFit(wrap);
+    }
   }
 
   /** أقصر مسار دائري بين مربعين (يتعامل مع المرور من نقطة البداية). */
@@ -2170,6 +2453,15 @@
       return;
     }
     const seen = new Set();
+    const flashLanding = (index) => {
+      const cell = board.querySelector('.mcell[data-space="' + index + '"]');
+      if (!cell) return;
+      cell.classList.remove("is-landing");
+      /* إعادة الصف الدراسي قسرًا كي تُعاد الحركة عند الهبوط على المربع نفسه مرتين. */
+      void cell.offsetWidth;
+      cell.classList.add("is-landing");
+      tokenTimers.push(setTimeout(() => cell.classList.remove("is-landing"), 680));
+    };
     tokens.forEach((token) => {
       const key = token.getAttribute("data-fx-piece") || "";
       const index = Number(key.slice(3));
@@ -2182,6 +2474,7 @@
 
       if (previous === undefined) {
         FX.pop(token, { duration: 260 });
+        flashLanding(player.pos);
         return;
       }
       if (previous === player.pos) return;
@@ -2190,6 +2483,7 @@
       if (player.inJail && player.pos === 10) {
         FX.pop(token, { duration: 320 });
         FX.sound("token");
+        flashLanding(player.pos);
         return;
       }
 
@@ -2198,6 +2492,7 @@
       const finalRect = rects.get(player.pos);
       if (!path.length || !startRect || !finalRect) {
         FX.pop(token, { duration: 260 });
+        flashLanding(player.pos);
         return;
       }
 
@@ -2253,6 +2548,7 @@
         if (!FX) return;
         FX.sound("token");
         FX.pop(token, { duration: 220 });
+        flashLanding(player.pos);
       }, duration + 16));
     });
     tokenPositions.forEach((_, key) => {
@@ -2422,7 +2718,7 @@
           const active = state.current === pl.index && !state.over;
           return (
             '<div class="mrow p' + (pl.index % 6) + (active ? " active" : "") + (pl.bankrupt ? " bankrupt" : "") + '" style="--p:' + (pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length]) + '">' +
-            '<span class="mrow-token p' + (pl.index % 6) + '" style="--profile-color:' + (pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length]) + '">' + U.escape(BG.playerProfile.avatarEmoji(pl.profile)) + "</span>" +
+            '<span class="mrow-token p' + (pl.index % 6) + '" style="--profile-color:' + (pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length]) + '" title="' + U.escape(tokenArt(pl.index).name) + '">' + tokenArt(pl.index).svg + "</span>" +
             '<div class="mrow-main"><strong>' + U.escape(pl.name) + (isYou ? ' <em class="mono-you">أنت</em>' : "") + "</strong><small>" +
             (pl.bankrupt
               ? "مفلس"
@@ -2454,7 +2750,7 @@
       "</div></section>" +
 
       (state.showManage
-        ? '<section class="mpanel manage-panel"><div class="mpanel-head"><h2>عقاراتك</h2><span>' + U.money(p ? p.money : 0) + "</span></div>" + propertyManagerHTML() + "</section>"
+        ? '<section class="mpanel manage-panel"><div class="mpanel-head"><h2>عقاراتك</h2><span>' + U.money(p ? p.money : 0) + '</span><button type="button" class="mono-panel-close" data-act="toggleManage" aria-label="إغلاق إدارة العقارات">×</button></div>' + propertyManagerHTML() + "</section>"
         : "") +
 
       '<section class="mpanel legend-panel"><div class="mpanel-head"><h2>المفتاح</h2><span>مونوبولي كلاسيك</span></div>' +
@@ -2658,24 +2954,17 @@
     }
   }
 
-  /* زر «إنهاء الدور» في منتصف اللوحة حين ينتهي إجراء الدور ولا يبقى إلا إنهاؤه (بعد الرمي ومعالجة المربع — بلا شراء أو مزاد معلّق) */
+  /* نحافظ على منتصف اللوحة نظيفًا: زر «إنهاء الدور» موجود في حوض الأوامر،
+     فلا نكرّره فوق الشعار أو بطاقة آخر حدث. نزيل أي زر وسطي قديم فقط. */
   function syncEndPad() {
     if (!FX || !FX.centerPad || !rootRef) return;
-    const host = rootRef.querySelector(".mono-board");
-    const show = !!(state && !state.over && state.phase === "end" && canActNow() && rootRef.querySelector('[data-act="endTurn"]'));
-    FX.centerPad(host, show ? {
-      key: "end",
-      icon: "✅",
-      label: "إنهاء الدور",
-      onClick: () => {
-        const btn = rootRef && rootRef.querySelector('[data-act="endTurn"]');
-        if (btn) btn.click();
-      },
-    } : null);
+    FX.centerPad(rootRef.querySelector(".mono-board"), null);
   }
 
   function render() {
     if (!rootRef || !state) return;
+    settleScreenMotion();
+    clearUiTimers();
     const wrap = document.createElement("div");
     wrap.className = "mono-layout";
     const boardWrap = document.createElement("div");
@@ -2688,6 +2977,32 @@
       '<div class="mono-turn-chip"><span>الدور</span><strong>' + U.escape(cur() ? cur().name : "—") + "</strong></div>" +
       '<span class="board-head-hint">اضغط أي مربع لعرض عقد الملكية</span>';
     boardWrap.appendChild(boardHead);
+
+    const mobileHud = document.createElement("div");
+    mobileHud.className = "mono-hud";
+    mobileHud.innerHTML = state.players
+      .map((pl) => {
+        const art = tokenArt(pl.index);
+        const active = state.current === pl.index && !state.over;
+        const owned = ownedList(pl);
+        const sets = Object.keys(GROUP_NAMES).filter((group) => ownsGroup(pl, group)).length;
+        const local = localSeatIndex();
+        const isYou = local != null && local === pl.index;
+        return (
+          '<span class="mmh-chip p' + (pl.index % 6) + (active ? " active" : "") + (pl.bankrupt ? " bankrupt" : "") + '" style="--p:' + (pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length]) + '" title="' +
+            U.escape(pl.name + " · نقد " + U.money(pl.money) + " · " + owned.length + " عقار · " + sets + " مجموعة") + '">' +
+          '<span class="mmh-token">' + art.svg + "</span>" +
+          '<span class="mmh-copy"><b>' + U.escape(pl.name) + (isYou ? ' <em class="mono-you">أنت</em>' : "") + "</b><small>" +
+          (pl.bankrupt ? "مفلس" : "<span class=\"mmh-cash\">" + U.money(pl.money) + '</span><i>·</i><span class="mmh-owned">' + owned.length + ' عقار</span><span class="mmh-sets"><i>·</i>' + sets + " مجموعة</span>" +
+            (pl.inJail ? '<b class="mono-mini-badge">سجن</b>' : "") +
+            (pl.jailCards ? '<b class="mono-mini-badge is-card">🎫' + pl.jailCards + "</b>" : "")) +
+          "</small></span>" +
+          (active ? '<span class="mmh-turn">الدور</span>' : "") +
+          "</span>"
+        );
+      })
+      .join("");
+    boardWrap.appendChild(mobileHud);
     boardWrap.appendChild(drawBoard());
     wrap.appendChild(boardWrap);
 
@@ -2708,6 +3023,9 @@
 
     rootRef.innerHTML = "";
     rootRef.appendChild(wrap);
+    fitMonopolyBoard(wrap);
+    scheduleBoardFit(wrap);
+    watchBoardFit(wrap);
     animateBoardTokens(wrap);
 
     if (apiRef && !state.over) apiRef.setStatus("دور " + AI.statusName(cur()), "live");
