@@ -33,6 +33,21 @@
     darkblue: "أزرق داكن",
   };
 
+  const GROUP_EN = {
+    brown: "BROWN",
+    lightblue: "LIGHT BLUE",
+    pink: "PINK",
+    orange: "ORANGE",
+    red: "RED",
+    yellow: "YELLOW",
+    green: "GREEN",
+    darkblue: "DARK BLUE",
+    rail: "RAILROADS",
+    utility: "UTILITIES",
+  };
+
+  const MONEY_BILLS = [1, 5, 10, 20, 50, 100, 500];
+
   const PLAYER_COLORS = ["#ef8074", "#5fa8f5", "#f2c75c", "#69cd8d", "#b47cf0", "#f09a52"];
 
   const DEFAULT_OPTIONS = {
@@ -104,42 +119,42 @@
   SPACES.forEach((space, index) => { space.en = SPACE_EN[index] || ""; });
 
   const CHANCE = [
-    { id: "go", title: "تقدّم إلى الانطلاق", text: "تحرّك إلى مربع الانطلاق واستلم 200 دولار." },
+    { id: "go", title: "تقدّم إلى الانطلاق", text: "تحرّك إلى مربع الانطلاق واستلم M200." },
     { id: "illinois", title: "تقدّم إلى إلينوي", text: "تحرّك إلى شارع إلينوي. إذا مررت بالانطلاق استلم راتبك." },
     { id: "stcharles", title: "تقدّم إلى سانت تشارلز", text: "تحرّك إلى شارع سانت تشارلز. إذا مررت بالانطلاق استلم راتبك." },
     { id: "nearestRail", title: "أقرب سكة حديد", text: "تقدّم إلى أقرب سكة حديد وادفع الأجرة المعتادة إن كانت مملوكة." },
     { id: "nearestUtility", title: "أقرب مرفق", text: "تقدّم إلى أقرب مرفق وادفع عشرة أضعاف مجموع النرد إن كان مملوكًا." },
     { id: "boardwalk", title: "تقدّم إلى بوردووك", text: "تحرّك إلى بوردووك. إذا مررت بالانطلاق استلم راتبك." },
     { id: "reading", title: "تقدّم إلى سكة القراءة", text: "تحرّك إلى سكة حديد القراءة. إذا مررت بالانطلاق استلم راتبك." },
-    { id: "dividend", title: "توزيعات أرباح", text: "البنك يدفع لك 50 دولارًا." },
+    { id: "dividend", title: "توزيعات أرباح", text: "البنك يدفع لك M50." },
     { id: "jailFree", title: "بطاقة خروج من السجن", text: "احتفظ بهذه البطاقة لاستخدامها عند دخولك السجن." },
     { id: "back3", title: "عُد ثلاث خطوات", text: "ارجع ثلاث خطوات ونفّذ تأثير المربع الذي تصل إليه." },
     { id: "goJail", title: "اذهب مباشرة إلى السجن", text: "انتقل إلى السجن دون المرور بالانطلاق." },
-    { id: "repairs", title: "إصلاحات الشوارع", text: "ادفع 25 دولارًا لكل منزل و100 دولار لكل فندق تملكه." },
-    { id: "poorTax", title: "ضريبة الفقراء", text: "ادفع 15 دولارًا." },
-    { id: "chairman", title: "رئيس مجلس الإدارة", text: "ادفع 50 دولارًا لكل لاعب آخر." },
-    { id: "loan", title: "قرض بناء", text: "استلم 150 دولارًا." },
-    { id: "speeding", title: "مخالفة سرعة", text: "ادفع 15 دولارًا." },
+    { id: "repairs", title: "إصلاحات الشوارع", text: "ادفع M25 لكل منزل وM100 لكل فندق تملكه." },
+    { id: "poorTax", title: "ضريبة الفقراء", text: "ادفع M15." },
+    { id: "chairman", title: "رئيس مجلس الإدارة", text: "ادفع M50 لكل لاعب آخر." },
+    { id: "loan", title: "قرض بناء", text: "استلم M150." },
+    { id: "speeding", title: "مخالفة سرعة", text: "ادفع M15." },
   ];
 
   const CHEST = [
-    { id: "go", title: "تقدّم إلى الانطلاق", text: "تحرّك إلى الانطلاق واستلم 200 دولار." },
-    { id: "bankError", title: "خطأ مصرفي", text: "البنك يدفع لك 200 دولار." },
-    { id: "doctor", title: "أتعاب الطبيب", text: "ادفع 50 دولارًا." },
-    { id: "stock", title: "بيع أسهم", text: "استلم 50 دولارًا." },
+    { id: "go", title: "تقدّم إلى الانطلاق", text: "تحرّك إلى الانطلاق واستلم M200." },
+    { id: "bankError", title: "خطأ مصرفي", text: "البنك يدفع لك M200." },
+    { id: "doctor", title: "أتعاب الطبيب", text: "ادفع M50." },
+    { id: "stock", title: "بيع أسهم", text: "استلم M50." },
     { id: "jailFree", title: "بطاقة خروج من السجن", text: "احتفظ بهذه البطاقة لاستخدامها عند دخولك السجن." },
-    { id: "holiday", title: "صندوق العطلة", text: "استلم 100 دولار." },
-    { id: "refund", title: "استرداد ضريبي", text: "استلم 20 دولارًا." },
-    { id: "birthday", title: "عيد ميلاد سعيد", text: "كل لاعب آخر يدفع لك 10 دولارات." },
-    { id: "insurance", title: "تأمين على الحياة", text: "استلم 100 دولار." },
-    { id: "hospital", title: "مصاريف المستشفى", text: "ادفع 100 دولار." },
-    { id: "school", title: "رسوم مدرسية", text: "ادفع 50 دولارًا." },
-    { id: "consult", title: "أتعاب استشارية", text: "استلم 25 دولارًا." },
-    { id: "repairs", title: "أعمال صيانة", text: "ادفع 40 دولارًا لكل منزل و115 دولارًا لكل فندق تملكه." },
-    { id: "beauty", title: "مسابقة جمال", text: "استلم 10 دولارات." },
-    { id: "opera", title: "حفل الأوبرا", text: "كل لاعب آخر يدفع لك 50 دولارًا." },
-    { id: "secondPrize", title: "الجائزة الثانية", text: "استلم 10 دولارات." },
-    { id: "inherit", title: "ميراث", text: "استلم 100 دولار." },
+    { id: "holiday", title: "صندوق العطلة", text: "استلم M100." },
+    { id: "refund", title: "استرداد ضريبي", text: "استلم M20." },
+    { id: "birthday", title: "عيد ميلاد سعيد", text: "كل لاعب آخر يدفع لك M10." },
+    { id: "insurance", title: "تأمين على الحياة", text: "استلم M100." },
+    { id: "hospital", title: "مصاريف المستشفى", text: "ادفع M100." },
+    { id: "school", title: "رسوم مدرسية", text: "ادفع M50." },
+    { id: "consult", title: "أتعاب استشارية", text: "استلم M25." },
+    { id: "repairs", title: "أعمال صيانة", text: "ادفع M40 لكل منزل وM115 لكل فندق تملكه." },
+    { id: "beauty", title: "مسابقة جمال", text: "استلم M10." },
+    { id: "opera", title: "حفل الأوبرا", text: "كل لاعب آخر يدفع لك M50." },
+    { id: "secondPrize", title: "الجائزة الثانية", text: "استلم M10." },
+    { id: "inherit", title: "ميراث", text: "استلم M100." },
   ];
 
   let state = null;
@@ -153,6 +168,10 @@
   let fitObserver = null;
   let fitRaf = 0;
   let cpuBuildCount = 0;
+  let deedHoverEl = null;
+  let deedHoverIdx = -1;
+  let cityNight = false;
+  let keydownBound = null;
 
   /* ------------------------------ أصول الواجهة ------------------------------ */
 
@@ -200,54 +219,241 @@
     water: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c6.5 8.3 11 14.4 11 21a11 11 0 0 1-22 0c0-6.6 4.5-12.7 11-21z" fill="#5db8d8" stroke="#2e7896" stroke-width="1.6"/><path d="M18 29a6 6 0 0 0 6 5.4" stroke="#e8f8ff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   };
 
-  /* أفق مدينة حيّ يملأ قلب الرقعة: ناطحات سحاب مضيئة، عجلة مدينة، وطريق
-     سريع — مستوحى من الرقعة الحيّة في NEW MONOPOLY على Steam. */
-  const CITY_ART =
-    '<svg class="mcity-art" viewBox="0 0 480 196" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
-    '<defs>' +
-    '<linearGradient id="mc-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c7f8c"/><stop offset="1" stop-color="#123b4b"/></linearGradient>' +
-    '<linearGradient id="mc-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5868"/><stop offset="1" stop-color="#0a2634"/></linearGradient>' +
-    '<pattern id="mc-windows" width="11" height="13" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="4" height="5" rx="0.7" fill="#ffd98a" opacity="0.75"/></pattern>' +
-    '<pattern id="mc-windows2" width="9" height="11" patternUnits="userSpaceOnUse"><rect x="2.5" y="2.5" width="3" height="4" rx="0.5" fill="#9fe8df" opacity="0.55"/></pattern>' +
-    '</defs>' +
-    '<circle cx="392" cy="44" r="26" fill="#f7d489" opacity="0.18"/>' +
-    '<circle cx="392" cy="44" r="15" fill="#f7d489" opacity="0.32"/>' +
-    '<g fill="url(#mc-far)" opacity="0.8">' +
-    '<rect x="8" y="92" width="42" height="104"/><rect x="54" y="112" width="34" height="84"/>' +
-    '<rect x="94" y="74" width="30" height="122"/><rect x="130" y="102" width="44" height="94"/>' +
-    '<rect x="178" y="88" width="26" height="108"/><rect x="210" y="68" width="38" height="128"/>' +
-    '<rect x="254" y="104" width="30" height="92"/><rect x="290" y="84" width="46" height="112"/>' +
-    '<rect x="342" y="108" width="28" height="88"/><rect x="376" y="92" width="38" height="104"/>' +
-    '<rect x="420" y="118" width="26" height="78"/><rect x="450" y="98" width="26" height="98"/>' +
-    '</g>' +
-    '<g fill="url(#mc-windows2)" opacity="0.55">' +
-    '<rect x="8" y="92" width="42" height="104"/><rect x="94" y="74" width="30" height="122"/>' +
-    '<rect x="210" y="68" width="38" height="128"/><rect x="290" y="84" width="46" height="112"/>' +
-    '<rect x="376" y="92" width="38" height="104"/>' +
-    '</g>' +
-    '<g fill="url(#mc-near)">' +
-    '<rect x="20" y="128" width="54" height="68"/><rect x="82" y="118" width="40" height="78"/>' +
-    '<rect x="128" y="138" width="52" height="58"/><rect x="186" y="120" width="44" height="76"/>' +
-    '<rect x="236" y="132" width="34" height="64"/><rect x="276" y="114" width="52" height="82"/>' +
-    '<rect x="334" y="136" width="40" height="60"/><rect x="380" y="122" width="48" height="74"/>' +
-    '<rect x="434" y="138" width="34" height="58"/>' +
-    '</g>' +
-    '<g fill="url(#mc-windows)">' +
-    '<rect x="20" y="128" width="54" height="68"/><rect x="82" y="118" width="40" height="78"/>' +
-    '<rect x="186" y="120" width="44" height="76"/><rect x="276" y="114" width="52" height="82"/>' +
-    '<rect x="380" y="122" width="48" height="74"/>' +
-    '</g>' +
-    '<g opacity="0.85">' +
-    '<rect x="248" y="44" width="3" height="48" fill="#0a2634"/><circle cx="249.5" cy="44" r="2.4" fill="#f7d489"/>' +
-    '<rect x="330" y="58" width="2.4" height="34" fill="#0a2634"/><circle cx="331.2" cy="58" r="2" fill="#f7d489"/>' +
-    '</g>' +
-    '<g transform="translate(408 96)" fill="none" stroke="#67c9c2" stroke-width="2" opacity="0.9">' +
-    '<circle r="19"/><circle r="3" fill="#ffd98a" stroke="none"/>' +
-    '<path d="M-19 0h38M0-19v38M-13.4-13.4l26.8 26.8M13.4-13.4l-26.8 26.8"/>' +
-    '</g>' +
-    '<path d="M0 184h480" stroke="#f4c76b" stroke-width="2" opacity="0.55"/>' +
-    '<path d="M0 189h480" stroke="#d9f4ef" stroke-width="1.2" stroke-dasharray="12 10" opacity="0.5"/>' +
-    '</svg>';
+  /* ==========================================================================
+     المدينة الحيّة في قلب الرقعة: جزيرة أعمال، نهر، جسر معلّق، ملعب، عجلة
+     مدينة، وخط سكة. كلها SVG أصلي خفيف يتفاعل مع ليل/نهار اللعبة.
+     ========================================================================== */
+  function cityArtSVG(suffix) {
+    const uid = "mc-" + String(suffix || "board").replace(/[^a-z0-9_-]/gi, "");
+    const id = (name) => uid + "-" + name;
+    const fill = (name) => "url(#" + id(name) + ")";
+
+    const palette = {
+      glass: { front: fill("glass"), side: "#1d4a61", top: "#d8edf2", edge: "#8bb8c6", win: fill("winGlass") },
+      white: { front: fill("ivory"), side: "#bdb3a0", top: "#f8f1df", edge: "#d5cab4", win: fill("winWhite") },
+      teal: { front: fill("teal"), side: "#185058", top: "#c8e7dc", edge: "#82bdb2", win: fill("winTeal") },
+      sand: { front: fill("sand"), side: "#8f6444", top: "#efd7b4", edge: "#c59b71", win: fill("winSand") },
+    };
+
+    /* ترتيب المباني من الخلف إلى الأمام حتى تتراكب واجهاتها بشكل طبيعي. */
+    const buildings = [
+      { x: 22, y: 208, w: 24, h: 72, d: 8, kind: "sand" },
+      { x: 50, y: 210, w: 30, h: 102, d: 9, kind: "white" },
+      { x: 84, y: 206, w: 22, h: 126, d: 8, kind: "glass" },
+      { x: 110, y: 208, w: 32, h: 88, d: 9, kind: "teal" },
+      { x: 146, y: 204, w: 26, h: 148, d: 9, kind: "glass" },
+      { x: 176, y: 208, w: 36, h: 112, d: 11, kind: "white" },
+      { x: 216, y: 206, w: 24, h: 134, d: 8, kind: "glass" },
+      { x: 244, y: 210, w: 32, h: 92, d: 9, kind: "sand" },
+      { x: 280, y: 212, w: 26, h: 110, d: 8, kind: "teal" },
+      { x: 18, y: 260, w: 38, h: 58, d: 12, kind: "white" },
+      { x: 62, y: 258, w: 28, h: 78, d: 9, kind: "glass" },
+      { x: 96, y: 262, w: 46, h: 50, d: 13, kind: "sand" },
+      { x: 148, y: 260, w: 30, h: 70, d: 10, kind: "white" },
+      { x: 184, y: 262, w: 44, h: 54, d: 12, kind: "teal" },
+      { x: 234, y: 258, w: 32, h: 82, d: 10, kind: "glass" },
+      { x: 272, y: 262, w: 38, h: 48, d: 11, kind: "white" },
+      { x: 316, y: 260, w: 26, h: 62, d: 8, kind: "sand" },
+      { x: 384, y: 288, w: 32, h: 54, d: 9, kind: "white" },
+      { x: 422, y: 294, w: 42, h: 64, d: 11, kind: "glass" },
+      { x: 468, y: 298, w: 28, h: 42, d: 8, kind: "sand" },
+      { x: 356, y: 326, w: 26, h: 40, d: 7, kind: "white" },
+      { x: 434, y: 338, w: 24, h: 34, d: 7, kind: "teal" },
+    ];
+
+    const buildingSVG = (b) => {
+      const p = palette[b.kind] || palette.white;
+      const topY = b.y - b.h;
+      const dx = Math.max(4, Math.round((b.d || 8) * 0.72));
+      const dy = Math.max(2, Math.round((b.d || 8) * 0.4));
+      const topFace = [
+        b.x + "," + topY,
+        (b.x + b.w) + "," + topY,
+        (b.x + b.w + dx) + "," + (topY - dy),
+        (b.x + dx) + "," + (topY - dy),
+      ].join(" ");
+      const sideFace = [
+        (b.x + b.w) + "," + topY,
+        (b.x + b.w + dx) + "," + (topY - dy),
+        (b.x + b.w + dx) + "," + (b.y - dy),
+        (b.x + b.w) + "," + b.y,
+      ].join(" ");
+      const lit = [];
+      const rows = Math.max(1, Math.floor((b.h - 10) / 14));
+      for (let i = 0; i < rows; i++) {
+        if ((i + b.x) % 3) continue;
+        const wx = b.x + 3 + ((i * 13 + b.y) % Math.max(4, b.w - 7));
+        const wy = topY + 8 + i * 14;
+        if (wy + 4 < b.y - 2) {
+          lit.push('<rect class="city-win-lit" x="' + wx + '" y="' + wy + '" width="2.2" height="3.2" rx=".4" fill="#ffe39a"/>');
+        }
+      }
+      const antenna = b.h > 118
+        ? '<path d="M' + (b.x + b.w * 0.54) + ' ' + topY + 'v-' + Math.round(b.h * 0.1) + '" stroke="#8eaeb6" stroke-width="1"/><circle cx="' + (b.x + b.w * 0.54) + '" cy="' + (topY - Math.round(b.h * 0.1)) + '" r="1.5" fill="#ffd77a"/>'
+        : "";
+      return (
+        '<g class="city-bld">' +
+        '<ellipse cx="' + (b.x + b.w / 2) + '" cy="' + (b.y + 2) + '" rx="' + (b.w * 0.7 + dx) + '" ry="' + (b.w * 0.13 + 2) + '" fill="#173d23" opacity=".17"/>' +
+        '<polygon points="' + topFace + '" fill="' + p.top + '" stroke="' + p.edge + '" stroke-width=".45"/>' +
+        '<polygon points="' + sideFace + '" fill="' + p.side + '"/>' +
+        '<rect x="' + b.x + '" y="' + topY + '" width="' + b.w + '" height="' + b.h + '" fill="' + p.front + '"/>' +
+        '<rect x="' + b.x + '" y="' + topY + '" width="' + b.w + '" height="' + b.h + '" fill="' + p.win + '" opacity=".6"/>' +
+        '<rect x="' + b.x + '" y="' + topY + '" width="' + b.w + '" height="' + b.h + '" fill="none" stroke="' + p.edge + '" stroke-width=".55"/>' +
+        '<path d="M' + b.x + ' ' + (b.y - 1) + 'h' + b.w + '" stroke="#17351f" stroke-width=".7" opacity=".35"/>' +
+        antenna + lit.join("") +
+        '</g>'
+      );
+    };
+
+    const trees = [
+      [16, 190, 0.9], [48, 178, 0.7], [74, 196, 0.65], [138, 190, 0.6],
+      [300, 240, 0.75], [316, 224, 0.6], [332, 258, 0.55], [354, 282, 0.7],
+      [372, 300, 0.55], [392, 330, 0.65], [410, 346, 0.55], [384, 360, 0.75],
+      [494, 326, 0.7], [506, 354, 0.55], [452, 472, 0.7], [420, 484, 0.55],
+      [352, 496, 0.7], [322, 468, 0.5], [246, 492, 0.65], [210, 500, 0.5],
+      [158, 470, 0.55], [118, 446, 0.6], [86, 374, 0.7], [136, 342, 0.55],
+      [206, 330, 0.55], [256, 312, 0.6], [296, 292, 0.5],
+    ];
+    const treeSVG = ([x, y, s]) =>
+      '<g class="city-tree" transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+      '<ellipse cx="0" cy="1" rx="6" ry="2.2" fill="#173a1e" opacity=".2"/>' +
+      '<rect x="-.8" y="-4" width="1.6" height="5" fill="#6d4b2b"/>' +
+      '<circle cx="-2.5" cy="-7" r="4" fill="#4d9c43"/>' +
+      '<circle cx="2.5" cy="-8" r="4.5" fill="#3f8a36"/>' +
+      '<circle cx="0" cy="-11" r="4.2" fill="#63b24d"/>' +
+      '</g>';
+
+    let wheelSpokes = "";
+    let wheelCabins = "";
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * 2 * i) / 8;
+      const x = Math.cos(angle) * 26;
+      const y = Math.sin(angle) * 26;
+      wheelSpokes += '<path d="M0 0L' + x.toFixed(1) + ' ' + y.toFixed(1) + '" stroke="#dfe9ea" stroke-width=".9" opacity=".85"/>';
+      wheelCabins += '<rect x="' + (x - 2.4).toFixed(1) + '" y="' + (y - 2).toFixed(1) + '" width="4.8" height="4" rx="1.2" fill="' + ["#f0b34b", "#dc6657", "#64c1c8", "#7c9ed8"][i % 4] + '"/>';
+    }
+
+    return (
+      '<svg class="mcity-art" viewBox="0 0 520 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="' + id("water") + '" cx=".36" cy=".28" r=".82"><stop offset="0" stop-color="#75d8dd"/><stop offset=".55" stop-color="#39a9bf"/><stop offset="1" stop-color="#1a6f8f"/></radialGradient>' +
+      '<linearGradient id="' + id("grass") + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cbe88f"/><stop offset=".55" stop-color="#8ecb6a"/><stop offset="1" stop-color="#5da653"/></linearGradient>' +
+      '<linearGradient id="' + id("glass") + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8edf4"/><stop offset=".45" stop-color="#81b8cc"/><stop offset="1" stop-color="#386f88"/></linearGradient>' +
+      '<linearGradient id="' + id("ivory") + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#e8dfcc"/><stop offset="1" stop-color="#c5b9a2"/></linearGradient>' +
+      '<linearGradient id="' + id("teal") + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bd2c5"/><stop offset=".55" stop-color="#4a9d97"/><stop offset="1" stop-color="#276c75"/></linearGradient>' +
+      '<linearGradient id="' + id("sand") + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d7b1"/><stop offset=".55" stop-color="#d2a577"/><stop offset="1" stop-color="#9c6d4b"/></linearGradient>' +
+      '<pattern id="' + id("winGlass") + '" width="7" height="9" patternUnits="userSpaceOnUse"><rect x="1.3" y="1.5" width="4.5" height="5.2" rx=".5" fill="#e1f6fa" opacity=".78"/></pattern>' +
+      '<pattern id="' + id("winWhite") + '" width="8" height="10" patternUnits="userSpaceOnUse"><rect x="1.8" y="2" width="4.2" height="5.3" rx=".5" fill="#57727b" opacity=".72"/></pattern>' +
+      '<pattern id="' + id("winTeal") + '" width="7" height="9" patternUnits="userSpaceOnUse"><rect x="1.2" y="1.5" width="4.4" height="5.3" rx=".5" fill="#d3f1e5" opacity=".72"/></pattern>' +
+      '<pattern id="' + id("winSand") + '" width="8" height="10" patternUnits="userSpaceOnUse"><rect x="1.8" y="2" width="4.3" height="5.4" rx=".5" fill="#5e4631" opacity=".7"/></pattern>' +
+      '<radialGradient id="' + id("sun") + '"><stop offset="0" stop-color="#fff4b0" stop-opacity=".62"/><stop offset="1" stop-color="#fff4b0" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<rect width="520" height="520" fill="' + fill("water") + '"/>' +
+      '<g class="city-waves" fill="none" stroke="#d8fbff" stroke-linecap="round" opacity=".34">' +
+      '<path class="city-wave" d="M24 356c20-6 36-6 54 0s36 6 54 0" stroke-width="1.4"/>' +
+      '<path class="city-wave" d="M300 436c18-6 34-6 52 0s34 6 50 0" stroke-width="1.2"/>' +
+      '<path class="city-wave" d="M368 204c14-5 28-5 42 0s28 5 42 0" stroke-width="1.1"/>' +
+      '<path class="city-wave" d="M64 462c16-5 30-5 46 0s30 5 44 0" stroke-width="1.1"/>' +
+      '<path class="city-wave" d="M330 96c13-4 26-4 39 0s26 4 39 0" stroke-width="1"/>' +
+      '</g>' +
+      '<circle cx="94" cy="70" r="190" fill="' + fill("sun") + '"/>' +
+      '<g class="city-land">' +
+      '<path d="M0 0H320C306 38 300 70 306 100c9 38 36 62 28 96-8 34-36 50-48 78-14 30-4 56-16 82-12 26-34 44-32 74 2 28-14 60-22 90H0Z" fill="#ecd39d" stroke="#d9b87c" stroke-width="1"/>' +
+      '<path d="M0 0H314C300 38 295 70 301 100c9 38 35 61 27 95-8 33-35 49-47 77-14 30-4 56-16 81-12 26-33 43-31 73 1 26-14 58-22 94H0Z" fill="' + fill("grass") + '"/>' +
+      '<path d="M520 0H432c-6 38-12 72-2 106 12 40 42 60 44 96 2 34-24 54-34 86-12 36 6 62-10 90-18 32-54 52-72 84-12 22-18 40-22 58h184Z" fill="#ecd39d" stroke="#d9b87c" stroke-width="1"/>' +
+      '<path d="M520 0H438c-6 38-12 72-2 105 12 39 41 59 43 94 2 33-23 53-33 84-12 35 5 61-11 89-18 32-53 51-71 83-11 21-17 39-21 57h177Z" fill="' + fill("grass") + '"/>' +
+      '</g>' +
+      /* ممرات وطرق */
+      '<g class="city-roads">' +
+      '<path d="M0 288c80-12 150-10 216 8 34 10 54 22 84 34 40 16 80 22 130 38 40 13 72 43 90 72" fill="none" stroke="#64736b" stroke-width="22" stroke-linecap="round"/>' +
+      '<path d="M0 288c80-12 150-10 216 8 34 10 54 22 84 34 40 16 80 22 130 38 40 13 72 43 90 72" fill="none" stroke="#e9e1c5" stroke-width="1.7" stroke-dasharray="9 8" opacity=".9"/>' +
+      '<path d="M382 176c-16 44-30 82-10 124 20 42 58 60 98 102 22 24 34 56 50 92" fill="none" stroke="#64736b" stroke-width="17" stroke-linecap="round"/>' +
+      '<path d="M382 176c-16 44-30 82-10 124 20 42 58 60 98 102 22 24 34 56 50 92" fill="none" stroke="#e9e1c5" stroke-width="1.4" stroke-dasharray="8 8" opacity=".85"/>' +
+      '<path d="M48 276c12-58 20-108 16-162" fill="none" stroke="#7b877e" stroke-width="11" stroke-linecap="round" opacity=".8"/>' +
+      '<path d="M48 276c12-58 20-108 16-162" fill="none" stroke="#e9e1c5" stroke-width="1.2" stroke-dasharray="6 7" opacity=".75"/>' +
+      '</g>' +
+      /* خط السكة */
+      '<g class="city-rail" opacity=".95">' +
+      '<path d="M0 151c64-14 132-16 198-2 52 10 92 30 128 48" fill="none" stroke="#42514c" stroke-width="7"/>' +
+      '<path d="M0 151c64-14 132-16 198-2 52 10 92 30 128 48" fill="none" stroke="#cdd8d3" stroke-width="1.2" stroke-dasharray="3 7"/>' +
+      '<g fill="none" stroke="#8e9b93" stroke-width="2" opacity=".8"><path d="M78 134l6 15M132 129l4 16M188 131l1 16M244 142l-3 16M300 162l-5 15"/></g>' +
+      '</g>' +
+      /* الجسر المعلّق فوق النهر */
+      '<g class="city-bridge">' +
+      '<path d="M270 316c54 14 104 24 158 44l-8 22c-54-20-104-30-158-44Z" fill="#a7774d" stroke="#6d482c" stroke-width="1"/>' +
+      '<path d="M276 328c50 13 96 22 146 40" fill="none" stroke="#d9b184" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M290 314v28M338 327v28M386 341v28" stroke="#5f3c25" stroke-width="2.6"/>' +
+      '<path d="M286 306c30-4 64 8 98 20" fill="none" stroke="#f2e4c6" stroke-width="1.2" opacity=".9"/>' +
+      '<path d="M286 306c30 6 64 18 98 30" fill="none" stroke="#f2e4c6" stroke-width=".8" opacity=".6"/>' +
+      '</g>' +
+      /* حدائق وأحواض */
+      '<g class="city-parks">' +
+      '<path d="M30 246c32-26 68-20 86 8 16 26-6 50-34 52-36 2-62-32-52-60Z" fill="#6fb767" opacity=".86"/>' +
+      '<path d="M320 210c20-18 46-14 56 4 10 18-2 34-22 38-24 4-44-22-34-42Z" fill="#79be6b" opacity=".82"/>' +
+      '<path d="M456 446c20-14 42-8 48 10 6 18-8 32-26 32-22 0-36-26-22-42Z" fill="#72b764" opacity=".8"/>' +
+      '<ellipse cx="68" cy="266" rx="24" ry="10" fill="#86dbd1" opacity=".8"/>' +
+      '<ellipse cx="68" cy="266" rx="17" ry="6" fill="#bff3e8" opacity=".65"/>' +
+      '<path d="M122 244c16-10 32-8 42 2" fill="none" stroke="#efe1bd" stroke-width="3" stroke-linecap="round"/>' +
+      '</g>' +
+      buildings.map(buildingSVG).join("") +
+      /* الملعب */
+      '<g class="city-stadium" transform="translate(462 390)">' +
+      '<ellipse rx="54" ry="32" fill="#d9dfdc" stroke="#aab5b4" stroke-width="1.4"/>' +
+      '<ellipse rx="42" ry="23" fill="#4c9960"/>' +
+      '<ellipse rx="42" ry="23" fill="none" stroke="#eef4f0" stroke-width="1.3" stroke-dasharray="3 3"/>' +
+      '<path d="M-50-8a54 32 0 0 1 100 2" fill="none" stroke="#f6f9f7" stroke-width="4" opacity=".7"/>' +
+      '<circle cx="-34" cy="-12" r="1.6" fill="#ffe38b"/><circle cx="34" cy="-12" r="1.6" fill="#ffe38b"/><circle cx="0" cy="-20" r="1.6" fill="#ffe38b"/>' +
+      '</g>' +
+      /* عجلة المدينة */
+      '<g class="city-wheel-wrap" transform="translate(74 414)">' +
+      '<path d="M-18 32L0 0l18 32" fill="none" stroke="#7b8c88" stroke-width="2.5"/>' +
+      '<g class="city-wheel">' +
+      '<circle r="26" fill="none" stroke="#e6eeef" stroke-width="1.8"/>' +
+      '<circle r="20" fill="none" stroke="#d4e1e3" stroke-width="1" opacity=".8"/>' +
+      wheelSpokes + wheelCabins +
+      '<circle r="3.2" fill="#f2be55" stroke="#9d6d18" stroke-width=".8"/>' +
+      '</g>' +
+      '</g>' +
+      /* منارة ومرفأ صغير */
+      '<g class="city-lighthouse" transform="translate(196 478)">' +
+      '<path d="M-7 20L-4-8h8l3 28Z" fill="#f6efe0" stroke="#b4a78f" stroke-width=".7"/>' +
+      '<path d="M-5 2h10M-4 10h8" stroke="#d05b4d" stroke-width="2.4"/>' +
+      '<rect x="-5" y="-16" width="10" height="8" rx="2" fill="#e8c56c" stroke="#a47c28" stroke-width=".7"/>' +
+      '<path d="M-6-19h12" stroke="#75531d" stroke-width="1.5"/>' +
+      '<circle cx="0" cy="-12" r="2" fill="#fff3a9"/>' +
+      '</g>' +
+      '<g class="city-pier">' +
+      '<path d="M122 456l58-18 4 10-56 20Z" fill="#b99262" stroke="#8a643e" stroke-width=".7"/>' +
+      '<path d="M132 459v14M160 450v14M186 442v14" stroke="#7b5736" stroke-width="1.5"/>' +
+      '</g>' +
+      /* أشجار */
+      '<g class="city-trees">' + trees.map(treeSVG).join("") + '</g>' +
+      /* قوارب */
+      '<g class="city-boat" transform="translate(318 260)">' +
+      '<path d="M-12 4h24l-5 8H-7Z" fill="#f4e8d0" stroke="#b89d72" stroke-width=".6"/>' +
+      '<path d="M0-12v16M0-12l10 12H1" fill="none" stroke="#6b5b45" stroke-width="1"/>' +
+      '<path d="M0-10l9 10H0Z" fill="#f3c75f"/>' +
+      '</g>' +
+      '<g class="city-boat is-b" transform="translate(306 464)">' +
+      '<path d="M-10 4H10l-4 7H-5Z" fill="#e9f1ef" stroke="#7fa5ad" stroke-width=".6"/>' +
+      '<path d="M0-9v13M0-9l8 13H0Z" fill="none" stroke="#5f7983" stroke-width=".9"/>' +
+      '</g>' +
+      /* سيارات متحركة */
+      '<g class="city-car">' +
+      '<rect x="-5" y="-3" width="10" height="6" rx="2" fill="#f0bd45" stroke="#8f6413" stroke-width=".5"/>' +
+      '<rect x="-2.4" y="-2.2" width="4.4" height="3" rx=".7" fill="#effbff"/>' +
+      '<animateMotion dur="18s" repeatCount="indefinite" rotate="auto" path="M0 288c80-12 150-10 216 8 34 10 54 22 84 34 40 16 80 22 130 38 40 13 72 43 90 72"/>' +
+      '</g>' +
+      '<g class="city-car is-b">' +
+      '<rect x="-4.5" y="-2.5" width="9" height="5" rx="1.8" fill="#e2685b" stroke="#8f2f27" stroke-width=".5"/>' +
+      '<rect x="-2" y="-1.8" width="4" height="2.6" rx=".6" fill="#f3fbff"/>' +
+      '<animateMotion dur="22s" begin="-8s" repeatCount="indefinite" rotate="auto" path="M382 176c-16 44-30 82-10 124 20 42 58 60 98 102 22 24 34 56 50 92"/>' +
+      '</g>' +
+      '</svg>'
+    );
+  }
+
+  const CITY_ART = cityArtSVG("board");
 
   function tokenArt(index) {
     return TOKEN_ART[((index % TOKEN_ART.length) + TOKEN_ART.length) % TOKEN_ART.length];
@@ -273,8 +479,13 @@
     return GROUP_NAMES[group] || (group === "rail" ? "سكك حديد" : group === "utility" ? "مرافق" : "");
   }
 
+  /* العملة داخل مدينة مونوبولي تظهر بحرف M كما في لعبة Steam، بدل رمز الدولار. */
+  function money(amount) {
+    return "M" + Number(amount || 0).toLocaleString("en-US");
+  }
+
   function moneySpan(amount, tone) {
-    return '<span class="mono-money' + (tone ? " " + tone : "") + '">' + U.money(amount) + "</span>";
+    return '<span class="mono-money' + (tone ? " " + tone : "") + '">' + money(amount) + "</span>";
   }
 
   function netMode() {
@@ -328,9 +539,9 @@
           label: "رأس المال الابتدائي",
           type: "seg",
           choices: [
-            { value: 1000, label: "1000$" },
-            { value: 1500, label: "1500$" },
-            { value: 2500, label: "2500$" },
+            { value: 1000, label: "M1000" },
+            { value: 1500, label: "M1500" },
+            { value: 2500, label: "M2500" },
           ],
           hint: "المبلغ الذي يبدأ به كل لاعب. اللعبة الأطول تمنح الجميع فرصة بناء مجموعات.",
         },
@@ -339,8 +550,8 @@
           label: "غرامة الخروج من السجن",
           type: "seg",
           choices: [
-            { value: 50, label: "50$" },
-            { value: 100, label: "100$" },
+            { value: 50, label: "M50" },
+            { value: 100, label: "M100" },
           ],
           hint: "تُدفع عند اختيار الخروج من السجن أو بعد فشل المحاولة الثالثة.",
         },
@@ -359,8 +570,8 @@
       ],
       summary(options) {
         return (
-          U.money(Number(options.startMoney) || 1500) + " · غرامة " +
-          U.money(Number(options.jailFine) === 100 ? 100 : 50) +
+          money(Number(options.startMoney) || 1500) + " · غرامة " +
+          money(Number(options.jailFine) === 100 ? 100 : 50) +
           (options.auction !== false ? " · مزاد" : "") +
           (options.freeParking ? " · موقف مجاني" : "")
         );
@@ -369,7 +580,7 @@
 
     rules: {
       goal: "إفلاس جميع الخصوم والبقاء آخر لاعب قادر على الدفع. الفائز هو آخر لاعب لم يُعلن إفلاسه، ويمكن في نهاية اللعبة ترتيب اللاعبين بحسب صافي الثروة.",
-      facts: [["المال الابتدائي", "1500 دولار لكل لاعب"], ["راتب الانطلاق", "200 دولار"], ["أجرة الخروج من السجن", "50 دولارًا"]],
+      facts: [["المال الابتدائي", "M1500 لكل لاعب"], ["راتب الانطلاق", "M200"], ["أجرة الخروج من السجن", "M50"]],
       components: [
         "رقعة من 40 مربعًا: شوارع، 4 سكك حديد، شركتا مرافق، ضرائب، فرص، صندوق المجتمع، سجن، وموقف مجاني.",
         "22 شارعًا قابلًا للشراء موزعة على 8 مجموعات لونية.",
@@ -378,17 +589,17 @@
         "منازل وفنادق تُبنى على الشوارع بعد امتلاك المجموعة كاملة.",
       ],
       setup: [
-        "يبدأ كل لاعب بـ1500 دولار، وتوضع جميع القطع على مربع الانطلاق.",
+        "يبدأ كل لاعب بـM1500، وتوضع جميع القطع على مربع الانطلاق.",
         "تُخلط بطاقات «فرصة» و«صندوق المجتمع» منفصلتين وتوضعان مقلوبتين.",
         "يُحدد اللاعب الأول بالاتفاق أو برمية نرد، ثم يتناوب اللاعبون باتجاه عقارب الساعة.",
       ],
       steps: [
-        "<strong>ارمِ النرد:</strong> تحرّك بعدد النقاط. إذا مررت بمربع الانطلاق استلم 200 دولار. الرمية المزدوجة تمنحك رمية إضافية، لكن ثلاث رميات مزدوجة متتالية ترسلك إلى السجن.",
+        "<strong>ارمِ النرد:</strong> تحرّك بعدد النقاط. إذا مررت بمربع الانطلاق استلم M200. الرمية المزدوجة تمنحك رمية إضافية، لكن ثلاث رميات مزدوجة متتالية ترسلك إلى السجن.",
         "<strong>الشوارع:</strong> إذا وصلت إلى شارع غير مملوك يمكنك شراؤه بالسعر المكتوب. إذا كان مملوكًا لخصم فادفع الأجرة. الأجرة تتضاعف إذا كان المالك يملك المجموعة اللونية كاملة، وتزداد مع المنازل والفنادق.",
-        "<strong>السكك والمرافق:</strong> أجرة السكة 25 دولارًا للسكة الأولى، 50 للسكة الثانية، 100 للثالثة، و200 للرابعة. أجرة المرافق = مجموع النرد × 4 إذا ملك لاعب مرفقًا واحدًا، و× 10 إذا ملك كليهما.",
+        "<strong>السكك والمرافق:</strong> أجرة السكة M25 للسكة الأولى، M50 للثانية، M100 للثالثة، وM200 للرابعة. أجرة المرافق = مجموع النرد × 4 إذا ملك لاعب مرفقًا واحدًا، و× 10 إذا ملك كليهما.",
         "<strong>البناء:</strong> بعد امتلاك مجموعة لونية كاملة يمكنك بناء منازل بالتساوي بين شوارع المجموعة، ثم فندق بدل أربعة منازل. البناء يتم من لوحة إدارة العقارات.",
         "<strong>فرصة وصندوق المجتمع:</strong> اسحب البطاقة العلوية ونفّذ تعليماتها فورًا. بطاقة الخروج من السجن تبقى معك حتى تستخدمها.",
-        "<strong>السجن:</strong> عند دخولك السجن تتوقف عن الحركة. في دورك يمكنك دفع 50 دولارًا، أو استخدام بطاقة خروج، أو محاولة رمي المزدوج. بعد ثلاث محاولات فاشلة يجب أن تدفع الغرامة وتتحرك.",
+        "<strong>السجن:</strong> عند دخولك السجن تتوقف عن الحركة. في دورك يمكنك دفع M50، أو استخدام بطاقة خروج، أو محاولة رمي المزدوج. بعد ثلاث محاولات فاشلة يجب أن تدفع الغرامة وتتحرك.",
         "<strong>الضرائب:</strong> ادفع المبلغ المكتوب على مربع الضريبة إلى البنك.",
         "<strong>الرهن والبيع:</strong> يمكنك رهن عقار مقابل نصف سعره، واستعادته مقابل 55% من السعر. لا يمكن رهن عقار عليه منازل.",
         "<strong>الإفلاس:</strong> إذا لم تستطع سداد ما عليك بعد بيع المنازل ورهن العقارات تُعلن مفلسًا وتنتقل أصولك إلى الدائن أو البنك.",
@@ -396,7 +607,7 @@
       ],
       winning: "يفوز آخر لاعب لم يُفلس. إذا انسحب لاعب أو أفلس، تُصفّى أصوله. في نهاية اللعبة يمكن الترتيب بصافي الثروة: المال + قيمة العقارات + قيمة المنازل.",
       notes: [
-        "خيارات اللعبة: رأس مال 1000/1500/2500 دولار، غرامة سجن 50/100 دولار، مزاد عند رفض الشراء (مفعّل افتراضيًا)، وجائزة موقف مجاني.",
+        "خيارات اللعبة: رأس مال M1000/M1500/M2500، غرامة سجن M50/M100، مزاد عند رفض الشراء (مفعّل افتراضيًا)، وجائزة موقف مجاني.",
         "عند رفض الشراء بالسعر الكامل يُطرح العقار في مزاد بين جميع اللاعبين النشطين، كما في القواعد الرسمية. يمكن تعطيل المزاد لخيار منزلي.",
         "البنك يبدأ بـ32 منزلًا و12 فندقًا. لا يمكن البناء إذا نفدت القطع، وتعود المنازل والفنادق إلى البنك عند البيع أو الإفلاس.",
         "عند ترقية أربعة منازل إلى فندق تعود المنازل الأربعة إلى البنك. وعند بيع فندق يجب توفر أربعة منازل في البنك لاستبداله بها.",
@@ -475,7 +686,7 @@
           applyRoll, applyJailRoll, openTrade, cpuAcceptsTrade,
         };
       }
-      api.log("بدأت لعبة مونوبولي — كل لاعب يملك <strong>" + U.money(startMoney) + "</strong>.");
+      api.log("بدأت لعبة مونوبولي — كل لاعب يملك <strong>" + money(startMoney) + "</strong>.");
       clearUiTimers();
       if (fitBound) {
         window.removeEventListener("resize", fitBound);
@@ -564,6 +775,13 @@
           fitRaf = 0;
           if (aiRunner) aiRunner.clear();
           aiRunner = null;
+          if (keydownBound) {
+            document.removeEventListener("keydown", keydownBound);
+            keydownBound = null;
+          }
+          hideDeedHover();
+          if (deedHoverEl && deedHoverEl.parentNode) deedHoverEl.parentNode.removeChild(deedHoverEl);
+          deedHoverEl = null;
           clearRoll();
           clearTokenTimers();
           clearUiTimers();
@@ -707,7 +925,7 @@
         }
         item.rec.mortgaged = true;
         p.money += Math.floor(item.space.price / 2);
-        apiRef.log("رهن <strong>" + U.escape(p.name) + "</strong> " + U.escape(item.space.name) + " مقابل " + U.money(Math.floor(item.space.price / 2)) + ".", "warn");
+        apiRef.log("رهن <strong>" + U.escape(p.name) + "</strong> " + U.escape(item.space.name) + " مقابل " + money(Math.floor(item.space.price / 2)) + ".", "warn");
       }
     }
     return p.money >= needed;
@@ -746,7 +964,7 @@
     apiRef.log("<strong>" + U.escape(p.name) + "</strong> أعلن الإفلاس" + (reason ? " بسبب " + U.escape(reason) : "") + "!", "warn");
     if (toPlayer) {
       creditor.money += cash;
-      apiRef.log("انتقل ما بحوزته من نقد <strong>" + U.money(cash) + "</strong> إلى <strong>" + U.escape(creditor.name) + "</strong>.");
+      apiRef.log("انتقل ما بحوزته من نقد <strong>" + money(cash) + "</strong> إلى <strong>" + U.escape(creditor.name) + "</strong>.");
     } else if (cash > 0 && state.config && state.config.freeParking) {
       state.pot = (state.pot || 0) + cash;
     }
@@ -776,7 +994,7 @@
       item.rec.houses = 0;
       if (toPlayer && refund > 0) {
         creditor.money += refund;
-        apiRef.log("استلم <strong>" + U.escape(creditor.name) + "</strong> " + U.money(refund) + " قيمة مباني " + U.escape(item.space.name) + ".");
+        apiRef.log("استلم <strong>" + U.escape(creditor.name) + "</strong> " + money(refund) + " قيمة مباني " + U.escape(item.space.name) + ".");
       }
     }
 
@@ -788,7 +1006,7 @@
           const fee = Math.ceil(Math.floor((item.space.price || 0) / 2) * 0.1);
           if (creditor.money >= fee) {
             creditor.money -= fee;
-            apiRef.log("دفع <strong>" + U.escape(creditor.name) + "</strong> رسم رهن " + U.money(fee) + " للبنك.");
+            apiRef.log("دفع <strong>" + U.escape(creditor.name) + "</strong> رسم رهن " + money(fee) + " للبنك.");
           } else {
             item.rec.owner = null;
             item.rec.mortgaged = false;
@@ -826,7 +1044,7 @@
     const standings = state.players
       .slice()
       .sort((a, b) => (a.bankrupt === b.bankrupt ? netWorth(b) - netWorth(a) : a.bankrupt ? 1 : -1))
-      .map((p) => ({ name: p.name, value: U.money(netWorth(p)) + (p.bankrupt ? " — مفلس" : "") }));
+      .map((p) => ({ name: p.name, value: money(netWorth(p)) + (p.bankrupt ? " — مفلس" : "") }));
     apiRef.log("انتهت اللعبة" + (winner ? " بفوز <strong>" + U.escape(winner.name) + "</strong>!" : "."), "good");
     render();
     if (FX) FX.win();
@@ -844,8 +1062,8 @@
   function passGo(p, amount) {
     const salary = amount == null ? GO_SALARY : amount;
     addMoney(p, salary);
-    apiRef.log("استلم <strong>" + U.escape(p.name) + "</strong> راتب الانطلاق " + U.money(salary) + ".", "good");
-    if (FX) FX.floatText(rootRef && rootRef.querySelector(".mrow.active"), "+" + U.money(salary), "good");
+    apiRef.log("استلم <strong>" + U.escape(p.name) + "</strong> راتب الانطلاق " + money(salary) + ".", "good");
+    if (FX) FX.floatText(rootRef && rootRef.querySelector(".mrow.active"), "+" + money(salary), "good");
   }
 
   function moveTo(p, idx, collectGo) {
@@ -896,7 +1114,7 @@
     const space = SPACES[idx];
     state.pendingBuy = idx;
     state.phase = "buy";
-    state.notice = note || ("يمكنك شراء " + space.name + " مقابل " + U.money(space.price) + ".");
+    state.notice = note || ("يمكنك شراء " + space.name + " مقابل " + money(space.price) + ".");
     return "wait";
   }
 
@@ -918,8 +1136,8 @@
       if (state.config && state.config.freeParking && pot > 0) {
         addMoney(p, pot);
         state.pot = 0;
-        state.notice = "الموقف المجاني — استلمت الجائزة المتراكمة " + U.money(pot) + ".";
-        apiRef.log("استلم <strong>" + U.escape(p.name) + "</strong> جائزة الموقف المجاني " + U.money(pot) + ".", "good");
+        state.notice = "الموقف المجاني — استلمت الجائزة المتراكمة " + money(pot) + ".";
+        apiRef.log("استلم <strong>" + U.escape(p.name) + "</strong> جائزة الموقف المجاني " + money(pot) + ".", "good");
         if (FX) FX.sound("coin");
       } else {
         state.notice = "الموقف المجاني — استراحة بلا رسوم.";
@@ -938,8 +1156,8 @@
     }
 
     if (space.type === "tax") {
-      state.notice = "ضريبة " + U.money(space.amount) + ".";
-      apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> ضريبة " + U.money(space.amount) + ".", "warn");
+      state.notice = "ضريبة " + money(space.amount) + ".";
+      apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> ضريبة " + money(space.amount) + ".", "warn");
       charge(p, space.amount, null, "ضريبة");
       return "done";
     }
@@ -963,8 +1181,8 @@
       const diceSum = state.dice ? state.dice[0] + state.dice[1] : 7;
       const rent = rentFor(space, rec, owner, diceSum);
       state.lastRent = rent;
-      state.notice = "أجرة " + space.name + " لصالح " + owner.name + ": " + U.money(rent) + ".";
-      apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة " + U.money(rent) + " إلى <strong>" + U.escape(owner.name) + "</strong>.", "warn");
+      state.notice = "أجرة " + space.name + " لصالح " + owner.name + ": " + money(rent) + ".";
+      apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة " + money(rent) + " إلى <strong>" + U.escape(owner.name) + "</strong>.", "warn");
       charge(p, rent, owner, "أجرة " + space.name);
       return "done";
     }
@@ -1018,7 +1236,7 @@
         const rec = state.props[target];
         if (!rec || rec.owner == null) {
           state.notice = "أقرب سكة حديد — " + SPACES[target].name + " متاحة للشراء.";
-          return offerPurchase(p, target, "أقرب سكة حديد: يمكنك شراء " + SPACES[target].name + " مقابل " + U.money(SPACES[target].price) + ".");
+          return offerPurchase(p, target, "أقرب سكة حديد: يمكنك شراء " + SPACES[target].name + " مقابل " + money(SPACES[target].price) + ".");
         }
         if (rec.owner === p.index) {
           state.notice = "وصلت إلى سكة حديدك " + SPACES[target].name + ".";
@@ -1030,8 +1248,8 @@
         }
         const railOwner = state.players[rec.owner];
         const railRent = rentFor(SPACES[target], rec, railOwner, 0) * 2;
-        state.notice = "بطاقة الفرصة: أجرة مضاعفة " + U.money(railRent) + " إلى " + railOwner.name + ".";
-        apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة مضاعفة " + U.money(railRent) + " إلى <strong>" + U.escape(railOwner.name) + "</strong>.", "warn");
+        state.notice = "بطاقة الفرصة: أجرة مضاعفة " + money(railRent) + " إلى " + railOwner.name + ".";
+        apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة مضاعفة " + money(railRent) + " إلى <strong>" + U.escape(railOwner.name) + "</strong>.", "warn");
         charge(p, railRent, railOwner, "أجرة سكة مضاعفة");
         return "done";
       }
@@ -1044,7 +1262,7 @@
         const rec = state.props[target];
         if (!rec || rec.owner == null) {
           state.notice = "أقرب مرفق — " + SPACES[target].name + " متاح للشراء.";
-          return offerPurchase(p, target, "أقرب مرفق: يمكنك شراء " + SPACES[target].name + " مقابل " + U.money(SPACES[target].price) + ".");
+          return offerPurchase(p, target, "أقرب مرفق: يمكنك شراء " + SPACES[target].name + " مقابل " + money(SPACES[target].price) + ".");
         }
         if (rec.owner === p.index) {
           state.notice = "وصلت إلى مرفقك " + SPACES[target].name + ".";
@@ -1058,8 +1276,8 @@
         }
         const utilityOwner = state.players[rec.owner];
         const utilityRent = total * 10;
-        state.notice = "بطاقة الفرصة: رميت " + total + " — أجرة المرفق " + U.money(utilityRent) + ".";
-        apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة مرفق " + U.money(utilityRent) + " إلى <strong>" + U.escape(utilityOwner.name) + "</strong>.", "warn");
+        state.notice = "بطاقة الفرصة: رميت " + total + " — أجرة المرفق " + money(utilityRent) + ".";
+        apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> أجرة مرفق " + money(utilityRent) + " إلى <strong>" + U.escape(utilityOwner.name) + "</strong>.", "warn");
         charge(p, utilityRent, utilityOwner, "أجرة مرفق");
         return "done";
       }
@@ -1069,7 +1287,7 @@
         return moveTo(p, 5, true);
       case "dividend":
         addMoney(p, 50);
-        state.notice = "توزيعات أرباح: استلمت " + U.money(50) + ".";
+        state.notice = "توزيعات أرباح: استلمت " + money(50) + ".";
         return "done";
       case "jailFree":
         p.jailCards++;
@@ -1089,7 +1307,7 @@
         }
         const cost = houses * (isChance ? 25 : 40) + hotels * (isChance ? 100 : 115);
         if (cost > 0) {
-          state.notice = "إصلاحات: " + houses + " منزلًا و" + hotels + " فندقًا — " + U.money(cost) + ".";
+          state.notice = "إصلاحات: " + houses + " منزلًا و" + hotels + " فندقًا — " + money(cost) + ".";
           charge(p, cost, null, "إصلاحات");
         } else {
           state.notice = "لا تملك مباني — لا إصلاحات.";
@@ -1098,7 +1316,7 @@
       }
       case "poorTax":
       case "speeding":
-        state.notice = "غرامة " + U.money(15) + ".";
+        state.notice = "غرامة " + money(15) + ".";
         charge(p, 15, null, "غرامة");
         return "done";
       case "chairman":
@@ -1111,27 +1329,27 @@
         return "done";
       case "loan":
         addMoney(p, 150);
-        state.notice = "قرض البناء: استلمت " + U.money(150) + ".";
+        state.notice = "قرض البناء: استلمت " + money(150) + ".";
         return "done";
       case "bankError":
         addMoney(p, 200);
-        state.notice = "خطأ مصرفي لصالحك: " + U.money(200) + ".";
+        state.notice = "خطأ مصرفي لصالحك: " + money(200) + ".";
         return "done";
       case "doctor":
-        state.notice = "أتعاب الطبيب: " + U.money(50) + ".";
+        state.notice = "أتعاب الطبيب: " + money(50) + ".";
         charge(p, 50, null, "أتعاب الطبيب");
         return "done";
       case "stock":
         addMoney(p, 50);
-        state.notice = "بيع أسهم: " + U.money(50) + ".";
+        state.notice = "بيع أسهم: " + money(50) + ".";
         return "done";
       case "holiday":
         addMoney(p, 100);
-        state.notice = "صندوق العطلة: " + U.money(100) + ".";
+        state.notice = "صندوق العطلة: " + money(100) + ".";
         return "done";
       case "refund":
         addMoney(p, 20);
-        state.notice = "استرداد ضريبي: " + U.money(20) + ".";
+        state.notice = "استرداد ضريبي: " + money(20) + ".";
         return "done";
       case "birthday":
         for (const other of state.players) {
@@ -1140,27 +1358,27 @@
         return "done";
       case "insurance":
         addMoney(p, 100);
-        state.notice = "تأمين على الحياة: " + U.money(100) + ".";
+        state.notice = "تأمين على الحياة: " + money(100) + ".";
         return "done";
       case "hospital":
-        state.notice = "مصاريف المستشفى: " + U.money(100) + ".";
+        state.notice = "مصاريف المستشفى: " + money(100) + ".";
         charge(p, 100, null, "مصاريف المستشفى");
         return "done";
       case "school":
-        state.notice = "رسوم مدرسية: " + U.money(50) + ".";
+        state.notice = "رسوم مدرسية: " + money(50) + ".";
         charge(p, 50, null, "رسوم مدرسية");
         return "done";
       case "consult":
         addMoney(p, 25);
-        state.notice = "أتعاب استشارية: " + U.money(25) + ".";
+        state.notice = "أتعاب استشارية: " + money(25) + ".";
         return "done";
       case "beauty":
         addMoney(p, 10);
-        state.notice = "مسابقة جمال: " + U.money(10) + ".";
+        state.notice = "مسابقة جمال: " + money(10) + ".";
         return "done";
       case "secondPrize":
         addMoney(p, 10);
-        state.notice = "الجائزة الثانية: " + U.money(10) + ".";
+        state.notice = "الجائزة الثانية: " + money(10) + ".";
         return "done";
       case "opera":
         for (const other of state.players) {
@@ -1172,7 +1390,7 @@
         return "done";
       case "inherit":
         addMoney(p, 100);
-        state.notice = "ميراث: " + U.money(100) + ".";
+        state.notice = "ميراث: " + money(100) + ".";
         return "done";
       default:
         return "done";
@@ -1322,8 +1540,8 @@
     p.inJail = false;
     p.jailTurns = 0;
     state.phase = "roll";
-    state.notice = "دفعت " + U.money(jailFine()) + " وخرجت من السجن. يمكنك رمي النرد.";
-    apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> " + U.money(jailFine()) + " للخروج من السجن.");
+    state.notice = "دفعت " + money(jailFine()) + " وخرجت من السجن. يمكنك رمي النرد.";
+    apiRef.log("دفع <strong>" + U.escape(p.name) + "</strong> " + money(jailFine()) + " للخروج من السجن.");
     if (FX) FX.sound("coin");
     render();
   }
@@ -1389,13 +1607,13 @@
     state.pendingBuy = null;
     state.phase = "end";
     state.notice = "اشتريت " + space.name + ".";
-    apiRef.log("اشترى <strong>" + U.escape(p.name) + "</strong> " + U.escape(space.name) + " مقابل " + U.money(space.price) + ".", "good");
+    apiRef.log("اشترى <strong>" + U.escape(p.name) + "</strong> " + U.escape(space.name) + " مقابل " + money(space.price) + ".", "good");
     finishStep();
     if (FX) {
       FX.sound("coin");
       FX.after(() => {
         const row = rootRef && rootRef.querySelector(".mrow.active");
-        if (row) { FX.pop(row); FX.floatText(row, "−" + U.money(space.price), "warn"); }
+        if (row) { FX.pop(row); FX.floatText(row, "−" + money(space.price), "warn"); }
       }, 55);
     }
   }
@@ -1461,25 +1679,25 @@
       '<div class="mono-auction-hero" style="--group:' + color + '">' +
       '<span class="mono-auction-band"></span>' +
       '<div class="mono-auction-hero-copy"><span class="mono-kicker">مزاد علني · MONOPOLY</span>' +
-      "<h3>" + U.escape(space.name) + "</h3><p>" + U.escape(space.en || "Title Deed") + " · السعر الأصلي " + U.money(space.price || 0) + "</p></div>" +
+      "<h3>" + U.escape(space.name) + "</h3><p>" + U.escape(space.en || "Title Deed") + " · السعر الأصلي " + money(space.price || 0) + "</p></div>" +
       '<span class="mono-auction-hero-icon">' + heroIcon + "</span>" +
       "</div>" +
       '<div class="mono-auction-board">' +
-      '<div class="mono-auction-lead"><span>أعلى مزايدة</span><strong>' + (highest ? U.money(highest) : "—") + "</strong><small>" +
+      '<div class="mono-auction-lead"><span>أعلى مزايدة</span><strong>' + (highest ? money(highest) : "—") + "</strong><small>" +
       (leader ? "بقيادة " + U.escape(leader) : "لم تبدأ المزايدة بعد") + "</small></div>" +
-      '<div class="mono-auction-stats"><div><span>أقل مزايدة</span><strong>' + U.money(min) + "</strong></div>" +
-      "<div><span>رصيدك</span><strong>" + U.money(p.money) + "</strong></div>" +
+      '<div class="mono-auction-stats"><div><span>أقل مزايدة</span><strong>' + money(min) + "</strong></div>" +
+      "<div><span>رصيدك</span><strong>" + money(p.money) + "</strong></div>" +
       "<div><span>المتنافسون</span><strong>" + Math.max(1, Number(ctx.contenders) || 1) + "</strong></div></div>" +
       "</div>" +
       (history.length
         ? '<div class="mono-auction-history" aria-label="سجل المزايدات">' + history.slice(-6).map((entry, i, arr) =>
-            '<span class="mono-auction-bid' + (i === arr.length - 1 ? " is-latest" : "") + '"><b>' + U.escape(entry.name) + "</b><em>" + U.money(entry.amount) + "</em></span>"
+            '<span class="mono-auction-bid' + (i === arr.length - 1 ? " is-latest" : "") + '"><b>' + U.escape(entry.name) + "</b><em>" + money(entry.amount) + "</em></span>"
           ).join("") + "</div>"
-        : '<p class="mono-auction-prompt">بِدءًا من ' + U.money(min) + " — كل مزايدة ترفع السعر بعشرة دولارات على الأقل.</p>") +
-      '<label class="mono-field mono-auction-field"><span>مزايدتك يا ' + U.escape(p.name) + " <small>حتى " + U.money(p.money) + "</small></span>" +
+        : '<p class="mono-auction-prompt">بِدءًا من ' + money(min) + " — كل مزايدة ترفع السعر بمقدار M10 على الأقل.</p>") +
+      '<label class="mono-field mono-auction-field"><span>مزايدتك يا ' + U.escape(p.name) + " <small>حتى " + money(p.money) + "</small></span>" +
       '<input name="bid" type="number" min="' + min + '" max="' + p.money + '" step="10" value="' + min + '" inputmode="numeric" /></label>' +
       '<div class="mono-quick-bids">' +
-      quick.map((v) => '<button type="button" class="mini-chip" data-bid="' + v + '">' + (v === p.money ? "كل رصيدك · " : "") + U.money(v) + "</button>").join("") +
+      quick.map((v) => '<button type="button" class="mini-chip" data-bid="' + v + '">' + (v === p.money ? "كل رصيدك · " : "") + money(v) + "</button>").join("") +
       "</div>" +
       '<p class="mono-fine">أعلى مزايدة تفوز وتدفع للبنك. الانسحاب نهائي في هذا المزاد — لا يمكن التراجع.</p>';
     const input = body.querySelector('[name="bid"]');
@@ -1496,7 +1714,7 @@
           primary: true,
           onClick: ({ close }) => {
             const value = Math.floor(Number(input.value) || 0);
-            if (value < min) { BG.toast("أقل مزايدة مقبولة هي " + U.money(min) + ".", "warn"); return; }
+            if (value < min) { BG.toast("أقل مزايدة مقبولة هي " + money(min) + ".", "warn"); return; }
             if (value > p.money) { BG.toast("لا تملك هذا المبلغ.", "warn"); return; }
             close("bid:" + value);
           },
@@ -1521,7 +1739,7 @@
     let winner = null;
     let rounds = 0;
     state.phase = "auction";
-    state.notice = "مزاد على " + space.name + " — تبدأ المزايدة من 10$.";
+    state.notice = "مزاد على " + space.name + " — تبدأ المزايدة من M10.";
     render();
 
     while (!state.over && rounds++ < 20) {
@@ -1565,7 +1783,7 @@
           winner = p;
           any = true;
           history.push({ name: p.name, amount: bid });
-          state.notice = "أعلى مزايدة الآن " + U.money(highest) + " من " + p.name + " — المزاد مستمر.";
+          state.notice = "أعلى مزايدة الآن " + money(highest) + " من " + p.name + " — المزاد مستمر.";
           render();
         } else {
           out.add(p.index);
@@ -1577,8 +1795,8 @@
     if (winner && highest > 0) {
       winner.money -= highest;
       state.props[idx] = { owner: winner.index, houses: 0, mortgaged: false };
-      state.notice = "فاز " + winner.name + " بمزاد " + space.name + " مقابل " + U.money(highest) + ".";
-      apiRef.log("فاز <strong>" + U.escape(winner.name) + "</strong> بمزاد " + U.escape(space.name) + " مقابل " + U.money(highest) + ".", "good");
+      state.notice = "فاز " + winner.name + " بمزاد " + space.name + " مقابل " + money(highest) + ".";
+      apiRef.log("فاز <strong>" + U.escape(winner.name) + "</strong> بمزاد " + U.escape(space.name) + " مقابل " + money(highest) + ".", "good");
       if (FX) {
         FX.sound("coin");
         FX.after(() => FX.pop(rootRef && rootRef.querySelector(".mrow.active")), 45);
@@ -1675,7 +1893,7 @@
       return;
     }
     p.money += Math.floor(space.house / 2);
-    apiRef.log("باع <strong>" + U.escape(p.name) + "</strong> بناءً في " + U.escape(space.name) + " مقابل " + U.money(Math.floor(space.house / 2)) + ".");
+    apiRef.log("باع <strong>" + U.escape(p.name) + "</strong> بناءً في " + U.escape(space.name) + " مقابل " + money(Math.floor(space.house / 2)) + ".");
     if (FX) FX.sound("coin");
     render();
   }
@@ -1698,7 +1916,7 @@
     rec.mortgaged = true;
     const p = state.players[rec.owner];
     p.money += Math.floor(space.price / 2);
-    apiRef.log("رهن <strong>" + U.escape(p.name) + "</strong> " + U.escape(space.name) + " مقابل " + U.money(Math.floor(space.price / 2)) + ".");
+    apiRef.log("رهن <strong>" + U.escape(p.name) + "</strong> " + U.escape(space.name) + " مقابل " + money(Math.floor(space.price / 2)) + ".");
     if (FX) FX.sound("coin");
     render();
   }
@@ -1710,12 +1928,12 @@
     const cost = Math.ceil(space.price * 0.55);
     const p = state.players[rec.owner];
     if (p.money < cost) {
-      BG.toast("لا تملك " + U.money(cost) + " لفك الرهن.", "warn");
+      BG.toast("لا تملك " + money(cost) + " لفك الرهن.", "warn");
       return;
     }
     p.money -= cost;
     rec.mortgaged = false;
-    apiRef.log("فك <strong>" + U.escape(p.name) + "</strong> رهن " + U.escape(space.name) + " مقابل " + U.money(cost) + ".");
+    apiRef.log("فك <strong>" + U.escape(p.name) + "</strong> رهن " + U.escape(space.name) + " مقابل " + money(cost) + ".");
     if (FX) FX.sound("coin");
     render();
   }
@@ -1778,7 +1996,7 @@
       ' data-trade-pick="' + side + ":" + idx + '" draggable="' + (!blocked ? "true" : "false") + '" data-trade-drag="' + side + ":" + idx + '">' +
       '<span class="trade-asset-band" style="--group:' + color + '"></span>' +
       '<span class="trade-asset-name">' + U.escape(space.short || space.name) + "</span>" +
-      '<small>' + (blocked ? "بيع البناء أولًا" : rec.mortgaged ? "مرهون" : U.money(space.price || 0)) + "</small>" +
+      '<small>' + (blocked ? "بيع البناء أولًا" : rec.mortgaged ? "مرهون" : money(space.price || 0)) + "</small>" +
       (selected ? '<i class="trade-check">✓</i>' : "") +
       "</button>"
     );
@@ -1806,9 +2024,9 @@
       const cpuEval = AI.isCpu(target) ? cpuAcceptsTrade(target, offer) : null;
       return (
         '<div class="mono-trade-summary">' +
-        '<div><span>قيمة عرضك</span><strong>' + U.money(mineValue) + "</strong></div>" +
-        '<div><span>قيمة طلبك</span><strong>' + U.money(theirValue) + "</strong></div>" +
-        '<div class="' + (diff >= 0 ? "is-good" : "is-low") + '"><span>الفارق</span><strong>' + (diff >= 0 ? "+" : "") + U.money(diff) + "</strong></div>" +
+        '<div><span>قيمة عرضك</span><strong>' + money(mineValue) + "</strong></div>" +
+        '<div><span>قيمة طلبك</span><strong>' + money(theirValue) + "</strong></div>" +
+        '<div class="' + (diff >= 0 ? "is-good" : "is-low") + '"><span>الفارق</span><strong>' + (diff >= 0 ? "+" : "") + money(diff) + "</strong></div>" +
         (cpuEval == null ? "" : '<div class="mono-trade-prob"><span>موقف الكمبيوتر</span><strong class="' + (cpuEval ? "good" : "warn") + '">' + (cpuEval ? "يميل للقبول" : "يميل للرفض") + "</strong></div>") +
         "</div>"
       );
@@ -1822,7 +2040,7 @@
       const cardStock = Math.max(0, Number(owner.jailCards) || 0);
       return (
         '<section class="mono-trade-pane" data-trade-pane="' + side + '">' +
-        '<header><h3>' + (side === "give" ? "أنت تعرض" : "أنت تطلب من " + U.escape(target.name)) + "</h3><span>" + U.money(owner.money) + "</span></header>" +
+        '<header><h3>' + (side === "give" ? "أنت تعرض" : "أنت تطلب من " + U.escape(target.name)) + "</h3><span>" + money(owner.money) + "</span></header>" +
         '<div class="mono-trade-drop" data-trade-drop="' + side + '">' +
         (ids.length || cards
           ? ids.map((idx) => {
@@ -1851,13 +2069,13 @@
         "</div>" +
         '<div class="mono-trade-grid">' + pane("give") + pane("take") + "</div>" +
         '<div class="mono-trade-money">' +
-        '<label class="mono-field"><span>تدفع أنت <small>حد أقصى ' + U.money(p.money) + "</small></span>" +
+        '<label class="mono-field"><span>تدفع أنت <small>حد أقصى ' + money(p.money) + "</small></span>" +
         '<input name="pay" type="number" min="0" max="' + Math.floor(p.money) + '" step="10" value="' + offer.pay + '" /></label>' +
-        '<label class="mono-field"><span>يدفع لك <small>حد أقصى ' + U.money(target.money) + "</small></span>" +
+        '<label class="mono-field"><span>يدفع لك <small>حد أقصى ' + money(target.money) + "</small></span>" +
         '<input name="receive" type="number" min="0" max="' + Math.floor(target.money) + '" step="10" value="' + offer.receive + '" /></label>' +
         "</div>" +
         '<div class="mono-quick-bids mono-trade-quick">' +
-        [50, 100, 200, 500].map((v) => '<button type="button" class="mini-chip" data-trade-add="pay" data-amount="' + v + '">+ ' + U.money(v) + "</button>").join("") +
+        [50, 100, 200, 500].map((v) => '<button type="button" class="mini-chip" data-trade-add="pay" data-amount="' + v + '">+ ' + money(v) + "</button>").join("") +
         '<button type="button" class="mini-chip" data-trade-clear="money">تصفير المال</button>' +
         "</div>" +
         summaryHTML();
@@ -2005,11 +2223,11 @@
         "<p><strong>" + U.escape(p.name) + "</strong> يعرض:</p><ul>" +
         (giveNames.length ? giveNames.map((n) => "<li>" + U.escape(n) + "</li>").join("") : "<li>لا عقارات</li>") +
         (offer.giveCards ? "<li>بطاقة خروج من السجن ×" + offer.giveCards + "</li>" : "") +
-        (offer.pay ? "<li>" + U.money(offer.pay) + "</li>" : "") + "</ul>" +
+        (offer.pay ? "<li>" + money(offer.pay) + "</li>" : "") + "</ul>" +
         "<p>مقابل من <strong>" + U.escape(target.name) + "</strong>:</p><ul>" +
         (takeNames.length ? takeNames.map((n) => "<li>" + U.escape(n) + "</li>").join("") : "<li>لا عقارات</li>") +
         (offer.takeCards ? "<li>بطاقة خروج من السجن ×" + offer.takeCards + "</li>" : "") +
-        (offer.receive ? "<li>" + U.money(offer.receive) + "</li>" : "") + "</ul>" +
+        (offer.receive ? "<li>" + money(offer.receive) + "</li>" : "") + "</ul>" +
         "<p>هل تقبل يا " + U.escape(target.name) + "؟</p></div>";
       const net = apiRef && apiRef.net;
       let ok = false;
@@ -2078,14 +2296,14 @@
         '<div class="mono-deed-band"><span>' + (space.group ? groupLabel(space.group) : space.type === "rail" ? "سكك حديد" : "مرافق") + "</span></div>" +
         "<h2>" + U.escape(space.name) + "</h2>" +
         (space.en ? '<p class="mono-deed-en">' + U.escape(space.en) + "</p>" : "") +
-        '<div class="mono-deed-price">سعر الشراء <strong>' + U.money(space.price || 0) + "</strong></div>" +
+        '<div class="mono-deed-price">سعر الشراء <strong>' + money(space.price || 0) + "</strong></div>" +
         '<table class="mono-deed-rents"><tbody>' +
-        rents.map(([label, value, active]) => '<tr class="' + (active ? "is-active" : "") + '"><th scope="row">' + label + "</th><td>" + (typeof value === "number" ? U.money(value) : value) + "</td></tr>").join("") +
+        rents.map(([label, value, active]) => '<tr class="' + (active ? "is-active" : "") + '"><th scope="row">' + label + "</th><td>" + (typeof value === "number" ? money(value) : value) + "</td></tr>").join("") +
         "</tbody></table>" +
         '<div class="mono-deed-meta">' +
-        (space.house ? "<div><span>تكلفة المنزل / الفندق</span><strong>" + U.money(space.house) + "</strong></div>" : "") +
-        "<div><span>قيمة الرهن</span><strong>" + U.money(Math.floor((space.price || 0) / 2)) + "</strong></div>" +
-        "<div><span>فك الرهن</span><strong>" + U.money(Math.ceil((space.price || 0) * 0.55)) + "</strong></div>" +
+        (space.house ? "<div><span>تكلفة المنزل / الفندق</span><strong>" + money(space.house) + "</strong></div>" : "") +
+        "<div><span>قيمة الرهن</span><strong>" + money(Math.floor((space.price || 0) / 2)) + "</strong></div>" +
+        "<div><span>فك الرهن</span><strong>" + money(Math.ceil((space.price || 0) * 0.55)) + "</strong></div>" +
         (space.house ? "<div><span>كل مجموعة كاملة</span><strong>إيجار مضاعف</strong></div>" : "") +
         "</div>" +
         '<div class="mono-deed-owner">' +
@@ -2101,14 +2319,14 @@
         const sellable = rec.houses > 0;
         const mortgageable = rec.houses === 0 && !rec.mortgaged && (!space.group || !groupSpaces(space.group).some((g) => (state.props[g.idx]?.houses || 0) > 0));
         html += '<div class="mono-deed-actions">' +
-          (buildable ? '<button class="bg-btn primary" data-deed-act="build">' + houseArt(rec.houses === 4 ? "hotel" : "house") + " ابنِ " + (rec.houses === 4 ? "فندقًا" : "منزلًا") + " · " + U.money(space.house) + "</button>" : "") +
-          (sellable ? '<button class="bg-btn" data-deed-act="sell">' + houseArt("house") + " بِع بناءً · +" + U.money(Math.floor((space.house || 0) / 2)) + "</button>" : "") +
-          (mortgageable ? '<button class="bg-btn" data-deed-act="mortgage">رهن العقار · +' + U.money(Math.floor((space.price || 0) / 2)) + "</button>" : "") +
-          (rec.mortgaged ? '<button class="bg-btn primary" data-deed-act="unmortgage">فك الرهن · −' + U.money(Math.ceil((space.price || 0) * 0.55)) + "</button>" : "") +
+          (buildable ? '<button class="bg-btn primary" data-deed-act="build">' + houseArt(rec.houses === 4 ? "hotel" : "house") + " ابنِ " + (rec.houses === 4 ? "فندقًا" : "منزلًا") + " · " + money(space.house) + "</button>" : "") +
+          (sellable ? '<button class="bg-btn" data-deed-act="sell">' + houseArt("house") + " بِع بناءً · +" + money(Math.floor((space.house || 0) / 2)) + "</button>" : "") +
+          (mortgageable ? '<button class="bg-btn" data-deed-act="mortgage">رهن العقار · +' + money(Math.floor((space.price || 0) / 2)) + "</button>" : "") +
+          (rec.mortgaged ? '<button class="bg-btn primary" data-deed-act="unmortgage">فك الرهن · −' + money(Math.ceil((space.price || 0) * 0.55)) + "</button>" : "") +
           "</div>";
       }
       if (!owner && state.phase === "buy" && state.pendingBuy === idx && canActNow()) {
-        html += '<div class="mono-deed-actions"><button class="bg-btn primary" data-deed-act="buy">شراء الآن · ' + U.money(space.price || 0) + "</button></div>";
+        html += '<div class="mono-deed-actions"><button class="bg-btn primary" data-deed-act="buy">شراء الآن · ' + money(space.price || 0) + "</button></div>";
       }
     } else {
       html =
@@ -2188,7 +2406,7 @@
         cell.style.setProperty("--owner", "var(--p" + (owner.index % 6) + ")");
         cell.style.setProperty("--owner-color", owner.color || PLAYER_COLORS[owner.index % PLAYER_COLORS.length]);
       }
-      cell.title = space.name + (space.price ? " — " + U.money(space.price) : "") + (owner ? " — " + owner.name : "");
+      cell.title = space.name + (space.price ? " — " + money(space.price) : "") + (owner ? " — " + owner.name : "");
 
       if (space.group) {
         const band = document.createElement("span");
@@ -2225,7 +2443,7 @@
       if (space.price) {
         const price = document.createElement("span");
         price.className = "mprice";
-        price.textContent = U.money(space.price);
+        price.textContent = money(space.price);
         cell.appendChild(price);
       }
 
@@ -2270,6 +2488,9 @@
 
     const center = document.createElement("div");
     center.className = "mcenter";
+    const hour = new Date().getHours();
+    cityNight = hour >= 18 || hour < 7;
+    center.dataset.period = cityNight ? "night" : "day";
     const p = cur();
     const pot = Number(state.pot) || 0;
     const isRollPhase = state.phase === "roll" && p && !AI.isCpu(p) && canActNow();
@@ -2280,21 +2501,28 @@
     center.innerHTML =
       '<div class="mcity" aria-hidden="true">' + CITY_ART + "</div>" +
       '<div class="mcenter-brand"><span class="mcenter-star">★</span><div class="mlogo">MONOPOLY<span>نُبلاء المدينة</span></div><span class="mcenter-star">★</span></div>' +
-      (p ? '<div class="mturn">' + FX.diceWhoHTML(p, "mono-who-pill") + '<b>' + U.money(p.money) + '</b></div>' : "") +
+      (p ? '<div class="mturn">' + FX.diceWhoHTML(p, "mono-who-pill") + '<b>' + money(p.money) + '</b></div>' : "") +
+      '<div class="mdice-block">' +
       '<div class="mdice' + (isRollPhase ? " mdice-action" : "") + '"' + (isRollPhase ? ' data-act="roll" role="button" tabindex="0" aria-label="ارمِ النرد" title="ارمِ النرد"' : "") + ">" +
-      (state.dice ? dieMarkup(state.dice[0]) + dieMarkup(state.dice[1]) : '<span class="mdice-empty">' + (isRollPhase ? "اضغط لرمي النرد" : "بانتظار النرد") + "</span>") +
-      (state.dice ? '<span class="mdice-sum"><small>المجموع</small><b>' + diceSum + "</b></span>" : "") +
+      (state.dice ? dieMarkup(state.dice[0]) + dieMarkup(state.dice[1]) : dieMarkup(4) + dieMarkup(6)) +
+      (state.dice
+        ? '<span class="mdice-sum"><small>المجموع</small><b>' + diceSum + "</b></span>"
+        : '<span class="mdice-empty">' + (isRollPhase ? "ارمِ النرد" : "بانتظار النرد") + "</span>") +
+      "</div>" +
+      (isRollPhase
+        ? '<div class="mdice-hints" aria-hidden="true"><span><kbd>◎</kbd> Aim the Dice</span><span><kbd>●</kbd> Hold to Shake</span><span><kbd>↩</kbd> Back</span></div>'
+        : "") +
       "</div>" +
       '<div class="mcenter-divider"><span></span><i>◆</i><span></span></div>' +
       '<div class="mnotice">' + U.escape(state.notice || "") + "</div>" +
       (state.lastCard
-        ? '<div class="mcard"><span>' + U.escape(state.lastCard.deck) + "</span><strong>" + U.escape(state.lastCard.title) + "</strong><small>" + U.escape(state.lastCard.text) + "</small></div>"
+        ? '<div class="mcard is-drawn"><button type="button" class="mcard-close" data-act="dismissCard" aria-label="إخفاء البطاقة" title="إخفاء البطاقة">✕</button><span>' + U.escape(state.lastCard.deck) + "</span><strong>" + U.escape(state.lastCard.title) + "</strong><small>" + U.escape(state.lastCard.text) + "</small></div>"
         : '<div class="mcard empty"><span>مركز المدينة</span><strong>اشترِ، ابنِ، وازدهر</strong><small>كل مجموعة لونية كاملة تضاعف الأجرة وتفتح باب البناء.</small></div>') +
       '<div class="mcenter-foot"><span>بنك المدينة: ' + (state.bank ? state.bank.houses : 0) + " منزل · " + (state.bank ? state.bank.hotels : 0) + " فندق</span>" +
       (p ? "<span>مجموعاتك المكتملة: " + completeSets + " / 8</span>" : "") +
-      (state.config && state.config.freeParking ? "<span>الموقف: " + U.money(pot) + "</span>" : "") + "</div>";
+      (state.config && state.config.freeParking ? "<span>الموقف: " + money(pot) + "</span>" : "") + "</div>";
     center.addEventListener("click", (event) => {
-      if (event.target.closest("[data-act]")) return;
+      if (event.target.closest("[data-act]") || event.target.closest(".mcard")) return;
       event.stopPropagation();
       showPropertyDetails(20);
     });
@@ -2340,6 +2568,19 @@
    * تحجيم الرقعة مربّعًا ليلائم المساحة الفعلية فوق حوض الأوامر،
    * كي تبقى اللوحة والـHUD داخل 100vh بلا تمرير للصفحة.
    */
+  /** يثبّت قائمة العقار العائمة في الفراغ يسار الرقعة بلا تغطية أي مربع. */
+  function positionFloatMenu(wrap) {
+    const menu = wrap && wrap.querySelector(".mono-float-menu");
+    const board = wrap && wrap.querySelector(".mono-board");
+    const parent = menu && menu.offsetParent;
+    if (!menu || !board || !parent) return;
+    const gap = 12;
+    const boardRect = board.getBoundingClientRect();
+    const parentRect = parent.getBoundingClientRect();
+    const left = boardRect.left - parentRect.left - menu.offsetWidth - gap;
+    menu.style.left = Math.max(6, Math.round(left)) + "px";
+  }
+
   function fitMonopolyBoard(wrap) {
     if (!wrap || !state) return;
     const boardWrap = wrap.querySelector(".mono-board-wrap");
@@ -2373,6 +2614,7 @@
     const free = Math.max(0, bottom - top - hudH - size - 4);
     const offset = Math.round(free / 2);
     if (offset !== appliedOffset) boardWrap.style.marginTop = offset + "px";
+    positionFloatMenu(wrap);
   }
 
   function scheduleBoardFit(wrap) {
@@ -2414,6 +2656,7 @@
   function onViewportChange() {
     if (!rootRef || !state) return;
     clearUiTimers();
+    hideDeedHover();
     const wrap = rootRef.querySelector(".mono-layout");
     if (wrap) {
       fitMonopolyBoard(wrap);
@@ -2602,18 +2845,18 @@
       const can = p.money >= space.price;
       const color = space.group ? groupColor(space.group) : groupColor(space.type);
       const rentText = space.type === "prop"
-        ? U.money(space.rent[0]) + " أساسي"
-        : space.type === "rail" ? "25–200$ حسب السكك" : "4× أو 10× النرد";
+        ? money(space.rent[0]) + " أساسي"
+        : space.type === "rail" ? "M25–M200 حسب السكك" : "4× أو 10× النرد";
       return (
         '<div class="mono-action-card is-buy" style="--group:' + color + '">' +
         '<span class="mono-kicker">عقار متاح للشراء</span>' +
         "<h3>" + U.escape(space.name) + "</h3>" +
-        '<div class="mono-action-meta"><span>السعر <b>' + U.money(space.price) + "</b></span><span>الأجرة <b>" + rentText + "</b></span></div>" +
+        '<div class="mono-action-meta"><span>السعر <b>' + money(space.price) + "</b></span><span>الأجرة <b>" + rentText + "</b></span></div>" +
         '<div class="maction-row">' +
-        '<button class="bg-btn primary" data-act="buy" ' + (can ? "" : "disabled") + ">شراء · " + U.money(space.price) + "</button>" +
+        '<button class="bg-btn primary" data-act="buy" ' + (can ? "" : "disabled") + ">شراء · " + money(space.price) + "</button>" +
         '<button class="bg-btn" data-act="skipBuy">' + (state.config && state.config.auction ? "طرح في المزاد" : "تخطّي") + "</button>" +
         "</div>" +
-        (can ? "" : '<p class="mono-warn">تحتاج ' + U.money(space.price - p.money) + " إضافية — يمكنك الرهن من «عقاراتي».</p>") +
+        (can ? "" : '<p class="mono-warn">تحتاج ' + money(space.price - p.money) + " إضافية — يمكنك الرهن من «عقاراتي».</p>") +
         "</div>"
       );
     }
@@ -2633,7 +2876,7 @@
         "<h3>اختر طريقة الخروج</h3>" +
         '<div class="maction-row">' +
         '<button class="bg-btn primary" data-act="roll">ارمِ المزدوج</button>' +
-        '<button class="bg-btn" data-act="payJail" ' + (p.money < jailFine() ? "disabled" : "") + ">ادفع " + U.money(jailFine()) + "</button>" +
+        '<button class="bg-btn" data-act="payJail" ' + (p.money < jailFine() ? "disabled" : "") + ">ادفع " + money(jailFine()) + "</button>" +
         (p.jailCards > 0 ? '<button class="bg-btn" data-act="useJailCard">بطاقة خروج (' + p.jailCards + ")</button>" : "") +
         "</div></div>"
       );
@@ -2652,7 +2895,7 @@
       '<div class="mono-action-card is-end">' +
       '<span class="mono-kicker">انتهى إجراء الدور</span>' +
       "<p>" + U.escape(state.notice || "") + "</p>" +
-      (state.lastRent ? '<div class="mono-action-meta"><span>آخر أجرة <b>' + U.money(state.lastRent) + "</b></span></div>" : "") +
+      (state.lastRent ? '<div class="mono-action-meta"><span>آخر أجرة <b>' + money(state.lastRent) + "</b></span></div>" : "") +
       '<div class="maction-row"><button class="bg-btn primary" data-act="endTurn">إنهاء الدور</button></div></div>'
     );
   }
@@ -2666,7 +2909,7 @@
       '<div class="mono-bank-stock">' +
       "<span>" + houseArt("house") + " " + bank.houses + " منزلًا</span>" +
       "<span>" + houseArt("hotel") + " " + bank.hotels + " فندقًا</span>" +
-      "<span>النقد <b>" + U.money(p.money) + "</b></span></div>";
+      "<span>النقد <b>" + money(p.money) + "</b></span></div>";
     if (!list.length) {
       return stock + '<p class="mono-empty-note">لا تملك عقارات بعد — اشترِ أول عقار أو اطلبه في تبادل.</p>';
     }
@@ -2689,7 +2932,7 @@
             '<span class="mprop-band"></span>' +
             '<div class="mprop-main"><strong>' + U.escape(space.short || space.name) + "</strong><small>" +
             (rec.houses > 0 ? houseArt(rec.houses === 5 ? "hotel" : "house") : "") + houseLabel +
-            (rec.mortgaged ? " · مرهون" : "") + " · " + U.money(space.price || 0) + "</small></div>" +
+            (rec.mortgaged ? " · مرهون" : "") + " · " + money(space.price || 0) + "</small></div>" +
             '<div class="mprop-actions">' +
             (canB ? '<button class="mini-btn good" data-build="' + idx + '" title="بناء">ابنِ</button>' : "") +
             (canS ? '<button class="mini-btn warn" data-sell="' + idx + '" title="بيع بناء">بِع</button>' : "") +
@@ -2722,7 +2965,7 @@
             '<div class="mrow-main"><strong>' + U.escape(pl.name) + (isYou ? ' <em class="mono-you">أنت</em>' : "") + "</strong><small>" +
             (pl.bankrupt
               ? "مفلس"
-              : "<span class=\"mono-cash\">" + U.money(pl.money) + "</span> · " + owned.length + " عقار" +
+              : "<span class=\"mono-cash\">" + money(pl.money) + "</span> · " + owned.length + " عقار" +
                 (pl.inJail ? ' · <b class="mono-mini-badge">سجن</b>' : "") +
                 (pl.jailCards ? ' · <b class="mono-mini-badge is-card">بطاقة ×' + pl.jailCards + "</b>" : "")) +
             "</small>" +
@@ -2735,7 +2978,7 @@
                 }).join("") + "</div>"
               : "") +
             "</div>" +
-            '<div class="mrow-right"><span class="mrow-net">' + (pl.bankrupt ? "—" : U.money(netWorth(pl))) + '</span><small>صافي</small></div>' +
+            '<div class="mrow-right"><span class="mrow-net">' + (pl.bankrupt ? "—" : money(netWorth(pl))) + '</span><small>صافي</small></div>' +
             "</div>"
           );
         })
@@ -2750,7 +2993,7 @@
       "</div></section>" +
 
       (state.showManage
-        ? '<section class="mpanel manage-panel"><div class="mpanel-head"><h2>عقاراتك</h2><span>' + U.money(p ? p.money : 0) + '</span><button type="button" class="mono-panel-close" data-act="toggleManage" aria-label="إغلاق إدارة العقارات">×</button></div>' + propertyManagerHTML() + "</section>"
+        ? '<section class="mpanel manage-panel"><div class="mpanel-head"><h2>عقاراتك</h2><span>' + money(p ? p.money : 0) + '</span><button type="button" class="mono-panel-close" data-act="toggleManage" aria-label="إغلاق إدارة العقارات">×</button></div>' + propertyManagerHTML() + "</section>"
         : "") +
 
       '<section class="mpanel legend-panel"><div class="mpanel-head"><h2>المفتاح</h2><span>مونوبولي كلاسيك</span></div>' +
@@ -2759,10 +3002,279 @@
       '<span><i style="background:' + GROUP_COLORS.rail + '"></i>سكك حديد</span>' +
       '<span><i style="background:' + GROUP_COLORS.utility + '"></i>مرافق</span>' +
       "</div>" +
-      '<p class="muted-note">راتب الانطلاق ' + U.money(GO_SALARY) + " — ثلاث رميات مزدوجة ترسلك للسجن — المجموعة الكاملة تضاعف الإيجار وتفتح البناء." +
-      (state.config && state.config.freeParking ? " جائزة الموقف المجاني الحالية: " + U.money(state.pot || 0) + "." : "") +
+      '<p class="muted-note">راتب الانطلاق ' + money(GO_SALARY) + " — ثلاث رميات مزدوجة ترسلك للسجن — المجموعة الكاملة تضاعف الإيجار وتفتح البناء." +
+      (state.config && state.config.freeParking ? " جائزة الموقف المجاني الحالية: " + money(state.pot || 0) + "." : "") +
       "</p></section></aside>"
     );
+  }
+
+  /* ------------------------------ مكاتب اللاعبين ------------------------------ */
+
+  function banknoteFanHTML() {
+    return MONEY_BILLS.map((value, i) => {
+      const rot = ((i - (MONEY_BILLS.length - 1) / 2) * 4.2).toFixed(1);
+      return (
+        '<span class="mdesk-bill b' + value + '" style="--i:' + i + ";--rot:" + rot + 'deg" aria-hidden="true"><b>$' + value + "</b></span>"
+      );
+    }).join("");
+  }
+
+  function miniDeedHTML(item) {
+    const { idx, rec, space } = item;
+    const color = space.group ? groupColor(space.group) : groupColor(space.type);
+    const label = space.short || space.name;
+    const badge = rec.houses === 5 ? "★" : rec.houses > 0 ? String(rec.houses) : rec.mortgaged ? "R" : "";
+    return (
+      '<button type="button" class="mdesk-deed" data-prop="' + idx + '" style="--group:' + color + '" title="عرض عقد ' + U.escape(space.name) + '">' +
+      '<i class="mdesk-deed-band"></i>' +
+      "<span>" + U.escape(label) + "</span>" +
+      (badge ? "<b>" + badge + "</b>" : "") +
+      "</button>"
+    );
+  }
+
+  function deskCardHTML(pl) {
+    const local = localSeatIndex();
+    const isYou = local != null && local === pl.index;
+    const active = state.current === pl.index && !state.over;
+    const owned = ownedList(pl);
+    const art = tokenArt(pl.index);
+    const color = pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length];
+    const shown = owned.slice(0, 3);
+    const extra = owned.length - shown.length;
+    return (
+      '<article class="mono-desk p' + (pl.index % 6) + (active ? " is-active" : "") + (isYou ? " is-you" : "") + (pl.bankrupt ? " is-bankrupt" : "") + '" style="--p:' + color + '">' +
+      '<header class="mdesk-head">' +
+      '<span class="mdesk-avatar" title="' + U.escape(art.name) + '">' + art.svg + "<b>" + (pl.index + 1) + "</b></span>" +
+      '<div class="mdesk-id"><strong>' + U.escape(pl.name) + (isYou ? ' <em class="mono-you">أنت</em>' : "") + "</strong><small>" +
+      (pl.bankrupt ? "مفلس" : "صافي " + money(netWorth(pl))) + "</small></div>" +
+      (active ? '<span class="mdesk-turn">الدور</span>' : "") +
+      "</header>" +
+      '<div class="mdesk-cash"><span>نقد</span><b>' + money(pl.money) + "</b></div>" +
+      '<div class="mdesk-bills">' + banknoteFanHTML() + "</div>" +
+      '<div class="mdesk-deeds">' +
+      (shown.length ? shown.map(miniDeedHTML).join("") : '<span class="mdesk-nodeed">لا عقارات بعد</span>') +
+      (extra > 0 ? '<span class="mdesk-more">+' + extra + "</span>" : "") +
+      (pl.inJail ? '<span class="mdesk-flag">سجن</span>' : "") +
+      (pl.jailCards ? '<span class="mdesk-flag is-card">بطاقة ×' + pl.jailCards + "</span>" : "") +
+      "</div></article>"
+    );
+  }
+
+  function desksHTML() {
+    const players = state.players || [];
+    const split = Math.ceil(players.length / 2);
+    const rail = (list, side) =>
+      '<div class="mono-desk-rail is-' + side + '">' + list.map(deskCardHTML).join("") + "</div>";
+    return (
+      '<div class="mono-desks" aria-label="مكاتب اللاعبين">' +
+      rail(players.slice(0, split), "left") +
+      rail(players.slice(split), "right") +
+      "</div>"
+    );
+  }
+
+  /* ------------------------------ قائمة العقار العائمة ------------------------------ */
+
+  function mfIcon(kind) {
+    const icons = {
+      buy: '<path d="M4 6h2l2.2 9.2A2 2 0 0 0 10.2 17h7.9a2 2 0 0 0 1.9-1.4L22 8H7"/><circle cx="10.5" cy="20" r="1.2"/><circle cx="18.5" cy="20" r="1.2"/>',
+      gavel: '<path d="m5 19 7-7M13 5l6 6M9 9l4-4 6 6-4 4zM4 20h6"/>',
+      briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18M10 12v2h4v-2"/>',
+      grid: '<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/>',
+      eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>',
+    };
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[kind] || "") + "</svg>";
+  }
+
+  function floatMenuHTML() {
+    if (!state || state.over || state.phase !== "buy" || !controlsSeat(state.current)) return "";
+    const idx = state.pendingBuy;
+    const space = SPACES[idx];
+    if (!space || space.price == null) return "";
+    const rec = state.props[idx];
+    if (rec && rec.owner != null) return "";
+    const p = cur();
+    const can = !!p && p.money >= space.price;
+    const color = space.group ? groupColor(space.group) : groupColor(space.type);
+    return (
+      '<div class="mono-float-menu" role="toolbar" aria-label="إجراءات العقار" style="--group:' + color + '">' +
+      '<div class="mf-head"><span>PROPERTY</span><strong>' + U.escape(space.short || space.name) + "</strong><small>" + money(space.price) + "</small></div>" +
+      '<button type="button" class="mf-btn is-primary" data-act="buy" ' + (can ? "" : "disabled") + ">" + mfIcon("buy") + "<span>شراء</span><b>" + money(space.price) + "</b></button>" +
+      '<button type="button" class="mf-btn" data-act="skipBuy">' + mfIcon("gavel") + "<span>" + (state.config && state.config.auction ? "مزاد" : "تخطي") + "</span><b>›</b></button>" +
+      '<button type="button" class="mf-btn" data-act="toggleManage">' + mfIcon("briefcase") + "<span>عقاراتي</span><b>▤</b></button>" +
+      '<button type="button" class="mf-btn" data-act="overview">' + mfIcon("grid") + "<span>نظرة عامة</span><b>▦</b></button>" +
+      '<button type="button" class="mf-btn" data-act="explore">' + mfIcon("eye") + "<span>استكشف</span><kbd>R1</kbd></button>" +
+      "</div>"
+    );
+  }
+
+  /* ------------------------------ بطاقة الملكية العائمة ------------------------------ */
+
+  function deedPreviewHTML(idx) {
+    const space = SPACES[idx];
+    if (!space || space.price == null) return "";
+    const rec = state.props[idx] || { owner: null, houses: 0, mortgaged: false };
+    const owner = rec.owner != null ? state.players[rec.owner] : null;
+    const color = space.group ? groupColor(space.group) : groupColor(space.type);
+    const rents = [];
+    if (space.type === "prop") {
+      rents.push(["الإيجار الأساسي", space.rent[0], rec.houses === 0]);
+      for (let i = 1; i <= 4; i++) rents.push([i === 1 ? "منزل واحد" : i + " منازل", space.rent[i], rec.houses === i]);
+      rents.push(["فندق", space.rent[5], rec.houses === 5]);
+    } else if (space.type === "rail") {
+      [1, 2, 3, 4].forEach((n) => rents.push([n + " سكك", [0, 25, 50, 100, 200][n], owner && countType(owner, "rail") === n]));
+    } else {
+      rents.push(["مرفق واحد", "4 × النرد", owner && countType(owner, "utility") === 1]);
+      rents.push(["مرفقان", "10 × النرد", owner && countType(owner, "utility") >= 2]);
+    }
+    return (
+      '<article class="mono-deed mono-deed-hover" style="--deed-color:' + color + '">' +
+      '<div class="mono-deed-top"><span>TITLE DEED</span><span>' + (GROUP_EN[space.group] || (space.type === "rail" ? "RAILROAD" : "UTILITY")) + "</span></div>" +
+      '<div class="mono-deed-band"><span>' + (space.group ? groupLabel(space.group) : space.type === "rail" ? "سكك حديد" : "مرافق") + "</span></div>" +
+      "<h2>" + U.escape(space.short || space.name) + "</h2>" +
+      '<p class="mono-deed-en">' + U.escape(space.en || "") + "</p>" +
+      '<div class="mono-deed-price">سعر الشراء <strong>' + money(space.price || 0) + "</strong></div>" +
+      '<table class="mono-deed-rents"><tbody>' +
+      rents.map(([label, value, active]) => '<tr class="' + (active ? "is-active" : "") + '"><th scope="row">' + label + '</th><td>' + (typeof value === "number" ? money(value) : value) + "</td></tr>").join("") +
+      "</tbody></table>" +
+      '<div class="mono-deed-meta">' +
+      (space.house ? "<div><span>منزل / فندق</span><strong>" + money(space.house) + "</strong></div>" : "") +
+      "<div><span>قيمة الرهن</span><strong>" + money(Math.floor((space.price || 0) / 2)) + "</strong></div>" +
+      "<div><span>فك الرهن</span><strong>" + money(Math.ceil((space.price || 0) * 0.55)) + "</strong></div>" +
+      (space.house ? "<div><span>المجموعة كاملة</span><strong>إيجار مضاعف</strong></div>" : "") +
+      "</div>" +
+      '<div class="mono-deed-owner">' +
+      (owner
+        ? '<span class="mono-owner-dot p' + (owner.index % 6) + '"></span><span>المالك: <strong>' + U.escape(owner.name) + "</strong></span>"
+        : '<span class="mono-owner-dot bank"></span><span>المالك: <strong>البنك</strong></span>') +
+      (rec.mortgaged ? '<em class="mono-badge warn">مرهون</em>' : "") +
+      (rec.houses ? '<em class="mono-badge">' + (rec.houses === 5 ? "فندق" : rec.houses + " منازل") + "</em>" : "") +
+      "</div></article>"
+    );
+  }
+
+  function hideDeedHover() {
+    deedHoverIdx = -1;
+    if (!deedHoverEl) return;
+    deedHoverEl.classList.remove("is-open");
+    deedHoverEl.innerHTML = "";
+  }
+
+  function placeDeedHover(cell) {
+    if (!deedHoverEl) return;
+    const rect = cell.getBoundingClientRect();
+    const width = deedHoverEl.offsetWidth || 246;
+    const height = deedHoverEl.offsetHeight || 320;
+    let left = rect.right + 10;
+    if (left + width > window.innerWidth - 8) left = rect.left - width - 10;
+    if (left < 8) left = 8;
+    let top = rect.top + rect.height / 2 - height / 2;
+    top = Math.max(54, Math.min(top, window.innerHeight - height - 8));
+    deedHoverEl.style.left = Math.round(left) + "px";
+    deedHoverEl.style.top = Math.round(top) + "px";
+  }
+
+  function bindDeedHover(wrap) {
+    if (!wrap || typeof window.matchMedia !== "function") return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (!deedHoverEl) {
+      deedHoverEl = document.createElement("div");
+      deedHoverEl.className = "mono-deed-hover-layer";
+      deedHoverEl.setAttribute("aria-hidden", "true");
+      document.body.appendChild(deedHoverEl);
+    }
+    hideDeedHover();
+    const boardWrap = wrap.querySelector(".mono-board-wrap");
+    if (!boardWrap) return;
+    boardWrap.addEventListener("pointerover", (event) => {
+      const cell = event.target.closest(".mcell");
+      if (!cell || !boardWrap.contains(cell)) return;
+      const idx = Number(cell.dataset.space);
+      if (!Number.isInteger(idx) || idx === deedHoverIdx) return;
+      if (!SPACES[idx] || SPACES[idx].price == null) { hideDeedHover(); return; }
+      deedHoverIdx = idx;
+      deedHoverEl.innerHTML = deedPreviewHTML(idx);
+      deedHoverEl.classList.add("is-open");
+      placeDeedHover(cell);
+    });
+    boardWrap.addEventListener("pointerout", (event) => {
+      const cell = event.target.closest(".mcell");
+      if (!cell) return;
+      const next = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget.closest(".mcell") : null;
+      if (next && boardWrap.contains(next)) return;
+      hideDeedHover();
+    });
+    boardWrap.addEventListener("pointerleave", hideDeedHover);
+    if (keydownBound) document.removeEventListener("keydown", keydownBound);
+    keydownBound = (event) => {
+      if (event.key === "Escape") hideDeedHover();
+    };
+    document.addEventListener("keydown", keydownBound);
+  }
+
+  /* ------------------------------ نظرة عامة على الرقعة ------------------------------ */
+
+  function showBoardOverview() {
+    if (!state) return;
+    hideDeedHover();
+    const body = BG.el("div", { class: "mono-overview" });
+    const groups = Object.keys(GROUP_NAMES).map((group) => ({
+      group,
+      label: groupLabel(group),
+      color: GROUP_COLORS[group],
+      items: groupSpaces(group),
+    }));
+    groups.push({
+      group: "rail",
+      label: "السكك الحديدية",
+      color: GROUP_COLORS.rail,
+      items: SPACES.map((space, idx) => ({ space, idx })).filter(({ space }) => space.type === "rail"),
+    });
+    groups.push({
+      group: "utility",
+      label: "المرافق",
+      color: GROUP_COLORS.utility,
+      items: SPACES.map((space, idx) => ({ space, idx })).filter(({ space }) => space.type === "utility"),
+    });
+    body.innerHTML =
+      '<p class="mono-overview-hint">خريطة سريعة لكل ما تملكه أنت وخصومك. اضغط أي عقار لعرض عقده الكامل.</p>' +
+      '<div class="mono-overview-grid">' +
+      groups.map(({ group, label, color, items }) => {
+        const complete = state.players.some((pl) => !pl.bankrupt && ownsGroup(pl, group));
+        return (
+          '<section class="mov-group" style="--group:' + color + '">' +
+          '<header><i></i><strong>' + label + "</strong>" + (complete ? "<em>مجموعة مكتملة</em>" : "") + "</header>" +
+          '<div class="mov-items">' +
+          items.map(({ idx, space }) => {
+            const rec = state.props[idx] || { owner: null, houses: 0, mortgaged: false };
+            const owner = rec.owner != null ? state.players[rec.owner] : null;
+            return (
+              '<button type="button" class="mov-item" data-prop="' + idx + '" style="--owner:' + (owner ? owner.color || PLAYER_COLORS[owner.index % PLAYER_COLORS.length] : "transparent") + '">' +
+              '<span class="mov-name">' + U.escape(space.short || space.name) + "</span>" +
+              '<span class="mov-owner">' + (owner ? U.escape(owner.name) : "البنك") + "</span>" +
+              '<span class="mov-house">' + (rec.mortgaged ? "رهن" : rec.houses === 5 ? "فندق" : rec.houses ? rec.houses + "●" : "") + "</span>" +
+              "</button>"
+            );
+          }).join("") +
+          "</div></section>"
+        );
+      }).join("") +
+      "</div>";
+    body.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-prop]");
+      if (!item) return;
+      const idx = Number(item.dataset.prop);
+      BG.closeDialogs();
+      setTimeout(() => {
+        if (state && !state.over) showPropertyDetails(idx);
+      }, 40);
+    });
+    BG.openDialog({
+      title: "نظرة عامة على المدينة",
+      body,
+      actions: [{ label: "إغلاق", value: "close" }],
+    });
   }
 
   /* ------------------------------ الكمبيوتر ------------------------------ */
@@ -2990,10 +3502,10 @@
         const isYou = local != null && local === pl.index;
         return (
           '<span class="mmh-chip p' + (pl.index % 6) + (active ? " active" : "") + (pl.bankrupt ? " bankrupt" : "") + '" style="--p:' + (pl.color || PLAYER_COLORS[pl.index % PLAYER_COLORS.length]) + '" title="' +
-            U.escape(pl.name + " · نقد " + U.money(pl.money) + " · " + owned.length + " عقار · " + sets + " مجموعة") + '">' +
+            U.escape(pl.name + " · نقد " + money(pl.money) + " · " + owned.length + " عقار · " + sets + " مجموعة") + '">' +
           '<span class="mmh-token">' + art.svg + "</span>" +
           '<span class="mmh-copy"><b>' + U.escape(pl.name) + (isYou ? ' <em class="mono-you">أنت</em>' : "") + "</b><small>" +
-          (pl.bankrupt ? "مفلس" : "<span class=\"mmh-cash\">" + U.money(pl.money) + '</span><i>·</i><span class="mmh-owned">' + owned.length + ' عقار</span><span class="mmh-sets"><i>·</i>' + sets + " مجموعة</span>" +
+          (pl.bankrupt ? "مفلس" : "<span class=\"mmh-cash\">" + money(pl.money) + '</span><i>·</i><span class="mmh-owned">' + owned.length + ' عقار</span><span class="mmh-sets"><i>·</i>' + sets + " مجموعة</span>" +
             (pl.inJail ? '<b class="mono-mini-badge">سجن</b>' : "") +
             (pl.jailCards ? '<b class="mono-mini-badge is-card">🎫' + pl.jailCards + "</b>" : "")) +
           "</small></span>" +
@@ -3004,6 +3516,9 @@
       .join("");
     boardWrap.appendChild(mobileHud);
     boardWrap.appendChild(drawBoard());
+    boardWrap.insertAdjacentHTML("beforeend", desksHTML());
+    const floating = floatMenuHTML();
+    if (floating) boardWrap.insertAdjacentHTML("beforeend", floating);
     wrap.appendChild(boardWrap);
 
     boardWrap.addEventListener("click", (e) => {
@@ -3011,6 +3526,7 @@
       if (!cell) return;
       const idx = Number(cell.dataset.space);
       if (Number.isNaN(idx)) return;
+      hideDeedHover();
       e.stopPropagation();
       e.preventDefault();
       showPropertyDetails(idx);
@@ -3027,14 +3543,23 @@
     scheduleBoardFit(wrap);
     watchBoardFit(wrap);
     animateBoardTokens(wrap);
+    bindDeedHover(wrap);
 
     if (apiRef && !state.over) apiRef.setStatus("دور " + AI.statusName(cur()), "live");
 
     wrap.querySelectorAll("[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!state || state.over) return;
+        hideDeedHover();
         const act = btn.dataset.act;
         if (act === "toggleManage") { state.showManage = !state.showManage; render(); return; }
+        if (act === "dismissCard") { state.lastCard = null; render(); return; }
+        if (act === "overview") { showBoardOverview(); return; }
+        if (act === "explore") {
+          const idx = state.phase === "buy" && state.pendingBuy != null ? state.pendingBuy : (cur() ? cur().pos : null);
+          if (idx != null) showPropertyDetails(idx);
+          return;
+        }
         if (!canActNow()) return;
         if (act === "roll") onRoll();
         else if (act === "endTurn") endTurn();
@@ -3045,6 +3570,21 @@
         else if (act === "trade") openTrade();
       });
     });
+
+    /* النرد: اضغط مطولًا لتهتز الكؤوس، ثم أفلت للرمي. */
+    const dicePad = wrap.querySelector(".mdice-action");
+    if (dicePad) {
+      const stopShake = () => dicePad.classList.remove("is-shaking");
+      dicePad.addEventListener("pointerdown", () => dicePad.classList.add("is-shaking"));
+      dicePad.addEventListener("pointerup", stopShake);
+      dicePad.addEventListener("pointercancel", stopShake);
+      dicePad.addEventListener("pointerleave", stopShake);
+      dicePad.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        if (canActNow()) onRoll();
+      });
+    }
     wrap.querySelectorAll("[data-prop]").forEach((chip) => {
       chip.addEventListener("click", (event) => {
         event.stopPropagation();

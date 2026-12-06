@@ -735,11 +735,24 @@ body.game-mode:has(.mono-layout) .mcenter::after {
   border-radius: clamp(4px, calc(var(--mono-board-size, 700px) * 0.008), 9px);
 }
 
+/* ستارة خفيفة فوق المدينة تُبقي الشعار والنرد والنص واضحة */
+body.game-mode:has(.mono-layout) .mcenter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background:
+    radial-gradient(58% 44% at 50% 42%, rgba(3, 20, 14, 0.04) 0%, rgba(3, 20, 14, 0.5) 100%),
+    linear-gradient(180deg, rgba(5, 28, 20, 0.58) 0%, rgba(5, 28, 20, 0.06) 36%, rgba(3, 16, 11, 0.46) 100%);
+  pointer-events: none;
+}
+
 .mcity {
   position: absolute;
-  inset: auto 0 -2% 0;
+  inset: auto 0 0 0;
   z-index: 0;
-  height: 56%;
+  height: 74%;
   opacity: 0.52;
   pointer-events: none;
 }
@@ -908,17 +921,24 @@ body.game-mode:has(.mono-layout) .mcenter-divider span {
 body.game-mode:has(.mono-layout) .mnotice {
   max-width: 48ch;
   min-height: 0;
-  padding: 0.3em 0.8em;
-  border-color: rgba(240, 208, 132, 0.18);
+  padding: 0.34em 0.85em;
+  border: 1px solid rgba(240, 208, 132, 0.26);
   border-radius: 8px;
-  background: rgba(2, 12, 8, 0.36);
-  color: #f6ecd6;
+  background:
+    linear-gradient(180deg, rgba(4, 20, 14, 0.82), rgba(2, 11, 7, 0.9));
+  color: #fff6e2;
   font-size: clamp(7px, calc(var(--mono-board-size, 700px) * 0.015), 12px);
   line-height: 1.45;
-  box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.05);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    0 6px 14px -8px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 245, 210, 0.1);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 body.game-mode:has(.mono-layout) .mcard {
+  position: relative;
   width: min(340px, 94%);
   gap: 0.14em;
   padding: 0.46em 0.8em;
@@ -948,10 +968,47 @@ body.game-mode:has(.mono-layout) .mcard small {
   font-size: clamp(6.4px, calc(var(--mono-board-size, 700px) * 0.013), 10px);
 }
 
+body.game-mode:has(.mono-layout) .mcard.is-drawn {
+  padding-inline-end: 1.6em;
+  border-color: rgba(121, 88, 34, 0.58);
+}
+
+body.game-mode:has(.mono-layout) .mcard-close {
+  position: absolute;
+  top: 0.36em;
+  inset-inline-end: 0.42em;
+  display: grid;
+  place-items: center;
+  width: clamp(12px, calc(var(--mono-board-size, 700px) * 0.024), 18px);
+  height: clamp(12px, calc(var(--mono-board-size, 700px) * 0.024), 18px);
+  padding: 0;
+  border: 1px solid rgba(121, 88, 34, 0.38);
+  border-radius: 50%;
+  background: rgba(255, 252, 240, 0.82);
+  color: #6b5327;
+  font-size: clamp(6px, calc(var(--mono-board-size, 700px) * 0.011), 9px);
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.game-mode:has(.mono-layout) .mcard-close:hover {
+  background: #fff9e9;
+  color: #3b2c15;
+}
+
 body.game-mode:has(.mono-layout) .mcard.empty {
-  border-color: rgba(240, 208, 132, 0.16);
-  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(240, 208, 132, 0.2);
+  background:
+    linear-gradient(180deg, rgba(4, 20, 14, 0.78), rgba(2, 11, 7, 0.86));
   color: rgba(246, 236, 214, 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+/* بطاقة الترحيب زخرفة فقط؛ نُخفيها حين تضيق المساحة */
+.mono-board[data-scale="sm"] .mcard.empty,
+.mono-board[data-scale="md"] .mcard.empty {
+  display: none;
 }
 
 body.game-mode:has(.mono-layout) .mcard.empty span,
@@ -1772,5 +1829,1049 @@ body.game-mode:has(.mono-layout) .mono-deed::before,
 
   body.game-mode:has(.mono-layout) .mcell {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   9) NEW MONOPOLY TABLE SCENE — مكاتب اللاعبين، القائمة العائمة، والمدينة
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   9.1) شرفة ليلية وطاولة خشبية دافئة
+   -------------------------------------------------------------------------- */
+
+body.game-mode:has(.mono-layout) .game-mount {
+  background:
+    radial-gradient(52% 26% at 50% -4%, rgba(255, 195, 106, 0.2), transparent 70%),
+    radial-gradient(8% 5% at 11% 8%, rgba(255, 214, 142, 0.34), transparent 100%),
+    radial-gradient(6% 4% at 31% 5%, rgba(255, 196, 108, 0.26), transparent 100%),
+    radial-gradient(7% 5% at 53% 7%, rgba(255, 211, 130, 0.3), transparent 100%),
+    radial-gradient(6% 4% at 74% 5%, rgba(255, 197, 106, 0.24), transparent 100%),
+    radial-gradient(8% 5% at 92% 9%, rgba(255, 219, 150, 0.3), transparent 100%),
+    radial-gradient(95% 55% at 50% 116%, rgba(132, 80, 34, 0.55), transparent 72%),
+    repeating-linear-gradient(91deg, rgba(255, 242, 210, 0.018) 0 2px, transparent 2px 12px),
+    linear-gradient(178deg, #061b22 0%, #0a2824 34%, #211509 63%, #0a0502 100%);
+}
+
+/* سلسلة أنوار دافئة معلّقة فوق الطاولة */
+body.game-mode:has(.mono-layout) .mono-layout::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: 96px;
+  background:
+    radial-gradient(3.2px 3.2px at 7% 44%, rgba(255, 218, 146, 0.95), transparent 65%),
+    radial-gradient(2.6px 2.6px at 22% 30%, rgba(255, 197, 104, 0.82), transparent 65%),
+    radial-gradient(3.4px 3.4px at 38% 48%, rgba(255, 224, 158, 0.9), transparent 65%),
+    radial-gradient(2.4px 2.4px at 55% 34%, rgba(255, 199, 108, 0.8), transparent 65%),
+    radial-gradient(3.2px 3.2px at 71% 46%, rgba(255, 220, 150, 0.92), transparent 65%),
+    radial-gradient(2.6px 2.6px at 86% 32%, rgba(255, 201, 111, 0.84), transparent 65%),
+    radial-gradient(3.6px 3.6px at 95% 48%, rgba(255, 226, 162, 0.8), transparent 65%),
+    linear-gradient(180deg, rgba(255, 202, 104, 0.05), transparent 72%);
+  filter: drop-shadow(0 0 7px rgba(255, 190, 92, 0.5));
+  pointer-events: none;
+}
+
+/* كشاف مسرحي خفيف فوق الرقعة */
+body.game-mode:has(.mono-layout) .mono-layout::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(46% 40% at 50% 44%, rgba(255, 230, 176, 0.08), transparent 72%),
+    radial-gradient(90% 52% at 50% 104%, rgba(0, 0, 0, 0.55), transparent 70%);
+  pointer-events: none;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* سطح الطاولة المستدير تحت الرقعة */
+body.game-mode:has(.mono-layout) .mono-board-wrap::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 20px);
+  z-index: 0;
+  width: calc(var(--mono-board-size, 520px) * 1.17);
+  height: calc(var(--mono-board-size, 520px) * 1.17);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  background:
+    radial-gradient(55% 44% at 36% 24%, rgba(255, 226, 171, 0.24), transparent 62%),
+    repeating-radial-gradient(ellipse at 48% 52%, rgba(86, 48, 18, 0.26) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(87deg, rgba(255, 222, 166, 0.045) 0 2px, transparent 2px 17px),
+    linear-gradient(155deg, #8a5a2c 0%, #6b3f1b 44%, #4a290f 76%, #2c1708 100%);
+  box-shadow:
+    0 48px 80px -30px rgba(0, 0, 0, 0.95),
+    inset 0 0 0 3px rgba(255, 213, 139, 0.16),
+    inset 0 0 70px rgba(0, 0, 0, 0.46);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-wrap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 30px);
+  z-index: 0;
+  width: calc(var(--mono-board-size, 520px) * 1.05);
+  height: calc(var(--mono-board-size, 520px) * 1.05);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 0 0 1px rgba(255, 218, 148, 0.14),
+    inset 0 0 36px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+}
+
+body.game-mode:has(.mono-layout) .mono-hud,
+body.game-mode:has(.mono-layout) .mono-board {
+  position: relative;
+  z-index: 2;
+}
+
+/* --------------------------------------------------------------------------
+   9.2) مكاتب اللاعبين: أفاتار، نقد، أوراق نقدية مروحية، وعقود مقلوبة
+   -------------------------------------------------------------------------- */
+
+.mono-desks {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 clamp(6px, 1.4vw, 22px);
+  pointer-events: none;
+}
+
+.mono-desk-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: clamp(168px, 15vw, 208px);
+}
+
+.mono-desk-rail.is-right {
+  align-items: flex-end;
+  transition:
+    opacity 0.24s ease,
+    filter 0.24s ease,
+    transform 0.24s ease;
+}
+
+/* القائمة العائمة تجلس على حافة الطاولة اليسرى؛ نخفت المكتب الذي تحته. */
+.mono-board-wrap:has(.mono-float-menu) .mono-desk-rail.is-right {
+  opacity: 0;
+  filter: blur(3px);
+  transform: translateX(-18px);
+  pointer-events: none;
+}
+
+.mono-desk {
+  position: relative;
+  width: 100%;
+  padding: 8px 9px 9px;
+  overflow: hidden;
+  border: 1px solid rgba(238, 204, 126, 0.24);
+  border-radius: 15px;
+  background:
+    radial-gradient(120% 90% at 20% -20%, color-mix(in srgb, var(--p, #d8b25a) 22%, transparent), transparent 62%),
+    linear-gradient(164deg, rgba(42, 31, 18, 0.93), rgba(10, 14, 11, 0.95) 62%, rgba(4, 8, 6, 0.97));
+  box-shadow:
+    0 18px 34px -20px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(255, 236, 189, 0.08);
+  pointer-events: auto;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.mono-desk::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--p, #d8b25a), transparent);
+  opacity: 0.8;
+}
+
+.mono-desk.is-active {
+  border-color: color-mix(in srgb, var(--p, #d8b25a) 72%, #fff 10%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--p, #d8b25a) 45%, transparent),
+    0 22px 42px -22px rgba(0, 0, 0, 0.98),
+    0 0 24px -8px color-mix(in srgb, var(--p, #d8b25a) 55%, transparent),
+    inset 0 1px 0 rgba(255, 240, 198, 0.12);
+  transform: translateY(-2px);
+}
+
+.mono-desk.is-you {
+  background:
+    radial-gradient(120% 90% at 20% -20%, color-mix(in srgb, var(--p, #d8b25a) 32%, transparent), transparent 62%),
+    linear-gradient(164deg, rgba(58, 44, 23, 0.95), rgba(12, 18, 13, 0.96) 64%, rgba(4, 8, 6, 0.98));
+}
+
+.mono-desk.is-bankrupt {
+  opacity: 0.44;
+  filter: grayscale(0.9);
+}
+
+.mdesk-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mdesk-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--p, #d8b25a) 64%, #fff 12%);
+  border-radius: 50%;
+  background:
+    radial-gradient(80% 80% at 34% 22%, rgba(255, 255, 255, 0.24), transparent 58%),
+    linear-gradient(160deg, rgba(30, 44, 37, 0.95), rgba(4, 10, 7, 0.98));
+  box-shadow:
+    0 0 14px -4px color-mix(in srgb, var(--p, #d8b25a) 66%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f6ebd2;
+}
+
+.mdesk-avatar svg {
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+}
+
+.mdesk-avatar b {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #090d0a;
+  border-radius: 50%;
+  background: var(--p, #d8b25a);
+  color: #17120a;
+  font-size: 7px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mdesk-id {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mdesk-id strong {
+  display: block;
+  overflow: hidden;
+  color: #f8efdb;
+  font-size: 0.69rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mdesk-id small {
+  display: block;
+  overflow: hidden;
+  color: rgba(246, 236, 214, 0.58);
+  font-size: 0.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mdesk-turn {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--p, #d8b25a) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--p, #d8b25a) 18%, rgba(0, 0, 0, 0.3));
+  color: color-mix(in srgb, var(--p, #d8b25a) 70%, #fff 30%);
+  font-size: 0.46rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  animation: mono-desk-live 2.4s ease-in-out infinite;
+}
+
+@keyframes mono-desk-live {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--p, #d8b25a) 0%, transparent); }
+  50% { box-shadow: 0 0 12px -2px color-mix(in srgb, var(--p, #d8b25a) 55%, transparent); }
+}
+
+.mdesk-cash {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(246, 230, 193, 0.14);
+}
+
+.mdesk-cash span {
+  color: rgba(246, 236, 214, 0.42);
+  font-size: 0.45rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.mdesk-cash b {
+  color: #f3d487;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  direction: ltr;
+  text-shadow: 0 0 12px rgba(243, 212, 135, 0.26);
+}
+
+/* أوراق البنكنوت المروحية */
+.mdesk-bills {
+  position: relative;
+  height: 43px;
+  margin: 1px 0 0;
+}
+
+.mdesk-bill {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 30px;
+  border: 1px solid rgba(83, 62, 32, 0.5);
+  border-radius: 3px;
+  transform-origin: 50% 100%;
+  transform: translateX(calc(-50% + (var(--i) - 3) * 7.5px)) rotate(var(--rot));
+  box-shadow:
+    0 3px 6px -1px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+  color: #2f3a29;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  direction: ltr;
+}
+
+.mdesk-bill::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.24;
+}
+
+.mdesk-bill b {
+  position: relative;
+  z-index: 1;
+  padding: 1px 3px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.4);
+  line-height: 1;
+}
+
+.mdesk-bill.b1 { background: linear-gradient(150deg, #edf3dc, #bdd2a6); color: #33502b; }
+.mdesk-bill.b5 { background: linear-gradient(150deg, #fbebd5, #e2bd8f); color: #6b4220; }
+.mdesk-bill.b10 { background: linear-gradient(150deg, #e0f0f7, #a9cfe0); color: #1e4b61; }
+.mdesk-bill.b20 { background: linear-gradient(150deg, #f3e2f2, #d3aecf); color: #5d2b56; }
+.mdesk-bill.b50 { background: linear-gradient(150deg, #f8f0cd, #e1c77e); color: #5c4713; }
+.mdesk-bill.b100 { background: linear-gradient(150deg, #dff1e2, #a7d2b2); color: #1d5133; }
+.mdesk-bill.b500 { background: linear-gradient(150deg, #f4e1e1, #d6a8a6); color: #63241f; }
+
+/* عقود الملكية الصغيرة المكشوفة على المكتب */
+.mdesk-deeds {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 47px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.mdesk-deed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 37px;
+  height: 46px;
+  padding: 3px 2px 2px;
+  overflow: hidden;
+  border: 1px solid #b9a47b;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.65), transparent 42%),
+    linear-gradient(160deg, #fdf6e3, #e9dab9);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  color: #332719;
+  font: inherit;
+  cursor: pointer;
+  transform: rotate(-1.6deg);
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.mdesk-deed:nth-child(even) {
+  transform: translateY(2px) rotate(1.8deg);
+}
+
+.mdesk-deed:hover {
+  z-index: 2;
+  transform: translateY(-4px) rotate(0deg) scale(1.06);
+  box-shadow:
+    0 8px 12px -4px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 214, 126, 0.7);
+}
+
+.mdesk-deed-band {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 5px;
+  margin-bottom: 2px;
+  border-radius: 1px;
+  background: var(--group, #7b8a86);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+}
+
+.mdesk-deed span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 5.3px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.mdesk-deed b {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  color: #74451c;
+  font-size: 5.5px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mdesk-nodeed {
+  align-self: center;
+  color: rgba(246, 236, 214, 0.34);
+  font-size: 0.5rem;
+}
+
+.mdesk-more {
+  align-self: center;
+  color: rgba(243, 212, 135, 0.7);
+  font-size: 0.55rem;
+  font-weight: 900;
+}
+
+.mdesk-flag {
+  align-self: center;
+  padding: 1px 4px;
+  border: 1px solid rgba(208, 116, 93, 0.42);
+  border-radius: 999px;
+  background: rgba(143, 49, 37, 0.24);
+  color: #f0b4a4;
+  font-size: 0.44rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mdesk-flag.is-card {
+  border-color: rgba(120, 205, 146, 0.42);
+  background: rgba(43, 122, 72, 0.24);
+  color: #b3ebc4;
+}
+
+/* --------------------------------------------------------------------------
+   9.3) قائمة العقار العائمة (Buy / Auction / Inventory / Board / Explore)
+   -------------------------------------------------------------------------- */
+
+.mono-float-menu {
+  position: absolute;
+  z-index: 78;
+  top: calc(50% + 16px);
+  left: max(6px, calc((100% - var(--mono-board-size, 600px)) / 2 - 184px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 172px;
+  padding: 8px;
+  border: 1px solid rgba(239, 205, 126, 0.36);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 100% at 20% -20%, color-mix(in srgb, var(--group, #d8b25a) 26%, transparent), transparent 62%),
+    linear-gradient(168deg, rgba(31, 44, 36, 0.94), rgba(6, 11, 8, 0.97) 66%, rgba(3, 6, 4, 0.98));
+  box-shadow:
+    0 32px 64px -26px rgba(0, 0, 0, 0.98),
+    0 0 0 1px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 241, 198, 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transform: translateY(-50%);
+  animation: mono-menu-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.mono-float-menu::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(255, 240, 196, 0.08);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+@keyframes mono-menu-in {
+  from { opacity: 0; transform: translateY(-50%) translateX(-18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+}
+
+.mf-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 6px 6px;
+  border-bottom: 1px solid rgba(255, 240, 196, 0.1);
+}
+
+.mf-head span {
+  color: rgba(246, 236, 214, 0.4);
+  font-size: 0.42rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+}
+
+.mf-head strong {
+  overflow: hidden;
+  color: #f9f0dc;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mf-head small {
+  color: #f1ce7d;
+  font-size: 0.6rem;
+  font-weight: 900;
+  direction: ltr;
+}
+
+.mf-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #f1e8d5;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.mf-btn svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: rgba(244, 213, 139, 0.8);
+}
+
+.mf-btn span {
+  flex: 1 1 auto;
+}
+
+.mf-btn b {
+  color: rgba(246, 236, 214, 0.4);
+  font-size: 0.55rem;
+  font-weight: 900;
+  direction: ltr;
+}
+
+.mf-btn kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(246, 236, 214, 0.24);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.32);
+  color: rgba(246, 236, 214, 0.76);
+  font: inherit;
+  font-size: 0.5rem;
+  font-weight: 900;
+}
+
+.mf-btn:hover:not([disabled]) {
+  border-color: rgba(241, 206, 125, 0.26);
+  background: rgba(255, 255, 255, 0.075);
+  transform: translateX(1px);
+}
+
+.mf-btn.is-primary {
+  border-color: rgba(250, 228, 168, 0.55);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36), transparent 44%),
+    linear-gradient(180deg, #ebcd86, #bf9445);
+  color: #251a0a;
+  font-weight: 900;
+  box-shadow:
+    0 8px 16px -8px rgba(243, 202, 106, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.mf-btn.is-primary svg,
+.mf-btn.is-primary b {
+  color: #3b2a10;
+}
+
+.mf-btn[disabled] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   9.4) بطاقة الملكية العائمة عند المرور على مربع
+   -------------------------------------------------------------------------- */
+
+.mono-deed-hover-layer {
+  position: fixed;
+  z-index: 90;
+  display: none;
+  width: 248px;
+  pointer-events: none;
+  filter: drop-shadow(0 28px 34px rgba(0, 0, 0, 0.55));
+}
+
+.mono-deed-hover-layer.is-open {
+  display: block;
+  animation: mono-deed-pop 0.18s ease-out;
+}
+
+@keyframes mono-deed-pop {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mono-deed.mono-deed-hover {
+  width: 100%;
+  padding: 7px 9px 8px;
+  border-width: 2px;
+  border-radius: 7px;
+  font-size: 8px;
+}
+
+.mono-deed-hover .mono-deed-top {
+  font-size: 0.43rem;
+  letter-spacing: 0.12em;
+}
+
+.mono-deed-hover .mono-deed-band {
+  min-height: 25px;
+  margin: 5px -2px 6px;
+  padding: 4px;
+  border-width: 1.5px;
+  font-size: 0.56rem;
+}
+
+.mono-deed-hover h2 {
+  font-size: 0.92rem;
+}
+
+.mono-deed-hover .mono-deed-en {
+  margin-top: 1px;
+  font-size: 0.45rem;
+}
+
+.mono-deed-hover .mono-deed-price {
+  margin: 5px -9px 4px;
+  padding: 3px 9px;
+  font-size: 0.54rem;
+}
+
+.mono-deed-hover .mono-deed-price strong {
+  font-size: 0.65rem;
+}
+
+.mono-deed-hover .mono-deed-rents {
+  font-size: 0.52rem;
+}
+
+.mono-deed-hover .mono-deed-rents th,
+.mono-deed-hover .mono-deed-rents td {
+  padding: 1.8px 3px;
+}
+
+.mono-deed-hover .mono-deed-meta {
+  gap: 2px 6px;
+  margin-top: 5px;
+  padding-top: 4px;
+  font-size: 0.48rem;
+}
+
+.mono-deed-hover .mono-deed-meta strong {
+  font-size: 0.55rem;
+}
+
+.mono-deed-hover .mono-deed-owner {
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top-width: 1.5px;
+  font-size: 0.55rem;
+}
+
+/* --------------------------------------------------------------------------
+   9.5) نظرة عامة على الرقعة
+   -------------------------------------------------------------------------- */
+
+.mono-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mono-overview-hint {
+  margin: 0;
+  color: rgba(246, 236, 214, 0.55);
+  font-size: 0.66rem;
+  line-height: 1.5;
+}
+
+.mono-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(184px, 1fr));
+  gap: 7px;
+}
+
+/* الحوار يتكفّل بارتفاع الشاشة، والمحتوى الطويل يتمرّر داخله */
+dialog.bg-dialog:has(.mono-overview) .bg-dialog-body {
+  max-height: calc(100dvh - 158px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(241, 206, 125, 0.32) transparent;
+}
+
+.mov-group {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--group, #d8b25a) 32%, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.mov-group > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--group, #d8b25a) 26%, transparent), transparent);
+}
+
+.mov-group > header i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 3px;
+  background: var(--group, #d8b25a);
+}
+
+.mov-group > header strong {
+  flex: 1 1 auto;
+  color: #f5ecd9;
+  font-size: 0.64rem;
+}
+
+.mov-group > header em {
+  color: #f0cd7c;
+  font-size: 0.48rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.mov-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+
+.mov-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.028);
+  color: #f0e7d4;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mov-item:hover {
+  border-color: rgba(241, 206, 125, 0.3);
+  background: rgba(241, 206, 125, 0.08);
+}
+
+.mov-name {
+  overflow: hidden;
+  font-size: 0.58rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mov-owner {
+  overflow: hidden;
+  color: rgba(246, 236, 214, 0.46);
+  font-size: 0.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mov-owner::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: var(--owner, transparent);
+  vertical-align: 1px;
+}
+
+.mov-house {
+  color: #f0cd7c;
+  font-size: 0.48rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   9.6) المدينة الحيّة: نافذة مضاءة، عجلة تدور، وقوارب تتمايل
+   -------------------------------------------------------------------------- */
+
+.mcity {
+  height: 78%;
+  opacity: 0.84;
+  filter: saturate(1.06) brightness(1.03);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 100%);
+}
+
+/* تعتيم سينمائي فوق المدينة كي تبقى الشعارات والنرد مقروءة */
+.mcity::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 30, 24, 0.4) 0%, rgba(6, 30, 24, 0.04) 34%, rgba(4, 20, 14, 0.26) 100%),
+    radial-gradient(76% 66% at 50% 46%, transparent 28%, rgba(4, 20, 14, 0.46) 100%);
+  pointer-events: none;
+}
+
+/* نُخفي مجموعة النرد العائمة القديمة: نرد الرقعة نفسه هو التفاعل الوحيد */
+body.game-mode:has(.mono-layout) .mcenter > .fx-rollpad {
+  display: none !important;
+}
+
+/* على الشاشات الصغيرة تبقى المدينة مرئية خلف الشعار */
+.mono-board[data-scale="xs"] .mcity {
+  display: block;
+  height: 80%;
+  opacity: 0.7;
+}
+
+.mcenter[data-period="night"] .mcity {
+  filter: saturate(0.92) brightness(0.82) hue-rotate(-8deg);
+}
+
+.mcenter[data-period="night"] .city-win-lit {
+  animation: city-window 5.2s ease-in-out infinite;
+}
+
+.city-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: city-wheel-spin 46s linear infinite;
+}
+
+.city-boat {
+  animation: city-bob 7s ease-in-out infinite;
+}
+
+.city-boat.is-b {
+  animation-duration: 9s;
+  animation-delay: -3s;
+}
+
+.city-wave {
+  stroke-dasharray: 16 10;
+  animation: city-wave 6s linear infinite;
+}
+
+.city-wave:nth-child(2) { animation-delay: -1.4s; }
+.city-wave:nth-child(3) { animation-delay: -2.8s; }
+.city-wave:nth-child(4) { animation-delay: -4.2s; }
+
+.city-car {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+}
+
+.city-bld {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+}
+
+@keyframes city-window {
+  0%, 100% { opacity: 0.55; }
+  42% { opacity: 1; }
+  58% { opacity: 0.72; }
+  72% { opacity: 1; }
+}
+
+@keyframes city-wheel-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes city-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2.2px; }
+}
+
+@keyframes city-wave {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 60; }
+}
+
+/* --------------------------------------------------------------------------
+   9.7) تلميحات النرد وهزة الكأس
+   -------------------------------------------------------------------------- */
+
+.mdice-block {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.mdice-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 8px;
+  color: rgba(246, 236, 214, 0.5);
+  font-size: clamp(5.4px, calc(var(--mono-board-size, 700px) * 0.011), 8.5px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  direction: ltr;
+  white-space: nowrap;
+}
+
+.mdice-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mdice-hints kbd {
+  display: grid;
+  place-items: center;
+  min-width: 11px;
+  height: 11px;
+  padding: 0 2px;
+  border: 1px solid rgba(246, 236, 214, 0.26);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.38);
+  color: rgba(246, 236, 214, 0.8);
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 900;
+}
+
+.mdice-action.is-shaking {
+  animation: mono-dice-shake 0.16s linear infinite;
+}
+
+@keyframes mono-dice-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  22% { transform: translate(-2px, 1px) rotate(-1.4deg); }
+  46% { transform: translate(2px, -1px) rotate(1.2deg); }
+  70% { transform: translate(-1px, -1px) rotate(-0.8deg); }
+}
+
+.mono-board[data-scale="xs"] .mdice-hints {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   9.8) تجاوب: الجوال يحتفظ بشريط HUD المدمج
+   -------------------------------------------------------------------------- */
+
+/* على سطح المكتب تتولى القائمة العائمة قرار الشراء كاملًا،
+   فيختفي حوض الأوامر المكرر وتبقى الرقعة بقياسها الكبير. */
+@media (min-width: 961px) and (min-height: 561px) {
+  body.game-mode:has(.mono-layout):has(.mono-float-menu) .mono-side:not(:has(.manage-panel)) {
+    display: none;
+  }
+}
+
+@media (max-width: 960px), (max-height: 560px) {
+  .mono-desks,
+  .mono-float-menu {
+    display: none;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-wrap::before,
+  body.game-mode:has(.mono-layout) .mono-board-wrap::after {
+    width: calc(var(--mono-board-size, 380px) * 1.1);
+    height: calc(var(--mono-board-size, 380px) * 1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-wheel,
+  .city-boat,
+  .city-wave,
+  .mcenter[data-period="night"] .city-win-lit,
+  .mdesk-turn,
+  .mdice-action.is-shaking,
+  .mono-float-menu {
+    animation: none;
   }
 }
