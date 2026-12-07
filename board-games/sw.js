@@ -5,7 +5,7 @@
    ========================================================================== */
 "use strict";
 
-const VERSION = "1.9.76";
+const VERSION = "1.9.77";
 const CACHE = "bg-shell-v" + VERSION + "-r1";
 const OFFLINE_URL = "index.html";
 
@@ -52,6 +52,7 @@ const CORE = [
   "css/net2.css",
   "css/monopoly.css",
   "css/monopoly-steam.css",
+  "css/monopoly-city.css",
   "css/ludo.css",
   "css/expansion.css",
   "css/yahtzee.css",
@@ -99,7 +100,11 @@ const CORE = [
   "js/site-extras.js",
   "js/pwa.js",
   "js/data/arabic-words.js",
-  "js/games/monopoly.js",
+  "js/games/monopoly/data.js",
+  "js/games/monopoly/art.js",
+  "js/games/monopoly/engine.js",
+  "js/games/monopoly/view.js",
+  "js/games/monopoly/main.js",
   "js/games/catan.js",
   "js/games/ttr-art.js",
   "js/games/ttr-board.js",
