@@ -1,0 +1,921 @@
+/* ==========================================================================
+   MONOPOLY / CITY LEDGER - board-room layout
+   Physical scene: command desk, isometric city board, player desks.
+   The three-column room is used on desktop; small screens fall back to the
+   compact floating dock defined in monopoly-steam.css.
+   ========================================================================== */
+
+/* ------------------------------ shared scene ------------------------------ */
+
+body.game-mode:has(.mono-layout) .game-mount > .mono-layout {
+  padding: calc(44px + env(safe-area-inset-top, 0px)) clamp(6px, 1vw, 14px) 6px !important;
+  gap: 0 !important;
+  overflow: hidden;
+}
+
+body.game-mode:has(.mono-layout) .mono-set {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+}
+
+body.game-mode:has(.mono-layout) .mono-set > .mono-board-wrap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  container-type: inline-size;
+}
+
+body.game-mode:has(.mono-layout) .mono-set > .mono-board-wrap::before,
+body.game-mode:has(.mono-layout) .mono-set > .mono-board-wrap::after {
+  display: none !important;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-frame {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(6px, 0.7vw, 10px) clamp(6px, 0.7vw, 10px) clamp(15px, 1.6vw, 24px);
+  border: 1px solid rgba(255, 224, 154, 0.3);
+  border-radius: clamp(12px, 1.4vw, 20px);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.16)),
+    repeating-linear-gradient(91deg, rgba(255, 228, 174, 0.035) 0 2px, transparent 2px 10px),
+    linear-gradient(152deg, #6d4522 0%, #4a2b12 46%, #2b1708 100%);
+  box-shadow:
+    0 42px 70px -30px rgba(0, 0, 0, 0.96),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 229, 172, 0.2),
+    inset 0 0 0 5px rgba(0, 0, 0, 0.18);
+  transform-origin: 50% 100%;
+  transition: box-shadow 0.25s ease;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-frame::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(255, 219, 143, 0.16);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-rim {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: clamp(6px, 0.8vw, 12px);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px rgba(14, 9, 4, 0.72),
+    0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+body.game-mode:has(.mono-layout) .mono-board-rim .mono-board {
+  display: grid;
+  border-radius: clamp(5px, 0.7vw, 10px) !important;
+}
+
+body.game-mode:has(.mono-layout) .mono-frame-plaque {
+  position: absolute;
+  z-index: 3;
+  bottom: 3px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px solid rgba(255, 224, 154, 0.34);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e9ce8d, #b58a3e);
+  color: #2a1c08;
+  font-size: 0.4rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+body.game-mode:has(.mono-layout) .mono-frame-plaque b {
+  font-size: 0.54rem;
+  letter-spacing: 0.1em;
+}
+
+body.game-mode:has(.mono-layout) .mono-frame-plaque i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(42, 28, 8, 0.5);
+}
+
+body.game-mode:has(.mono-layout) .mono-board-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  width: 100%;
+  max-width: 100%;
+  padding: 5px 8px 0;
+  color: rgba(244, 235, 214, 0.42);
+  font-size: clamp(0.44rem, 0.72vw, 0.58rem);
+  line-height: 1.3;
+  text-align: center;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-caption b {
+  color: #efd489;
+  direction: ltr;
+}
+
+body.game-mode:has(.mono-layout) .mono-board-caption .caption-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: #76d199;
+  box-shadow: 0 0 7px rgba(118, 209, 153, 0.8);
+}
+
+body.game-mode:has(.mono-layout) .mono-board-caption .caption-turn {
+  color: #f0d28b;
+  font-weight: 800;
+}
+
+body.game-mode:has(.mono-layout) .mono-hud {
+  width: min(var(--mono-board-size, 100%), 100%);
+  margin-bottom: 5px;
+}
+
+body.game-mode:has(.mono-layout) .mono-desks-side {
+  display: none;
+}
+
+.mono-board[data-scale="sm"] .mcard.is-empty,
+.mono-board[data-scale="xs"] .mcard.is-empty {
+  display: none;
+}
+
+.mono-board[data-scale="sm"] .mcenter-content,
+.mono-board[data-scale="xs"] .mcenter-content {
+  gap: clamp(3px, calc(var(--mono-board-size, 350px) * 0.011), 6px);
+}
+
+body.game-mode:has(.mono-layout) .mono-tools {
+  position: static;
+  inset: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 8px 0;
+  padding: 0;
+}
+
+body.game-mode:has(.mono-layout) .mono-tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 3px 5px;
+  border: 1px solid rgba(236, 201, 117, 0.16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(245, 235, 212, 0.7);
+  font: inherit;
+  font-size: 0.52rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+body.game-mode:has(.mono-layout) .mono-tool-btn svg {
+  width: 15px;
+  height: 15px;
+  color: #e6c273;
+}
+
+body.game-mode:has(.mono-layout) .mono-tool-btn:hover {
+  border-color: rgba(236, 201, 117, 0.44);
+  background: rgba(236, 201, 117, 0.1);
+  color: #fff7e2;
+}
+
+body.game-mode:has(.mono-layout) .mono-tool-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-action-card {
+  margin: 8px 8px 0;
+  padding: 9px 10px;
+  border-radius: 11px;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-action-card h3 {
+  font-size: 0.86rem;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-action-card p {
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-action-card.is-roll .mono-roll-btn {
+  display: flex;
+  gap: 7px;
+  padding: 8px 9px;
+  font-size: 0.76rem;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-roll-btn .die {
+  width: 22px;
+  height: 22px;
+}
+
+body.game-mode:has(.mono-layout) .mono-action-sub {
+  margin: -4px 0 0 !important;
+  color: rgba(244, 235, 214, 0.38) !important;
+  font-size: 0.5rem !important;
+  letter-spacing: 0.1em;
+  direction: ltr;
+  text-align: start;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mprop-list {
+  max-height: 34vh;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-empty-note {
+  padding: 9px 10px;
+  font-size: 0.56rem;
+}
+
+body.game-mode:has(.mono-layout) .mono-panel-close {
+  width: 20px;
+  height: 20px;
+  font-size: 0.9rem;
+}
+
+/* ------------------------------ player desks ------------------------------ */
+
+body.game-mode:has(.mono-layout) .mono-desks {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 0;
+  pointer-events: auto;
+}
+
+body.game-mode:has(.mono-layout) .mono-desk {
+  width: 100%;
+  padding: 7px 8px 8px;
+  border-radius: 13px;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-head {
+  gap: 6px;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-avatar {
+  width: 32px;
+  height: 32px;
+  padding: 3px;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-avatar b {
+  width: 13px;
+  height: 13px;
+  font-size: 0.46rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-id strong {
+  font-size: 0.66rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-id small {
+  font-size: 0.48rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-cash {
+  margin-top: 4px;
+  padding: 3px 6px;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-cash b {
+  font-size: 0.74rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-bills {
+  height: 26px;
+  margin: 2px 0;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-bill {
+  width: 34px;
+  height: 19px;
+  font-size: 0.42rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-deeds {
+  gap: 3px;
+  min-height: 18px;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-deed {
+  width: 40px;
+  height: 22px;
+  font-size: 0.4rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-nodeed {
+  font-size: 0.46rem;
+}
+
+body.game-mode:has(.mono-layout) .mdesk-more,
+body.game-mode:has(.mono-layout) .mdesk-flag {
+  font-size: 0.44rem;
+}
+
+body.game-mode:has(.mono-layout) .desk-bank-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px 2px;
+}
+
+body.game-mode:has(.mono-layout) .desk-bank-rows > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(244, 235, 214, 0.5);
+  font-size: 0.54rem;
+}
+
+body.game-mode:has(.mono-layout) .desk-bank-rows b {
+  margin-inline-start: auto;
+  color: #f1d18a;
+  font-size: 0.58rem;
+  direction: ltr;
+}
+
+body.game-mode:has(.mono-layout) .res-icon {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid rgba(233, 194, 100, 0.2);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.24);
+  color: #efd48f;
+  font-size: 0.5rem;
+  font-style: normal;
+  font-weight: 900;
+}
+
+body.game-mode:has(.mono-layout) .res-icon svg {
+  width: 11px;
+  height: 10px;
+}
+
+body.game-mode:has(.mono-layout) .mono-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #78d19b;
+  box-shadow: 0 0 8px rgba(120, 209, 155, 0.8);
+}
+
+body.game-mode:has(.mono-layout) .finance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px 9px 3px;
+}
+
+body.game-mode:has(.mono-layout) .finance-grid > div {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+body.game-mode:has(.mono-layout) .finance-grid span {
+  color: rgba(244, 235, 214, 0.42);
+  font-size: 0.5rem;
+}
+
+body.game-mode:has(.mono-layout) .finance-grid b {
+  color: #f1d18a;
+  font-size: 0.76rem;
+  direction: ltr;
+}
+
+body.game-mode:has(.mono-layout) .mono-bank-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(233, 194, 100, 0.42);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #f9e6b0, #c69a3e);
+  color: #241a08;
+  font-size: 0.64rem;
+  font-weight: 900;
+}
+
+body.game-mode:has(.mono-layout) .mono-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  padding: 7px 9px 2px;
+}
+
+body.game-mode:has(.mono-layout) .mono-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: rgba(244, 235, 214, 0.46);
+  font-size: 0.48rem;
+}
+
+body.game-mode:has(.mono-layout) .mono-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .muted-note {
+  padding: 6px 9px 9px;
+  font-size: 0.5rem;
+  line-height: 1.55;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-bank-stock {
+  gap: 4px;
+  padding: 7px 8px 0;
+}
+
+body.game-mode:has(.mono-layout) .mono-set .mono-bank-stock span {
+  padding: 2px 6px;
+  font-size: 0.5rem;
+}
+
+/* ------------------------------ board room ------------------------------ */
+
+@media (min-width: 900px) and (min-height: 561px) and (min-aspect-ratio: 5/4) {
+  body.game-mode:has(.mono-layout) .mono-set {
+    display: grid;
+    grid-template-columns: minmax(196px, 268px) minmax(0, 1fr) minmax(204px, 252px);
+    grid-template-areas: "side board desks";
+    gap: clamp(8px, 1.05vw, 16px);
+    align-items: stretch;
+    height: 100%;
+    direction: ltr;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side {
+    grid-area: side;
+    direction: rtl;
+    position: static;
+    inset: auto;
+    z-index: auto;
+    display: flex !important;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    padding: 1px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    pointer-events: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(233, 194, 100, 0.34) transparent;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(233, 194, 100, 0.32);
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side > .action-panel,
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side > .manage-panel {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0 0 2px;
+    overflow: visible;
+    pointer-events: auto;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side > .manage-panel {
+    width: 100%;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-side > .mpanel,
+  body.game-mode:has(.mono-layout) .mono-set > .mono-desks-side .mpanel {
+    flex: 0 0 auto;
+    border: 1px solid rgba(232, 194, 105, 0.22);
+    border-radius: 15px;
+    background:
+      radial-gradient(120% 80% at 20% -10%, rgba(255, 219, 140, 0.1), transparent 58%),
+      linear-gradient(168deg, rgba(27, 38, 31, 0.96), rgba(7, 12, 9, 0.98) 68%);
+    box-shadow:
+      0 20px 38px -26px rgba(0, 0, 0, 0.94),
+      inset 0 1px 0 rgba(255, 240, 197, 0.07);
+  }
+
+  body.game-mode:has(.mono-layout) .mpanel-kicker {
+    color: rgba(238, 203, 121, 0.55);
+    font-size: 0.44rem;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    white-space: nowrap;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-side .mpanel-head,
+  body.game-mode:has(.mono-layout) .mono-desks-side .mpanel-head {
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px 10px 7px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-side .mpanel-head h2,
+  body.game-mode:has(.mono-layout) .mono-desks-side .mpanel-head h2 {
+    flex: 1 1 auto;
+    font-size: 0.74rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-phase-chip {
+    padding: 2px 7px;
+    border: 1px solid rgba(238, 203, 121, 0.3);
+    border-radius: 999px;
+    background: rgba(233, 194, 100, 0.1);
+    color: #f1d18a;
+    font-size: 0.48rem;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-roundline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    color: rgba(244, 235, 214, 0.45);
+    font-size: 0.55rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-roundline b {
+    color: #f3d58c;
+    direction: ltr;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-roundline i {
+    flex: 1 1 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(233, 194, 100, 0.22), transparent);
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-desks-side {
+    grid-area: desks;
+    direction: rtl;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 1px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(233, 194, 100, 0.34) transparent;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-desks-side::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-desks-side::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(233, 194, 100, 0.32);
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-board-wrap {
+    grid-area: board;
+    height: 100%;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-stage {
+    perspective: 1700px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-frame {
+    transform: rotateX(3.2deg) rotateZ(-0.5deg);
+  }
+
+  body.game-mode:has(.mono-layout) .mono-float-menu {
+    top: 50%;
+    left: auto;
+    right: calc(100% - 4px);
+    display: flex;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-desks {
+    display: flex;
+  }
+}
+
+/* ------------------------------ responsive ------------------------------ */
+
+@media (max-width: 899px), (max-height: 560px), (max-aspect-ratio: 5/4) {
+  body.game-mode:has(.mono-layout) .mono-set {
+    gap: 0;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set > .mono-board-wrap {
+    flex: 0 0 auto;
+    grid-template-rows: auto auto auto;
+    height: auto;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-stage {
+    height: auto;
+    min-height: 0;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-side > .finance-panel {
+    display: none !important;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-caption {
+    padding-bottom: 1px;
+    font-size: 0.44rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-frame {
+    padding: 5px 5px 14px;
+    border-radius: 12px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-frame-plaque {
+    font-size: 0.34rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-frame-plaque b {
+    font-size: 0.44rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-hud {
+    width: 100%;
+    margin-bottom: 3px;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-chip {
+    gap: 4px;
+    padding: 3px 4px;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-token {
+    width: 22px;
+    height: 22px;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-copy b {
+    font-size: 0.56rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-copy small {
+    font-size: 0.44rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-copy small .mmh-sets,
+  body.game-mode:has(.mono-layout) .mmh-copy small i {
+    display: none;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set .mono-action-card h3 {
+    font-size: 0.74rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-hint {
+    display: none;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-roundline > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 380px) {
+  body.game-mode:has(.mono-layout) .mono-roundline > span:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  body.game-mode:has(.mono-layout) .game-mount > .mono-layout {
+    padding-inline: 3px !important;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-board-caption > span:nth-child(2),
+  body.game-mode:has(.mono-layout) .mono-board-caption > span:nth-child(3) {
+    display: none;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-copy small {
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  body.game-mode:has(.mono-layout) .mmh-cash {
+    font-size: 0.5rem;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 561px) and (min-aspect-ratio: 5/4) and (max-height: 700px) {
+  body.game-mode:has(.mono-layout) .mono-set {
+    grid-template-columns: minmax(190px, 224px) minmax(0, 1fr) minmax(196px, 228px);
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set .mono-action-card {
+    margin-top: 6px;
+    padding: 7px 8px;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set .mono-action-card h3 {
+    font-size: 0.8rem;
+  }
+
+  body.game-mode:has(.mono-layout) .mono-set .mono-bank-stock,
+  body.game-mode:has(.mono-layout) .finance-grid {
+    display: none;
+  }
+
+  body.game-mode:has(.mono-layout) .mdesk-bills {
+    display: none;
+  }
+}
+
+/* ------------------------------ board overview ------------------------------ */
+/* لوحة النظرة العامة تُبنى لتناسب الشاشة كاملة بلا تمرير داخلي. */
+
+.mono-overview {
+  gap: 6px;
+}
+
+.mono-overview-hint {
+  font-size: 0.6rem;
+  line-height: 1.4;
+}
+
+.mono-overview-grid {
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 6px;
+}
+
+.mono-overview .mov-group > header {
+  padding: 3px 7px;
+}
+
+.mono-overview .mov-group > header strong {
+  font-size: 0.6rem;
+}
+
+.mono-overview .mov-items {
+  gap: 1px;
+  padding: 3px;
+}
+
+.mono-overview .mov-item {
+  padding: 3px 5px 3px 7px;
+}
+
+.mono-overview .mov-name {
+  font-size: 0.54rem;
+}
+
+.mono-overview .mov-owner,
+.mono-overview .mov-house {
+  font-size: 0.46rem;
+}
+
+dialog.bg-dialog:has(.mono-overview) .bg-dialog-body {
+  max-height: calc(100dvh - 120px);
+}
+
+@media (max-width: 560px) {
+  dialog.bg-dialog:has(.mono-overview) .bg-dialog-body {
+    max-height: calc(100dvh - 96px);
+    padding-block: 4px;
+  }
+
+  .mono-overview-hint {
+    display: none;
+  }
+
+  .mono-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .mono-overview .mov-items {
+    padding: 2px;
+  }
+
+  .mono-overview .mov-group > header {
+    padding: 2px 5px;
+  }
+
+  .mono-overview .mov-group > header strong {
+    font-size: 0.52rem;
+  }
+
+  .mono-overview .mov-group > header em {
+    display: none;
+  }
+
+  .mono-overview .mov-item {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+
+  .mono-overview .mov-name {
+    font-size: 0.5rem;
+  }
+
+  .mono-overview .mov-owner {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.game-mode:has(.mono-layout) .mono-board-frame {
+    transform: none;
+  }
+}

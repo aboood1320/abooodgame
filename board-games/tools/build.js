@@ -183,7 +183,12 @@ for (const game of [
   "terraforming-mars", "no-thanks", "coup", "for-sale", "skull", "king-of-tokyo",
   "codenames", "takenoko", "forbidden-island", "the-mind", "mysterium", "hanabi", "the-crew",
 ]) {
-  if (!index.includes("js/games/" + game + ".js")) fail("سكربت اللعبة غير مربوط: " + game);
+  const scripts = game === "monopoly"
+    ? ["data", "art", "engine", "view", "main"].map((part) => "js/games/monopoly/" + part + ".js")
+    : ["js/games/" + game + ".js"];
+  for (const script of scripts) {
+    if (!index.includes(script)) fail("سكربت اللعبة غير مربوط: " + script);
+  }
 }
 
 for (const asset of ["css/library.css", "js/library-art.js", "js/library-art-expansion.js", "css/expansion.css"]) {
