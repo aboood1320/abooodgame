@@ -504,8 +504,6 @@ body.fullscreen-game .game-mount > * {
   .game-mount { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .game-mount > * { min-width: min(100%, 720px); }
   .bg-dialog { width: min(94vw, 680px); max-height: calc(100dvh - 12px); }
-  .mono-board-wrap { max-width: 100%; }
-  .mono-board { min-width: min(100%, 880px); }
 }
 
 @media (max-width: 620px) {
@@ -565,7 +563,6 @@ body.fullscreen-game .game-mount.is-mobile-scaled {
   box-sizing: border-box;
 }
 
-.game-mount.is-mono-mobile .mono-board-wrap,
 .game-mount.is-mono-mobile .cat-board-wrap,
 .game-mount.is-mono-mobile .risk-map-wrap,
 .game-mount.is-mono-mobile .ttr-board-wrap,
@@ -584,7 +581,6 @@ body.fullscreen-game .game-mount.is-mobile-scaled {
   box-sizing: border-box;
 }
 
-.game-mount.is-mono-mobile .mono-board { min-width: min(1300px, 185vw); transform-origin: top left; }
 .game-mount.is-mono-mobile .cat-board { min-width: min(1200px, 175vw); transform-origin: top left; }
 .game-mount.is-mono-mobile .risk-map { min-width: min(1300px, 185vw); transform-origin: top left; }
 .game-mount.is-mono-mobile .ttr-board { min-width: min(1200px, 175vw); transform-origin: top left; }
@@ -642,18 +638,7 @@ body.fullscreen-game .game-mount.is-mobile-scaled {
   .bg-nav .bg-btn span { display: none; }
   .bg-nav .bg-btn { padding: 6px 8px; }
   .board-head-hint { display: none; }
-  .cat-board-wrap, .mono-board-wrap { padding: 6px; }
-  .mono-board { gap: 1px; padding: 4px; min-width: 980px; }
-  .mcell { font-size: 6px; }
-  .mname { font-size: 5.5px; }
-  .mprice { font-size: 5px; }
-  .micon { font-size: 10px; }
-  .mtoken { width: 10px; height: 10px; font-size: 6px; }
-  .mtokens { max-width: 20px; }
-  .mcenter { padding: 8px; }
-  .mlogo { font-size: 1rem; }
-  .mturn { font-size: 0.58rem; }
-  .mnotice { font-size: 0.56rem; }
+  .cat-board-wrap { padding: 6px; }
 }
 
 @media (max-width: 620px) {
@@ -670,39 +655,6 @@ body.fullscreen-game .game-mount.is-mobile-scaled {
   .game-mount { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .game-mount > * { min-width: min(100%, 720px); }
   .bg-dialog { width: min(94vw, 680px); max-height: calc(100dvh - 12px); }
-  .mono-board-wrap { max-width: 100%; }
-  .mono-board { min-width: min(100%, 880px); }
-}
-
-@media (max-width: 700px) {
-  /* مونوبولي على الهاتف: لوحة كاملة داخل عرض الشاشة بدل تمرير أفقي. */
-  .game-mount.is-mono-mobile .mono-board-wrap {
-    overflow-x: hidden;
-    padding: 4px;
-  }
-  .game-mount.is-mono-mobile .mono-board {
-    min-width: 0;
-    width: 100%;
-    padding: 4px;
-    gap: 1px;
-  }
-  .game-mount.is-mono-mobile .mcell,
-  .game-mount.is-mono-mobile .mname { font-size: 5.5px; }
-  .game-mount.is-mono-mobile .mprice { font-size: 5px; }
-  .game-mount.is-mono-mobile .mcenter { padding: 7px; }
-  .game-mount.is-mono-mobile .mlogo { font-size: 0.9rem; }
-  .game-mount.is-mono-mobile .mturn,
-  .game-mount.is-mono-mobile .mnotice { font-size: 0.55rem; }
-  .game-mount.is-mono-mobile .mtoken { width: 11px; height: 11px; font-size: 7px; }
-}
-
-@media (max-width: 420px) {
-  .game-mount.is-mono-mobile .mono-board { padding: 3px; }
-  .game-mount.is-mono-mobile .mname { font-size: 4.8px; }
-  .game-mount.is-mono-mobile .mprice { display: none; }
-  .game-mount.is-mono-mobile .mcell .micon { font-size: 9px; }
-  .game-mount.is-mono-mobile .mcenter { padding: 5px; }
-  .game-mount.is-mono-mobile .mlogo { font-size: 0.78rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@
    ========================================================================== */
 "use strict";
 
-const VERSION = "1.9.77";
+const VERSION = "1.9.78";
 const CACHE = "bg-shell-v" + VERSION + "-r1";
 const OFFLINE_URL = "index.html";
 
@@ -51,8 +51,6 @@ const CORE = [
   "vendor/chess/pieces/bP.svg",
   "css/net2.css",
   "css/monopoly.css",
-  "css/monopoly-steam.css",
-  "css/monopoly-city.css",
   "css/ludo.css",
   "css/expansion.css",
   "css/yahtzee.css",

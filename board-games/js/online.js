@@ -2411,7 +2411,8 @@
     BG.toast("🎯 دورك الآن — نفّذ حركتك ثم انتظر بقية اللاعبين.", "good");
     BG.fx.sound("yourturn");
     try {
-      if (navigator.vibrate) navigator.vibrate([35, 45, 35]);
+      const activation = navigator.userActivation;
+      if (navigator.vibrate && (!activation || activation.hasBeenActive)) navigator.vibrate([35, 45, 35]);
     } catch (err) { /* ignore */ }
     /* عنوان التبويب يتغيّر دائمًا — مفيد أيضًا حين يكون اللاعب في تبويب آخر. */
     state.baseTitle = state.baseTitle || document.title.replace(/^🎯 دورك — /, "");
@@ -2649,7 +2650,10 @@
     updateAfkCountdown(10);
     openAfkDialog();
     if (BG.fx && typeof BG.fx.sound === "function") BG.fx.sound("yourturn");
-    try { if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (err) { /* ignore */ }
+    try {
+      const activation = navigator.userActivation;
+      if (navigator.vibrate && (!activation || activation.hasBeenActive)) navigator.vibrate([40, 60, 40]);
+    } catch (err) { /* ignore */ }
   }
 
   function afkDismissWarning() {

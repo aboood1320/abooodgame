@@ -880,138 +880,6 @@ dialog.bg-rules-dialog { width: min(790px, calc(100vw - 30px)); }
 
 .game-view[data-game="monopoly"] { --accent: #e8b44f; }
 
-.mono-board-wrap {
-  padding: 10px;
-  border-radius: 24px;
-  background: rgba(4, 12, 15, 0.42);
-  border: 1px solid rgba(246, 242, 232, 0.1);
-  box-shadow: 0 34px 70px -44px rgba(0, 0, 0, 0.95);
-  max-width: 920px;
-}
-.mono-board-wrap .board-head { --bh-accent: #2f7a5c; margin: 0 0 10px; }
-
-.mono-board {
-  gap: 2px;
-  padding: 9px;
-  border-radius: 16px;
-  border: 1px solid #cfc5aa;
-  background: #e8e2d1;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 18px 30px -20px rgba(0, 0, 0, 0.7);
-}
-
-.mcell {
-  border: 1px solid rgba(35, 52, 44, 0.16);
-  border-radius: 3px;
-  background: #f8f4e8;
-  color: #26342d;
-  font-size: 8px;
-}
-.mcell.corner {
-  background:
-    radial-gradient(120% 120% at 0% 0%, rgba(47, 122, 92, 0.14), transparent 65%),
-    #efe9d8;
-}
-.mcell:hover { background: #fffdf5; box-shadow: inset 0 0 0 1px rgba(35, 52, 44, 0.3); }
-.mcell.owned { box-shadow: inset 0 0 0 1.5px var(--owner); }
-.mname { color: #22312a; font-weight: 800; }
-.mprice { color: #78857a; }
-.micon { filter: drop-shadow(0 2px 2px rgba(40, 50, 40, 0.25)); }
-.mowner { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8), 0 0 0 2px rgba(0, 0, 0, 0.2); }
-.mtoken {
-  width: 15px;
-  height: 15px;
-  border-color: rgba(255, 255, 255, 0.8);
-  color: #fff;
-  font-size: 9px;
-  line-height: 1;
-  background:
-    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.28) 36%, transparent 58%),
-    radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.34), transparent 62%),
-    var(--p);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.65),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.35),
-    0 2px 3px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(0, 0, 0, 0.22);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
-  position: relative;
-  transform: translateZ(0);
-}
-.mtoken::after {
-  content: "";
-  position: absolute;
-  inset: 14%;
-  border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  pointer-events: none;
-}
-.mtoken.active {
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.75),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.3),
-    0 0 0 2px rgba(12, 25, 19, 0.85),
-    0 0 0 4px rgba(255, 255, 255, 0.75),
-    0 5px 9px rgba(0, 0, 0, 0.55);
-}
-.mtoken.active::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  animation: mtoken-glow 1.9s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes mtoken-glow {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.85; }
-}
-.mtoken.jailed {
-  background:
-    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.9), transparent 58%),
-    #8e9aa0;
-}
-.mtoken[data-fx-piece] { will-change: transform; }
-.mmortgage { color: #bb4a3e; }
-
-.mcenter {
-  border: 1px solid rgba(35, 82, 62, 0.24);
-  border-radius: 10px;
-  background:
-    radial-gradient(70% 60% at 50% 0%, rgba(255, 255, 255, 0.45), transparent 70%),
-    linear-gradient(150deg, #d9e9dc, #c6ddcd);
-  color: #1e3b30;
-}
-.mcenter::after { border-color: rgba(35, 82, 62, 0.18); }
-.mlogo {
-  color: #1d4f3b;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
-  letter-spacing: 0.06em;
-}
-.mlogo span { color: #5d7c6b; }
-.mturn { color: #3e5649; font-weight: 600; }
-.mturn strong { color: color-mix(in srgb, var(--p) 74%, #14251d); }
-.mturn small { color: #1f6b4d; }
-.mdice-empty { color: #56705f; border-color: rgba(35, 82, 62, 0.3); }
-.mnotice {
-  color: #233d30;
-  background: rgba(255, 255, 255, 0.62);
-  border-color: rgba(35, 82, 62, 0.24);
-}
-.mcard {
-  border-color: rgba(35, 82, 62, 0.32);
-  background: linear-gradient(160deg, #fffaf0, #efe6d2);
-  color: #26342d;
-  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.5);
-}
-.mcard span { color: #8a6420; }
-.mcard strong { color: #20342a; }
-.mcard small { color: #5c6b60; }
-.mcard.empty { border-color: rgba(35, 82, 62, 0.2); background: rgba(255, 255, 255, 0.35); }
-
-.mono-side .mpanel { border-color: rgba(246, 242, 232, 0.1); }
-.mono-side .action-panel { border-color: rgba(232, 180, 79, 0.22); }
-
 /* ==========================================================================
    كاتان — بحر أعمق وجزيرة أوضح
    ========================================================================== */
@@ -1155,14 +1023,8 @@ dialog.bg-rules-dialog { width: min(790px, calc(100vw - 30px)); }
   .cat-svg { min-width: 540px; }
 }
 
-@media (max-width: 700px) {
-  .game-view[data-game="monopoly"] .mtoken { width: 12px; height: 12px; font-size: 7px; }
-  .game-view[data-game="monopoly"] .mtokens { max-width: 26px; gap: 0.5px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .game-card, .game-emblem, .game-open .ic, .bg-logo { transition: none; }
-  .mtoken.active::before { animation: none; opacity: 0.35; }
 }
 
 /* Keep the return action readable on narrow screens. */

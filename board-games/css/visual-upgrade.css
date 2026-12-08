@@ -290,19 +290,6 @@ html.lite .bg-toast { backdrop-filter: none; }
     0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-.mono-roll-btn .die {
-  border-radius: 7px;
-  border: 0;
-  background:
-    radial-gradient(82% 82% at 30% 16%, rgba(255, 255, 255, 0.95), transparent 55%),
-    linear-gradient(150deg, #fdfaf2 0%, #efe6d2 55%, #d8cdb0 100%);
-  box-shadow:
-    0 4px 8px -4px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 #fff,
-    inset 0 -1px 2px rgba(120, 96, 56, 0.22),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-
 /* النقاط (pips): أعمق + لمعان خفيف */
 .die-cell { border-radius: 50%; }
 .die-cell.on {
