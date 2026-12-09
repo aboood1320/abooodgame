@@ -137,6 +137,7 @@
     tokenMoveSerial++;
     cardFlightSerial++;
     tokensMoving = false;
+    if (scene) scene.classList.remove("is-tokens-moving");
     selectedProp = null;
     selectedPropTurn = null;
     lastCardKey = null;
@@ -178,7 +179,7 @@
       const size = Math.max(180, Math.floor(Math.min(rect.width, rect.height)) - 2);
       scene.style.setProperty("--mg-board-size", size + "px");
       scene.classList.toggle("is-small-board", size < 590);
-      scene.classList.toggle("is-tiny-board", size < 430);
+      scene.classList.toggle("is-tiny-board", size < 360);
     };
     if (typeof requestAnimationFrame === "function") fitRaf = requestAnimationFrame(run);
     else run();
@@ -241,6 +242,9 @@
       moves.push({ player: p, index: p.index, from: from, to: p.pos });
     });
     lastTokenPositions = tokenEnd;
+    /* Hide the centre turn action for the whole token hop, including the
+       frame between this render and animateTokenMoves taking over. */
+    if (scene && moves.length) scene.classList.add("is-tokens-moving");
     const pop = boardEl ? boardEl.querySelector(".mg-board-card") : null;
     if (pop) pop.classList.add("is-waiting");
 
@@ -313,7 +317,7 @@
       (band ? "--band:" + band + ";" : "") +
       (ownerColor ? "--owner:" + ownerColor + ";" : "");
 
-    const label = cellAriaLabel(space, owner);
+    const label = cellAriaLabel(space, owner, rec);
 
     let inner = "";
     if (band) inner += '<span class="mg-cell-band" aria-hidden="true"></span>';
@@ -336,17 +340,17 @@
     if (rec && rec.owner != null) {
       inner += '<span class="mg-cell-owner" aria-hidden="true"></span>';
       if (rec.houses > 0) inner += housesHTML(rec);
-      if (rec.mortgaged) inner += '<span class="mg-cell-mort" aria-hidden="true">رهن</span>';
+      if (rec.mortgaged) inner += '<span class="mg-cell-mort" aria-hidden="true"><b>رهن</b></span>';
     }
 
     if (onCell.length) {
       inner += '<span class="mg-cell-tokens">' + onCell.map((p) => tokenHTML(p, st)).join("") + "</span>";
     }
 
-    return '<button type="button" class="' + classes + '" style="' + style + '" data-cell="' + idx + '" data-kind="' + space.type + '" aria-label="' + esc(label) + '">' + inner + "</button>";
+    return '<button type="button" class="' + classes + '" style="' + style + '" data-cell="' + idx + '" data-kind="' + space.type + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + inner + "</button>";
   }
 
-  function cellAriaLabel(space, owner) {
+  function cellAriaLabel(space, owner, rec) {
     let extra = "";
     if (space.type === "go") extra = "اجمع " + A.money(GO_SALARY) + " عند المرور";
     else if (space.type === "jail") extra = "زيارة فقط أو سجن";
@@ -358,8 +362,25 @@
     else if (space.type === "rail") extra = "سكة حديد";
     else if (space.type === "utility") extra = "مرافق";
     else if (space.type === "prop") extra = "عقار";
-    return [space.name, extra, space.price ? "السعر " + A.money(space.price) : "", owner ? "المالك " + owner.name : ""]
-      .filter(Boolean).join("، ");
+    const ownable = !!OWN_TYPES[space.type];
+    const owned = owner && rec && rec.owner != null;
+    const status = !owned
+      ? ""
+      : rec.mortgaged
+        ? "مرهون"
+        : rec.houses === 5
+          ? "فندق"
+          : rec.houses > 0
+            ? rec.houses + (rec.houses === 1 ? " منزل" : " منازل")
+            : "بدون مبانٍ";
+    return [
+      space.name,
+      extra,
+      space.price ? "السعر " + A.money(space.price) : "",
+      ownable ? (owner ? "المالك " + owner.name : "غير مملوك") : "",
+      status,
+      "اضغط لعرض التفاصيل",
+    ].filter(Boolean).join("، ");
   }
 
   function cellEnglish(space) {
@@ -414,10 +435,21 @@
       "</i>";
   }
 
+  function centerEndReady(st) {
+    if (!st || st.over || st.lastCard || st.auction) return false;
+    if (st.phase !== "end" || !isMyTurn(st)) return false;
+    /* The selected-property card covers the centre; ending the turn is
+       available again as soon as that card is closed. */
+    const rec = selectedProp != null && st.props ? st.props[selectedProp] : null;
+    return !(rec && rec.owner != null);
+  }
+
   function centerHTML(st) {
     const def = BOARDS[st.config.board] || BOARDS.classic;
     const p = E.cur();
-    const canRoll = st.phase === "roll" && isMyTurn(st);
+    const yourTurn = isMyTurn(st);
+    const canRoll = st.phase === "roll" && yourTurn;
+    const canEnd = centerEndReady(st);
     const faces = Array.isArray(st.dice)
       ? A.dieHTML(st.dice[0]) + A.dieHTML(st.dice[1]) + (st.speedTotal ? '<span class="mg-speed-total">سرعة ' + st.speedTotal + "</span>" : "")
       : A.dieHTML(1) + A.dieHTML(1);
@@ -427,9 +459,15 @@
           '<span class="mg-center-roll-label">' + A.iconSVG("dice") + "<span>" + (p && p.inJail ? "ارمِ للخروج" : "ارمِ النرد") + "</span></span>" +
         "</button>"
       : '<div class="mg-center-cubes">' + (Array.isArray(st.dice) ? faces : '<span class="mg-cubes-empty">النرد بانتظار الدور</span>') + "</div>";
+    const centerAction = canEnd
+      ? '<button type="button" class="mg-center-end" data-act="end" aria-label="إنهاء الدور والمتابعة إلى اللاعب التالي">' +
+          '<span class="mg-center-end-icon" aria-hidden="true">' + A.iconSVG("check") + "</span>" +
+          '<span class="mg-center-end-copy"><b>إنهاء الدور</b><small>دورك اكتمل · انتقل للاعب التالي</small></span>' +
+        "</button>"
+      : dice;
     const pot = st.config.houseFreeParking ? '<span class="mg-center-pot">الموقف <b dir="ltr">' + A.money(st.pot || 0) + "</b></span>" : "";
     return (
-      '<div class="mg-center">' +
+      '<div class="mg-center' + (yourTurn ? " is-my-turn" : "") + (canEnd ? " is-end-ready" : "") + '">' +
         '<span class="mg-center-glow" aria-hidden="true"></span>' +
         '<div class="mg-center-brand">' +
           '<span class="mg-logo-ar">مونوبولي</span>' +
@@ -442,7 +480,7 @@
           '<span>دور <b>' + esc(p ? p.name : "—") + "</b></span>" +
           '<span class="mg-center-round">جولة ' + (st.round || 1) + "</span>" +
         "</div>" +
-        dice +
+        centerAction +
         '<p class="mg-center-note">' + esc(st.notice || "اجمع المال وامتلك المدينة") + "</p>" +
         '<div class="mg-center-bank">' +
           '<span><b dir="ltr">' + (st.bank ? st.bank.houses : BANK.houses) + "</b> منزل</span>" +
@@ -901,7 +939,8 @@
       parts.push(overHTML(st));
       return parts.join("");
     }
-    if (st.auction) parts.push(auctionHTML(st));
+    if (st.lastCard) parts.push(waitingHTML(st, "بطاقة مفتوحة — تابع من وسط اللوحة"));
+    else if (st.auction) parts.push(auctionHTML(st));
     else if (st.phase === "buy") parts.push(buyHTML(st));
     else if (st.phase === "tax") parts.push(taxHTML(st));
     else if (st.phase === "chanceOffer") parts.push(chanceOfferHTML(st));
@@ -924,6 +963,12 @@
     if (!p) return "";
     if (!isMyTurn(st)) {
       return waitingHTML(st, "بانتظار " + p.name + (p.isCpu || AI.isCpu(p) ? " (الكمبيوتر)" : ""));
+    }
+    if (st.lastCard) {
+      return waitingHTML(st, "بطاقة مفتوحة — تابع من وسط اللوحة");
+    }
+    if (drawerState && (drawerState.kind === "bid" || (drawerState.kind === "trade" && drawerState.mode === "decide"))) {
+      return waitingHTML(st, "أكمل القرار المطلوب أولًا");
     }
     if (st.phase === "roll") {
       if (p.inJail) return jailHTML(st, p);
@@ -1148,6 +1193,7 @@
       body = bidDrawerHTML();
     }
     drawerHost.hidden = false;
+    if (scene) scene.classList.add("has-drawer");
     drawerHost.innerHTML =
       '<div class="mg-drawer-head"><div><span class="mg-kicker">' + esc(kicker) + "</span><h3>" + esc(title) + "</h3></div>" +
         '<button type="button" class="mg-x" data-act="closeDrawer" aria-label="إغلاق">✕</button></div>' +
@@ -1170,6 +1216,7 @@
     if (!drawerState) return;
     const state = drawerState;
     drawerState = null;
+    if (scene) scene.classList.remove("has-drawer");
     if (drawerHost) {
       drawerHost.hidden = true;
       drawerHost.innerHTML = "";
@@ -1185,6 +1232,7 @@
     if (!drawerState) return;
     const state = drawerState;
     drawerState = null;
+    if (scene) scene.classList.remove("has-drawer");
     if (drawerHost) {
       drawerHost.hidden = true;
       drawerHost.innerHTML = "";
@@ -1558,7 +1606,8 @@
         E.onRoll();
         break;
       case "end":
-        if (tokensMoving) break;
+        if (tokensMoving || st.lastCard || st.auction) break;
+        if (drawerState && (drawerState.kind === "bid" || (drawerState.kind === "trade" && drawerState.mode === "decide"))) break;
         if (!E.endTurn()) toast("لا يمكن إنهاء الدور الآن.");
         break;
       case "buy":
@@ -1988,6 +2037,7 @@
   function animateTokenMoves(moves, lastMove, done) {
     const finish = () => {
       tokensMoving = false;
+      if (scene) scene.classList.remove("is-tokens-moving");
       if (typeof done === "function") done();
     };
     if (!mounted || !boardEl || !moves || !moves.length) {
