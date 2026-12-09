@@ -28,6 +28,7 @@
   let auctionSerial = 0;
   let tradeResponder = null;
   let gameOverSent = false;
+  let preparedRoll = null;
 
   /* ------------------------------ helpers ------------------------------ */
 
@@ -155,6 +156,7 @@
     aiRunner = AI.runner();
     gameOverSent = false;
     auctionSerial = 0;
+    preparedRoll = null;
 
     const opts = sanitizeOptions(options || (api && api.options) || {});
     const roster = (api && api.players ? api.players : []).slice(0, 6);
@@ -162,24 +164,31 @@
       roster.push({ name: "لاعب 2", type: "human", level: "normal" });
     }
 
-    const players = roster.map((item, index) => ({
-      index,
-      name: (item && item.name) || "لاعب " + (index + 1),
-      type: item && item.type === "cpu" ? "cpu" : "human",
-      level: AI.level(item && item.level),
-      isCpu: !!(item && (item.type === "cpu" || item.isCpu)),
-      avatar: (item && item.avatar) || "",
-      profileColor: (item && item.profileColor) || "",
-      color: PLAYER_COLORS[index % PLAYER_COLORS.length],
-      token: index % 6,
-      money: BANK.startCash,
-      pos: 0,
-      inJail: false,
-      jailTurns: 0,
-      jailCards: 0,
-      jailCardIds: [],
-      bankrupt: false,
-    }));
+    const players = roster.map((item, index) => {
+      const profile = item && item.profile && typeof item.profile === "object" ? item.profile : null;
+      return {
+        index,
+        name: (item && item.name) || "لاعب " + (index + 1),
+        type: item && item.type === "cpu" ? "cpu" : "human",
+        level: AI.level(item && item.level),
+        isCpu: !!(item && (item.type === "cpu" || item.isCpu)),
+        /* Keep the avatar id separate from the emoji fallback: the host roster
+           exposes `avatar` as an emoji, while site art is rendered from the id. */
+        avatar: (item && item.avatar) || "",
+        avatarId: (item && (item.avatarId || (profile && profile.avatar))) || "",
+        profile: profile ? { avatar: profile.avatar || "", color: profile.color || "", name: profile.name || "" } : null,
+        profileColor: (item && (item.profileColor || (profile && profile.color))) || "",
+        color: PLAYER_COLORS[index % PLAYER_COLORS.length],
+        token: index % 6,
+        money: BANK.startCash,
+        pos: 0,
+        inJail: false,
+        jailTurns: 0,
+        jailCards: 0,
+        jailCardIds: [],
+        bankrupt: false,
+      };
+    });
 
     state = {
       version: 2,
@@ -191,6 +200,7 @@
       phase: "roll",
       dice: null,
       speedTotal: null,
+      lastMove: null,
       doubles: 0,
       bonusRoll: false,
       pendingBuy: null,
@@ -227,6 +237,7 @@
     if (!saved || typeof saved !== "object") return;
     if (aiRunner) aiRunner.clear();
     auctionSerial++;
+    preparedRoll = null;
     state = saved;
     state.config = sanitizeOptions(state.config);
     state.players = (state.players || []).slice(0, 6).map((p, index) => Object.assign({
@@ -245,6 +256,7 @@
     state.discard = Object.assign({ chance: [], chest: [] }, state.discard || {});
     state.log = Array.isArray(state.log) ? state.log.slice(0, 36) : [];
     state.dice = Array.isArray(state.dice) ? state.dice : null;
+    state.lastMove = null;
     state.lastCard = null;
     state.taxChoice = null;
     state.goChoice = null;
@@ -263,6 +275,7 @@
     if (aiRunner) aiRunner.clear();
     aiRunner = null;
     tradeResponder = null;
+    preparedRoll = null;
     state = null;
     apiRef = null;
     rootRef = null;
@@ -306,11 +319,32 @@
       player.money += GO_SALARY;
       log("<strong>" + esc(player.name) + "</strong> مرّ بنقطة البداية وقبض " + money(GO_SALARY) + ".", "good");
     }
+    if (state) {
+      state.lastMove = {
+        player: player.index,
+        from: old,
+        to: dest,
+        dir: opts.dir === 0 ? 0 : (opts.dir === -1 ? -1 : 1),
+        kind: opts.kind || "",
+        at: Date.now(),
+      };
+    }
     player.pos = dest;
   }
 
   function sendToJail(player, reason) {
     if (!player) return;
+    const from = player.pos;
+    if (state) {
+      state.lastMove = {
+        player: player.index,
+        from,
+        to: 10,
+        dir: 0,
+        kind: "jail",
+        at: Date.now(),
+      };
+    }
     player.pos = 10;
     player.inJail = true;
     player.jailTurns = 0;
@@ -348,33 +382,45 @@
     return { d1, d2, total: d1 + d2, speed: false };
   }
 
-  function onRoll() {
-    if (!state || state.over) return;
+  /* The view needs the settled dice faces before it tumbles them. prepareRoll
+     fixes the pair without touching the board; applyRoll commits the move once
+     the animation finishes (see MonoView.animateRoll). */
+  function prepareRoll() {
+    if (!state || state.over) return null;
     const player = cur();
-    if (!player || player.bankrupt || state.phase !== "roll") return;
-    if (!AI.isCpu(player) && !controlsSeat(player.index)) return;
+    if (!player || player.bankrupt || state.phase !== "roll") return null;
+    if (!AI.isCpu(player) && !controlsSeat(player.index)) return null;
+    if (!preparedRoll) preparedRoll = rollPair();
+    return preparedRoll;
+  }
 
-    const pair = rollPair();
-    state.dice = [pair.d1, pair.d2];
-    state.speedTotal = pair.speed ? pair.total : null;
+  function applyRoll(pair) {
+    if (!state || state.over) return false;
+    const player = cur();
+    if (!player || player.bankrupt || state.phase !== "roll") return false;
+    const data = pair || preparedRoll;
+    if (!data) return false;
+    preparedRoll = null;
+    state.dice = [data.d1, data.d2];
+    state.speedTotal = data.speed ? data.total : null;
 
     if (player.inJail) {
-      rollInJail(player, pair);
-      return;
+      rollInJail(player, data);
+      return true;
     }
 
-    state.doubles = pair.speed ? 0 : (pair.d1 === pair.d2 ? state.doubles + 1 : 0);
-    if (!pair.speed && state.doubles >= 3) {
+    state.doubles = data.speed ? 0 : (data.d1 === data.d2 ? state.doubles + 1 : 0);
+    if (!data.speed && state.doubles >= 3) {
       state.doubles = 0;
-      state.dice = [pair.d1, pair.d2];
+      state.dice = [data.d1, data.d2];
       state.notice = "ثلاثة أزواج متتالية! إلى السجن مباشرة.";
       sendToJail(player, "ثلاثة أزواج");
       commit();
-      return;
+      return true;
     }
 
-    if (!pair.speed && pair.d1 === pair.d2) {
-      if (state.config.houseSnakeEyes && pair.d1 === 1 && pair.d2 === 1) {
+    if (!data.speed && data.d1 === data.d2) {
+      if (state.config.houseSnakeEyes && data.d1 === 1 && data.d2 === 1) {
         player.money += BANK.snakeEyes;
         log("<strong>" + esc(player.name) + "</strong> رمى عنكبوتين وقبض " + money(BANK.snakeEyes) + " (قاعدة العنكبوت).", "good");
       }
@@ -382,10 +428,23 @@
     }
 
     state.phase = "moving";
-    state.notice = esc(player.name) + " رمى " + pair.total + ".";
-    moveTo(player, player.pos + pair.total, { collectGo: true });
-    log("<strong>" + esc(player.name) + "</strong> رمى النرد: <strong>" + pair.d1 + " + " + pair.d2 + " = " + pair.total + "</strong>.", "");
+    state.notice = esc(player.name) + " رمى " + data.total + ".";
+    moveTo(player, player.pos + data.total, { collectGo: true });
+    log("<strong>" + esc(player.name) + "</strong> رمى النرد: <strong>" + data.d1 + " + " + data.d2 + " = " + data.total + "</strong>.", "");
     resolveLanding(player, {});
+    return true;
+  }
+
+  function onRoll() {
+    const pair = prepareRoll();
+    if (!pair) return false;
+    const apply = () => applyRoll(pair);
+    if (window.MonoView && typeof window.MonoView.animateRoll === "function") {
+      window.MonoView.animateRoll(pair, apply);
+    } else {
+      apply();
+    }
+    return true;
   }
 
   function rollInJail(player, pair) {
@@ -655,7 +714,7 @@
     }
 
     if (card.kind === "back") {
-      moveTo(player, player.pos - (card.steps || 3), { collectGo: false });
+      moveTo(player, player.pos - (card.steps || 3), { collectGo: false, dir: -1 });
       resolve({ fromCard: true });
       return;
     }
@@ -1105,6 +1164,7 @@
     state.auction = null;
     state.dice = null;
     state.speedTotal = null;
+    state.lastMove = null;
     state.lastRent = 0;
     state.notice = "دور " + state.players[next].name + ". ارمِ النرد.";
     log("دور <strong>" + esc(state.players[next].name) + "</strong>.", "");
@@ -1162,7 +1222,7 @@
     state.goChoice = null;
     state.phase = "moving";
     state.notice = "انتقلت إلى " + SPACES[target].name + ".";
-    moveTo(player, target, { collectGo: false, noSalary: true });
+    moveTo(player, target, { collectGo: false, noSalary: true, dir: 0 });
     log("<strong>" + esc(player.name) + "</strong> استخدم قاعدة انطلق وانتقل إلى <strong>" + esc(SPACES[target].name) + "</strong>.", "");
     resolveLanding(player, {});
   }
@@ -1623,6 +1683,7 @@
 
   function syncCpu() {
     if (!state || state.over || isNetBoot() || !apiRef) return;
+    if (preparedRoll) return;
     if (aiRunner) aiRunner.clear();
 
     const auction = state.auction;
@@ -1756,7 +1817,7 @@
     passGo: (p) => { p.money += GO_SALARY; log("<strong>" + esc(p.name) + "</strong> قبض راتب المرور.", "good"); commit(); },
     moveTo, moveBy: (p, steps) => { moveTo(p, p.pos + steps, { collectGo: true }); resolveLanding(p, {}); },
     sendToJail, rentFor, offerPurchase: () => { state.phase = "buy"; commit(); }, resolveLanding,
-    drawCard, finishStep: finishResolution, onRoll, applyRoll: onRoll,
+    drawCard, finishStep: finishResolution, onRoll, prepareRoll, applyRoll,
     rollInJail: () => rollInJail(cur(), rollPair()), applyJailRoll: () => onRoll(),
     payJail, useJailCard, endTurn, buyProperty, skipBuy, startAuction, runAuction,
     settleBankQueue: () => {}, canBuild, canBuildOn, buildHouse, sellHouse, canSell: balancedForSell,
