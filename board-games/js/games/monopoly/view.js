@@ -14,7 +14,7 @@
   const E = window.MonoEngine;
   const {
     SPACES, BOARDS, GROUP_COLORS, GROUP_NAMES, GROUP_EN, PLAYER_COLORS, BANK,
-    GO_SALARY, GO_BONUS, JAIL_FINE,
+    GO_SALARY, GO_BONUS, JAIL_FINE, CHANCE, CHEST,
   } = D;
   const FX = BG.fx || null;
   const OWN_TYPES = { prop: 1, rail: 1, utility: 1 };
@@ -22,6 +22,9 @@
 
   const CORNER = 13.795;
   const SIDE = (100 - CORNER * 2) / 9;
+
+  const CARD_BY_ID = {};
+  CHANCE.concat(CHEST).forEach((card) => { CARD_BY_ID[card.id] = card; });
 
   let rootRef = null;
   let apiRef = null;
@@ -40,6 +43,10 @@
   let cancelTumble = null;
   let rollTimer = 0;
   let tokenMoveSerial = 0;
+  let selectedProp = null;
+  let selectedPropTurn = null;
+  let lastCardKey = null;
+  let cardFlightSerial = 0;
 
   const esc = (value) => U.escape(String(value == null ? "" : value));
 
@@ -51,6 +58,10 @@
     mounted = true;
     lastTokenPositions = new Map();
     drawerState = null;
+    selectedProp = null;
+    selectedPropTurn = null;
+    lastCardKey = null;
+    cardFlightSerial = 0;
     rolling = false;
     tokensMoving = false;
     if (E && typeof E.setTradeResponder === "function") E.setTradeResponder(tradeResponder);
@@ -124,7 +135,11 @@
       cancelTumble = null;
     }
     tokenMoveSerial++;
+    cardFlightSerial++;
     tokensMoving = false;
+    selectedProp = null;
+    selectedPropTurn = null;
+    lastCardKey = null;
     if (resizeBound) {
       window.removeEventListener("resize", resizeBound);
       window.removeEventListener("orientationchange", resizeBound);
@@ -181,6 +196,10 @@
     const scrollAction = document.getElementById("mgAction");
     const actionScroll = scrollAction ? scrollAction.scrollTop : 0;
     const tokenStart = captureTokenState();
+    normalizeSelection(st);
+    const nextCardKey = cardKeyOf(st.lastCard);
+    const incomingCard = st.lastCard && nextCardKey !== lastCardKey ? st.lastCard : null;
+    lastCardKey = nextCardKey;
 
     scene.dataset.board = st.config.board || "classic";
     scene.dataset.rules = st.config.rules || "classic";
@@ -231,6 +250,7 @@
       if (!mounted) return;
       const card = boardEl && boardEl.querySelector(".mg-board-card");
       if (card) card.classList.remove("is-waiting");
+      if (incomingCard) animateCardDraw(incomingCard);
     };
     setTimeout(() => animateTokenMoves(moves, st.lastMove, reveal), 0);
 
@@ -265,7 +285,7 @@
   }
 
   function boardHTML(st) {
-    return SPACES.map((space, idx) => cellHTML(space, idx, st)).join("") + centerHTML(st) + propertyPopHTML(st);
+    return SPACES.map((space, idx) => cellHTML(space, idx, st)).join("") + centerHTML(st) + boardOverlayHTML(st);
   }
 
   function cellHTML(space, idx, st) {
@@ -363,7 +383,7 @@
     }
     let out = "";
     for (let i = 0; i < rec.houses; i++) out += A.houseSVG("house");
-    return '<span class="mg-cell-houses" title="' + rec.houses + ' منازل">' + out + "</span>";
+    return '<span class="mg-cell-houses" title="' + esc(housesLabel(rec.houses)) + '">' + out + "</span>";
   }
 
   function avatarProfile(player) {
@@ -429,8 +449,357 @@
           '<i></i><span><b dir="ltr">' + (st.bank ? st.bank.hotels : BANK.hotels) + "</b> فندق</span>" +
           pot +
         "</div>" +
+        '<div class="mg-decks">' + deckStackHTML("chance", st) + deckStackHTML("chest", st) + "</div>" +
       "</div>"
     );
+  }
+
+  function deckStackHTML(deck, st) {
+    const chance = deck === "chance";
+    const list = st.decks && Array.isArray(st.decks[deck]) ? st.decks[deck] : [];
+    const count = list.length;
+    const name = chance ? "فرصة" : "صندوق المجتمع";
+    return (
+      '<button type="button" class="mg-deck deck-' + deck + '" data-act="deck" data-deck="' + deck + '" data-deckstack="' + deck +
+        '" aria-label="' + esc(name) + " — " + count + ' بطاقة متبقية" title="' + esc(name) + ' · ' + count + ' بطاقة">' +
+        '<span class="mg-deck-stack" aria-hidden="true"></span>' +
+        '<span class="mg-deck-art" aria-hidden="true">' + A.iconSVG(chance ? "chance" : "chest") + "</span>" +
+        '<span class="mg-deck-label">' + esc(name) + "</span>" +
+        '<span class="mg-deck-count"><b dir="ltr">' + count + '</b><i>بطاقة</i></span>' +
+      "</button>"
+    );
+  }
+
+  /* ------------------------------ centre overlays ------------------------------ */
+
+  function boardOverlayHTML(st) {
+    if (st.lastCard) return drawnCardHTML(st);
+    if (st.phase === "buy" && st.pendingBuy != null) return propertyPopHTML(st);
+    const rec = selectedProp != null && st.props ? st.props[selectedProp] : null;
+    if (rec && rec.owner != null) return ownedPropertyCardHTML(st);
+    return "";
+  }
+
+  function cardKeyOf(card) {
+    return card ? card.deck + ":" + card.id + ":" + card.at : null;
+  }
+
+  function normalizeSelection(st) {
+    if (!st || selectedProp == null) return;
+    const rec = st.props ? st.props[selectedProp] : null;
+    if (st.over || !rec || rec.owner == null || selectedPropTurn !== st.current ||
+        (st.phase !== "roll" && st.phase !== "end")) {
+      selectedProp = null;
+      selectedPropTurn = null;
+    }
+  }
+
+  function selectProperty(idx) {
+    const st = E.state;
+    if (!st || st.over) return;
+    if (drawerState && drawerState.kind === "bid") return;
+    if (drawerState && drawerState.kind === "trade" && drawerState.mode === "decide") return;
+    const space = SPACES[idx];
+    const rec = st.props ? st.props[idx] : null;
+    if (!space || !OWN_TYPES[space.type] || !rec || rec.owner == null) return;
+    if (drawerState) closeDrawer();
+    if (selectedProp === idx) {
+      selectedProp = null;
+      selectedPropTurn = null;
+    } else {
+      selectedProp = idx;
+      selectedPropTurn = st.current;
+    }
+    render();
+  }
+
+  function canDismissCard(st, card) {
+    if (!card || !st || !isMyTurn(st)) return false;
+    return st.current === card.player && !!(st.players[card.player] && !AI.isCpu(st.players[card.player]));
+  }
+
+  function drawnCardHTML(st) {
+    const card = st.lastCard;
+    const deck = card.deck === "chest" ? "chest" : "chance";
+    const chance = deck === "chance";
+    const name = chance ? "فرصة" : "صندوق المجتمع";
+    const en = chance ? "CHANCE" : "COMMUNITY CHEST";
+    const owner = st.players ? st.players[card.player] : null;
+    const effect = cardEffectInfo(card);
+    const remaining = st.decks && Array.isArray(st.decks[deck]) ? st.decks[deck].length : 0;
+    const active = canDismissCard(st, card);
+    const action = active
+      ? '<button type="button" class="mg-btn primary big" data-act="dismissCard">متابعة</button>'
+      : '<span class="mg-draw-wait"><i class="mg-spinner"></i> بانتظار ' + esc(owner ? owner.name : "اللاعب") + "</span>";
+    return (
+      '<div class="mg-board-card is-draw-card" role="dialog" aria-modal="false" aria-label="بطاقة ' + esc(name) + '">' +
+        '<article class="mg-draw-card deck-' + deck + '">' +
+          '<header class="mg-draw-head">' +
+            '<span class="mg-draw-kicker">' + A.iconSVG(chance ? "chance" : "chest") + "<span>بطاقة مسحوبة</span></span>" +
+            "<h3>" + esc(name) + "</h3>" +
+            '<span class="mg-draw-en" dir="ltr">' + en + "</span>" +
+          "</header>" +
+          '<div class="mg-draw-body">' +
+            '<span class="mg-draw-mark" aria-hidden="true">' + A.iconSVG(chance ? "chance" : "chest") + "</span>" +
+            '<p class="mg-draw-text">' + esc(card.text) + "</p>" +
+            (card.en ? '<small class="mg-draw-text-en" dir="ltr">' + esc(card.en) + "</small>" : "") +
+            '<span class="mg-draw-effect ' + effect.tone + '">' + esc(effect.label) + "</span>" +
+            '<div class="mg-draw-meta">' +
+              (owner
+                ? '<span class="mg-draw-owner">' + avatarHTML(owner, "mg-draw-avatar") +
+                  "<span>" + esc(owner.name) + '<b dir="ltr">' + A.money(owner.money) + "</b></span></span>"
+                : "<span></span>") +
+              '<span class="mg-draw-remaining">متبقي <b dir="ltr">' + remaining + "</b> بطاقة</span>" +
+            "</div>" +
+            '<p class="mg-draw-applied">طُبّق تأثير البطاقة فور سحبها.</p>' +
+          "</div>" +
+          '<div class="mg-draw-actions">' + action + "</div>" +
+        "</article>" +
+      "</div>"
+    );
+  }
+
+  function cardEffectInfo(card) {
+    const data = CARD_BY_ID[card.id];
+    let label = "تم تنفيذ تأثير البطاقة.";
+    let tone = "";
+    if (data) {
+      switch (data.kind) {
+        case "advance": {
+          const dest = SPACES[data.to];
+          label = "انتقال إلى " + (dest ? dest.name : "الخانة " + data.to) + (data.collectGo ? " · مع راتب المرور" : "");
+          tone = "is-neutral";
+          break;
+        }
+        case "jail":
+          label = "انتقال مباشر إلى السجن دون راتب المرور.";
+          tone = "is-bad";
+          break;
+        case "back":
+          label = "تراجع " + (data.steps || 3) + " خطوات إلى الوراء.";
+          tone = "is-neutral";
+          break;
+        case "nearest":
+          label = "انتقال إلى أقرب " + (data.target === "rail" ? "سكة حديد" : "مرفق") +
+            (data.doubleRent ? " · إيجار مضاعف إن كانت مملوكة" : "") +
+            (data.utilityTen ? " · إيجار 10× النرد" : "");
+          tone = "is-neutral";
+          break;
+        case "gain":
+          label = "+" + A.money(data.amount) + " من البنك.";
+          tone = "is-good";
+          break;
+        case "fine":
+          label = "−" + A.money(data.amount) + " للبنك.";
+          tone = "is-bad";
+          break;
+        case "repairs":
+          label = "إصلاحات: " + A.money(data.house) + " لكل منزل · " + A.money(data.hotel) + " لكل فندق.";
+          tone = "is-bad";
+          break;
+        case "payEach":
+          label = "−" + A.money(data.amount) + " لكل لاعب.";
+          tone = "is-bad";
+          break;
+        case "collectEach":
+          label = "+" + A.money(data.amount) + " من كل لاعب.";
+          tone = "is-good";
+          break;
+        case "jailCard":
+          label = "بطاقة خروج من السجن مجانًا؛ احتفظ بها حتى تحتاجها.";
+          tone = "is-good";
+          break;
+        default:
+          break;
+      }
+    }
+    return { label: label, tone: tone };
+  }
+
+  function ownedPropertyCardHTML(st) {
+    const idx = selectedProp;
+    const space = SPACES[idx];
+    const rec = st.props ? st.props[idx] : null;
+    if (!space || !rec || rec.owner == null) return "";
+    const owner = st.players[rec.owner];
+    if (!owner) return "";
+    const mine = owner.index === st.current && isMyTurn(st);
+    const band = A.groupColor(space.group || space.type);
+    const group = space.group ? GROUP_NAMES[space.group] : space.type === "rail" ? "سكك حديدية" : "مرافق";
+    const stateLabel = rec.mortgaged ? "مرهون" : housesLabel(rec.houses);
+    const stateClass = rec.mortgaged ? "is-mortgaged" : rec.houses > 0 ? "is-built" : "";
+    const rent = currentRentLabel(space, rec, owner);
+    const rents = space.type === "utility"
+      ? [["مرفق واحد", "4× النرد"], ["مرافقان", "10× النرد"]]
+      : A.rentRows(space);
+    const activeRent = activeRentIndex(space, rec, owner);
+    const rentRows = rents.map(([label, value], i) => {
+      const shown = typeof value === "number" ? A.money(value) : esc(value);
+      return '<div class="' + (i === activeRent ? "is-current" : "") + '"><dt>' + esc(label) + '</dt><dd dir="ltr">' + shown + "</dd></div>";
+    }).join("");
+    const hint = propertyActionHint(st, space, rec, owner, mine);
+    const actions = ownedPropertyActions(st, space, rec, owner, mine, hint);
+    return (
+      '<div class="mg-board-card is-owned-card" role="dialog" aria-modal="false" aria-label="بطاقة عقار ' + esc(space.name) + '">' +
+        '<article class="mg-prop-card mg-owned-card" style="--band:' + band + '">' +
+          '<header class="mg-prop-head">' +
+            '<span class="mg-prop-kicker">سند ملكية · ' + esc(group) + "</span>" +
+            "<h3>" + esc(space.name) + "</h3>" +
+            '<span class="mg-prop-en" dir="ltr">' + esc(space.en || "") + "</span>" +
+            '<span class="mg-prop-owner' + (mine ? " is-you" : "") + '">' +
+              avatarHTML(owner, "mg-prop-avatar") +
+              "<span>" + esc(owner.name) + '<b dir="ltr">' + A.money(owner.money) + "</b></span>" +
+              (mine ? "<em>أنت</em>" : "") +
+            "</span>" +
+          "</header>" +
+          '<div class="mg-prop-body">' +
+            '<div class="mg-own-top">' +
+              '<span class="mg-own-rent"><small>الإيجار الحالي</small><b dir="ltr">' + rent + "</b></span>" +
+              '<span class="mg-own-state ' + stateClass + '">' + esc(stateLabel) + "</span>" +
+            "</div>" +
+            groupStatusHTML(st, space, owner, rec) +
+            '<dl class="mg-prop-facts mg-own-rents">' + rentRows + "</dl>" +
+            '<div class="mg-own-costs">' +
+              (space.type === "prop"
+                ? "<span>منزل <b dir=\"ltr\">" + A.money(space.houseCost || 0) + "</b></span>" +
+                  "<span>فندق <b dir=\"ltr\">" + A.money(space.hotelCost || 0) + "</b></span>"
+                : "") +
+              "<span>قيمة الرهن <b dir=\"ltr\">" + A.money(space.mortgage || 0) + "</b></span>" +
+              "<span>فك الرهن <b dir=\"ltr\">" + A.money(unmortgageCost(space)) + "</b></span>" +
+            "</div>" +
+            '<p class="mg-own-note">' + esc(hint) + "</p>" +
+          "</div>" +
+          '<div class="mg-prop-actions mg-own-actions">' + actions + "</div>" +
+        "</article>" +
+      "</div>"
+    );
+  }
+
+  function currentRentLabel(space, rec, owner) {
+    if (rec.mortgaged) return "0 م";
+    if (space.type === "prop") {
+      let value = space.rent[rec.houses] || 0;
+      if (rec.houses === 0 && E.ownsGroup(owner, space.group)) value *= 2;
+      return A.money(value);
+    }
+    if (space.type === "rail") {
+      const count = E.countType(owner, "rail");
+      return A.money(space.rent[Math.max(0, count - 1)] || 0);
+    }
+    const count = E.countType(owner, "utility");
+    return count >= 2 ? "10× النرد" : "4× النرد";
+  }
+
+  function activeRentIndex(space, rec, owner) {
+    if (rec.mortgaged) return -1;
+    if (space.type === "prop") return rec.houses;
+    if (space.type === "rail") return Math.max(0, E.countType(owner, "rail") - 1);
+    return E.countType(owner, "utility") >= 2 ? 1 : 0;
+  }
+
+  function groupStatusHTML(st, space, owner, rec) {
+    if (!space.group) return "";
+    let chips = "";
+    let status = "";
+    let complete = false;
+    if (space.type === "prop") {
+      const list = E.groupSpaces(space.group);
+      let owned = 0;
+      chips = list.map(({ space: mate, idx }) => {
+        const mateRec = st.props[idx];
+        const isOwner = !!(mateRec && mateRec.owner === owner.index);
+        if (isOwner) owned += 1;
+        return '<span class="mg-group-chip' + (isOwner ? " is-owned" : " is-other") +
+          (mateRec && mateRec.mortgaged ? " is-mortgaged" : "") +
+          '" style="--band:' + A.groupColor(mate.group || "special") + '" title="' + esc(mate.name) + '">' +
+          esc(mate.short || mate.name) + "</span>";
+      }).join("");
+      complete = owned === list.length;
+      status = owned + " / " + list.length + (complete ? " · مكتملة" : " · ناقصة");
+    } else {
+      const total = space.type === "rail" ? 4 : 2;
+      const count = E.countType(owner, space.type);
+      complete = count === total;
+      chips = '<span class="mg-group-chip is-owned" style="--band:' + A.groupColor(space.type) + '">' +
+        (space.type === "rail" ? "سكك" : "مرافق") + "</span>";
+      status = count + " / " + total + (complete ? " · مكتملة" : " · ناقصة");
+    }
+    return (
+      '<div class="mg-own-group">' + chips +
+        '<span class="mg-own-group-state' + (complete ? "" : " is-incomplete") + '">' + esc(status) + "</span>" +
+      "</div>"
+    );
+  }
+
+  function propertyActionHint(st, space, rec, owner, mine) {
+    if (!mine) return "يمكنك تصفح البطاقة فقط. إدارة البناء والرهن متاحة للمالك في دوره.";
+    if (space.type === "prop") {
+      if (rec.mortgaged) return "العقار مرهون: فك الرهن أولًا، ثم يمكنك البناء.";
+      if (rec.houses >= 5) return "العقار مكتمل بفندق. بيع الفندق يعيد أربعة منازل.";
+      if (st.config.houseImprovements) {
+        if (rec.houses === 4 && st.bank.hotels <= 0) return "لا يوجد فندق متبقٍ في البنك.";
+        if (rec.houses < 4 && st.bank.houses <= 0) return "لا يوجد منزل متبقٍ في البنك.";
+        if (owner.money < (space.houseCost || 0)) return "النقد لا يكفي لبناء منزل (" + A.money(space.houseCost || 0) + ").";
+        return "قاعدة التحسينات مفعّلة: يمكنك البناء دون اكتمال المجموعة، لكن بالتساوي.";
+      }
+      if (!E.ownsGroup(owner, space.group)) return "تحتاج المجموعة اللونية كاملة لبدء البناء.";
+      const group = E.groupSpaces(space.group).map(({ idx }) => st.props[idx]).filter(Boolean);
+      if (group.some((item) => item.mortgaged)) return "فك رهن كل عقارات المجموعة قبل البناء.";
+      const minHouses = Math.min.apply(null, group.map((item) => item.houses || 0));
+      if (rec.houses > minHouses) return "ابنِ بالتساوي: لا تتجاوز عقارًا أقل منازل في المجموعة.";
+      if (rec.houses === 4 && st.bank.hotels <= 0) return "لا يوجد فندق متبقٍ في البنك.";
+      if (rec.houses < 4 && st.bank.houses <= 0) return "لا يوجد منزل متبقٍ في البنك.";
+      if (owner.money < (space.houseCost || 0)) return "النقد لا يكفي لبناء منزل (" + A.money(space.houseCost || 0) + ").";
+      return "البناء متاح الآن. البيع يعيد نصف قيمة المبنى.";
+    }
+    if (rec.mortgaged) return "العقار مرهون. فك الرهن يكلف " + A.money(unmortgageCost(space)) + ".";
+    return "يمكن رهن هذا العقار مقابل " + A.money(space.mortgage || 0) + " عندما تحتاج إلى نقد.";
+  }
+
+  function ownedPropertyActions(st, space, rec, owner, mine, hint) {
+    const idx = space.i;
+    let out = "";
+    if (space.type === "prop") {
+      const canBuild = mine && E.canBuildOn(owner, idx, false);
+      const buildLabel = rec.houses === 4 ? "ابنِ فندقًا" : "ابنِ منزلًا";
+      const buildShort = rec.houses === 4 ? "فندق" : "بناء";
+      out += '<button type="button" class="mg-btn build" data-act="build" data-idx="' + idx + '"' +
+        (canBuild ? "" : " disabled") + ' title="' + esc(canBuild ? "بناء على " + space.name : hint) + '">' +
+        A.iconSVG("build") + '<span class="mg-act-long">' + buildLabel + '</span>' +
+        '<span class="mg-act-short">' + buildShort + '</span><b dir="ltr">' + A.money(space.houseCost || 0) + "</b></button>";
+      if (rec.houses > 0) {
+        const canSell = mine && E.canSell(owner, idx);
+        out += '<button type="button" class="mg-btn sell" data-act="sell" data-idx="' + idx + '"' +
+          (canSell ? "" : " disabled") + ' title="' + esc(canSell ? "بيع مبنى من " + space.name : "لا يمكن البيع الآن") + '">' +
+          '−<span class="mg-act-long">بِع مبنى</span><span class="mg-act-short">بيع</span></button>';
+      }
+    }
+    if (rec.mortgaged) {
+      const canUnmortgage = mine && E.canUnmortgage(idx);
+      out += '<button type="button" class="mg-btn unmortgage" data-act="unmortgage" data-idx="' + idx + '"' +
+        (canUnmortgage ? "" : " disabled") + ' title="' + esc(canUnmortgage ? "فك رهن " + space.name : "النقد لا يكفي لفك الرهن") + '">' +
+        '↺<span class="mg-act-long">فكّ الرهن</span><span class="mg-act-short">فك الرهن</span><b dir="ltr">' + A.money(unmortgageCost(space)) + "</b></button>";
+    } else {
+      const canMortgage = mine && E.canMortgage(idx);
+      out += '<button type="button" class="mg-btn mortgage" data-act="mortgage" data-idx="' + idx + '"' +
+        (canMortgage ? "" : " disabled") + ' title="' + esc(canMortgage ? "رهن " + space.name : "لا يمكن الرهن الآن") + '">' +
+        '⚑<span class="mg-act-long">ارهن العقار</span><span class="mg-act-short">رهن</span><b dir="ltr">+' + A.money(space.mortgage || 0) + "</b></button>";
+    }
+    out += '<button type="button" class="mg-btn ghost" data-act="closeProperty">إغلاق</button>';
+    return out;
+  }
+
+  function unmortgageCost(space) {
+    return Math.round((space.mortgage || 0) * 1.1);
+  }
+
+  function housesLabel(count) {
+    if (count >= 5) return "فندق";
+    if (count === 1) return "منزل واحد";
+    if (count === 2) return "منزلان";
+    if (count === 3) return "ثلاثة منازل";
+    if (count === 4) return "أربعة منازل";
+    return "أرض";
   }
 
   function propertyPopHTML(st) {
@@ -528,8 +897,6 @@
 
   function actionHTML(st) {
     const parts = [];
-    const cardOwner = st.lastCard && st.players ? st.players[st.lastCard.player] : null;
-    if (st.lastCard && (!cardOwner || !AI.isCpu(cardOwner))) parts.push(cardStripHTML(st.lastCard));
     if (st.over) {
       parts.push(overHTML(st));
       return parts.join("");
@@ -567,6 +934,7 @@
             '<div class="mg-cube-mini">' + (Array.isArray(st.dice) ? A.dieHTML(st.dice[0], "is-mini") + A.dieHTML(st.dice[1], "is-mini") : "") + "</div>" +
           "</div>" +
           '<button type="button" class="mg-btn primary big" data-act="toss">' + A.iconSVG("dice") + "<span>ارمِ النرد</span></button>" +
+          '<button type="button" class="mg-btn manage big" data-act="portfolio">' + A.iconSVG("build") + "<span>إدارة البناء والرهن</span></button>" +
           '<p class="mg-hint">الزهر المزدوج يمنحك رمية إضافية، وثلاثة أزواج ترسلك إلى السجن.</p>' +
         "</div>"
       );
@@ -578,7 +946,8 @@
           '<div class="mg-cube-mini">' + (Array.isArray(st.dice) ? A.dieHTML(st.dice[0], "is-mini") + A.dieHTML(st.dice[1], "is-mini") : "") + "</div>" +
         "</div>" +
         '<button type="button" class="mg-btn primary big" data-act="end">' + A.iconSVG("check") + "<span>إنهاء الدور</span></button>" +
-        '<p class="mg-hint">يمكنك البناء أو الرهن أو التبادل قبل إنهاء الدور.</p>' +
+        '<button type="button" class="mg-btn manage big" data-act="portfolio">' + A.iconSVG("build") + "<span>إدارة البناء والرهن</span></button>" +
+        '<p class="mg-hint">اختر عقارًا من اللوحة أو من المحفظة لفتح بطاقته في وسط اللوحة.</p>' +
       "</div>"
     );
   }
@@ -609,16 +978,6 @@
         '<div><span class="mg-kicker">اللعبة مستمرة</span><strong>' + esc(text) + "</strong>" +
           '<small>' + esc((p ? playerStatus(p, st) : "") + (p ? " · " + A.money(p.money) : "")) + "</small></div>" +
         '<span class="mg-wait-cubes">' + dice + "</span>" +
-      "</div>"
-    );
-  }
-
-  function cardStripHTML(card) {
-    const deck = card.deck === "chest" ? "صندوق المجتمع" : "فرصة";
-    return (
-      '<div class="mg-card-strip deck-' + (card.deck === "chest" ? "chest" : "chance") + '">' +
-        '<div class="mg-card-copy"><span class="mg-kicker">' + deck + '</span><p>' + esc(card.text) + '</p><small dir="ltr">' + esc(card.en || "") + "</small></div>" +
-        '<button type="button" class="mg-btn small" data-act="dismissCard">متابعة</button>' +
       "</div>"
     );
   }
@@ -960,27 +1319,38 @@
     const own = E.ownedList(p);
     const mine = p.index === st.current && isMyTurn(st);
     const rows = own.map(({ idx, rec, space }) => {
-      let status = rec.mortgaged ? "مرهون" : rec.houses === 5 ? "فندق" : rec.houses > 0 ? rec.houses + " منازل" : "أرض";
+      let status = rec.mortgaged ? "مرهون" : housesLabel(rec.houses);
       let acts = "";
       if (mine && space.type === "prop") {
-        acts += '<button type="button" class="mg-mini" data-act="build" data-idx="' + idx + '" title="بناء"' + (E.canBuildOn(p, idx, false) ? "" : " disabled") + ">+</button>";
-        acts += '<button type="button" class="mg-mini" data-act="sell" data-idx="' + idx + '" title="بيع مبنى"' + (rec.houses > 0 && E.canSell(p, idx) ? "" : " disabled") + ">−</button>";
+        const canBuild = E.canBuildOn(p, idx, false);
+        const buildLabel = rec.houses === 4 ? "فندق" : "منزل";
+        acts += '<button type="button" class="mg-mini build" data-act="build" data-idx="' + idx + '" aria-label="' +
+          esc("بناء " + (rec.houses === 4 ? "فندق" : "منزل") + " على " + space.name) + '" title="' +
+          esc(canBuild ? "بناء " + (rec.houses === 4 ? "فندق" : "منزل") + " على " + space.name : "لا يمكن البناء الآن") + '"' +
+          (canBuild ? "" : " disabled") + ">+ " + buildLabel + "</button>";
+        acts += '<button type="button" class="mg-mini sell" data-act="sell" data-idx="' + idx + '" aria-label="' +
+          esc("بيع مبنى من " + space.name) + '" title="' + esc(rec.houses > 0 && E.canSell(p, idx) ? "بيع مبنى من " + space.name : "لا يمكن البيع الآن") + '"' +
+          (rec.houses > 0 && E.canSell(p, idx) ? "" : " disabled") + ">− بيع</button>";
       }
       if (mine) {
         if (rec.mortgaged) {
-          acts += '<button type="button" class="mg-mini" data-act="unmortgage" data-idx="' + idx + '" title="فك الرهن"' + (E.canUnmortgage(idx) ? "" : " disabled") + ">↺</button>";
+          acts += '<button type="button" class="mg-mini unmortgage" data-act="unmortgage" data-idx="' + idx + '" aria-label="' +
+            esc("فك رهن " + space.name) + '" title="' + esc(E.canUnmortgage(idx) ? "فك رهن " + space.name : "النقد لا يكفي لفك الرهن") + '"' +
+            (E.canUnmortgage(idx) ? "" : " disabled") + ">↺ فك</button>";
         } else {
-          acts += '<button type="button" class="mg-mini warn" data-act="mortgage" data-idx="' + idx + '" title="رهن"' + (E.canMortgage(idx) ? "" : " disabled") + ">⚑</button>";
+          acts += '<button type="button" class="mg-mini mortgage" data-act="mortgage" data-idx="' + idx + '" aria-label="' +
+            esc("رهن " + space.name) + '" title="' + esc(E.canMortgage(idx) ? "رهن " + space.name : "لا يمكن الرهن الآن") + '"' +
+            (E.canMortgage(idx) ? "" : " disabled") + ">⚑ رهن</button>";
         }
       }
       return (
         '<li class="mg-port-row' + (rec.mortgaged ? " is-mortgaged" : "") + '">' +
           '<span class="mg-port-band" style="--band:' + A.groupColor(space.group || space.type) + '"></span>' +
-          '<button type="button" class="mg-port-main" data-act="deed" data-idx="' + idx + '">' +
+          '<button type="button" class="mg-port-main" data-act="ownCard" data-idx="' + idx + '" title="افتح بطاقة العقار في وسط اللوحة">' +
             '<strong>' + esc(space.name) + '</strong><small dir="ltr">' + esc(space.en || "") + " · " + status + "</small>" +
           "</button>" +
           '<span class="mg-port-value" dir="ltr">' + A.money(rec.mortgaged ? space.mortgage : space.price) + "</span>" +
-          '<span class="mg-port-acts">' + acts + "</span>" +
+          (acts ? '<span class="mg-port-acts">' + acts + "</span>" : "") +
         "</li>"
       );
     }).join("");
@@ -1168,6 +1538,13 @@
       E.chooseGoSquare(idx);
       return;
     }
+    if (st.lastCard || st.phase === "buy") return;
+    const space = SPACES[idx];
+    const rec = st.props ? st.props[idx] : null;
+    if (space && OWN_TYPES[space.type] && rec && rec.owner != null) {
+      selectProperty(idx);
+      return;
+    }
     openDrawer({ kind: "deed", idx: idx }, true);
   }
 
@@ -1230,7 +1607,18 @@
         E.submitAuctionBid(0);
         break;
       case "dismissCard":
-        E.dismissCard();
+        if (!tokensMoving) E.dismissCard();
+        break;
+      case "deck":
+        openDrawer({ kind: "deed", idx: el && el.dataset && el.dataset.deck === "chest" ? 2 : 7 }, true);
+        break;
+      case "ownCard":
+        if (idx != null) selectProperty(idx);
+        break;
+      case "closeProperty":
+        selectedProp = null;
+        selectedPropTurn = null;
+        render();
         break;
       case "portfolio":
         openPortfolio(Number(el && el.dataset && el.dataset.seat != null ? el.dataset.seat : localOrCurrentSeat()));
@@ -1523,6 +1911,78 @@
     }
     if (path[path.length - 1] !== to) path.push(to);
     return path;
+  }
+
+  function animateCardDraw(card) {
+    if (!mounted || !boardEl || !card) return;
+    const deckKey = card.deck === "chest" ? "chest" : "chance";
+    const deckEl = boardEl.querySelector('[data-deckstack="' + deckKey + '"]');
+    const cardEl = boardEl.querySelector(".mg-board-card.is-draw-card .mg-draw-card");
+    if (!deckEl || !cardEl) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const deckRect = deckEl.getBoundingClientRect();
+    const cardRect = cardEl.getBoundingClientRect();
+    const boardRect = boardEl.getBoundingClientRect();
+    if (deckRect.width < 2 || cardRect.width < 2) return;
+    const start = {
+      x: deckRect.left + deckRect.width / 2 - boardRect.left,
+      y: deckRect.top + deckRect.height / 2 - boardRect.top,
+    };
+    const end = {
+      x: cardRect.left + cardRect.width / 2 - boardRect.left,
+      y: cardRect.top + cardRect.height / 2 - boardRect.top,
+    };
+    const serial = ++cardFlightSerial;
+    cardEl.classList.add("is-incoming");
+    const clone = document.createElement("div");
+    clone.className = "mg-card-flight deck-" + deckKey;
+    clone.setAttribute("aria-hidden", "true");
+    clone.style.left = start.x + "px";
+    clone.style.top = start.y + "px";
+    clone.innerHTML =
+      '<span class="mg-card-flight-stack"></span>' +
+      '<span class="mg-card-flight-mark">' + A.iconSVG(deckKey === "chest" ? "chest" : "chance") + "</span>" +
+      '<span class="mg-card-flight-name">' + (deckKey === "chest" ? "صندوق المجتمع" : "فرصة") + "</span>";
+    boardEl.appendChild(clone);
+    const duration = 520;
+    const startedAt = performance.now();
+    let settled = false;
+    let ticker = 0;
+    let safety = 0;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      if (ticker) clearInterval(ticker);
+      if (safety) clearTimeout(safety);
+      ticker = 0;
+      safety = 0;
+      if (clone.parentNode) clone.parentNode.removeChild(clone);
+      if (serial === cardFlightSerial && cardEl.isConnected) {
+        cardEl.classList.remove("is-incoming");
+        cardEl.classList.add("is-arrived");
+      }
+    };
+    const frame = () => {
+      if (!mounted || !clone.parentNode) {
+        cleanup();
+        return;
+      }
+      const t = Math.max(0, Math.min(1, (performance.now() - startedAt) / duration));
+      const eased = 1 - Math.pow(1 - t, 3);
+      const x = start.x + (end.x - start.x) * eased;
+      const y = start.y + (end.y - start.y) * eased - Math.sin(eased * Math.PI) * 18;
+      const scale = 0.66 + 0.34 * eased;
+      const rotate = -10 * (1 - eased);
+      clone.style.transform =
+        "translate(-50%,-50%) translate(" + (x - start.x).toFixed(2) + "px," + (y - start.y).toFixed(2) + "px) rotate(" +
+        rotate.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      if (t >= 1) cleanup();
+    };
+    ticker = setInterval(frame, 16);
+    safety = setTimeout(() => {
+      if (settled) return;
+      cleanup();
+    }, duration + 650);
   }
 
   function animateTokenMoves(moves, lastMove, done) {

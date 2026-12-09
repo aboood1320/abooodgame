@@ -1698,6 +1698,18 @@
     if (!player || player.bankrupt) return;
     if (!canAutoDrive(player)) return;
 
+    if (state.lastCard) {
+      const cardOwner = state.players[state.lastCard.player];
+      if (cardOwner && AI.isCpu(cardOwner)) {
+        const cardAt = state.lastCard.at;
+        if (aiRunner) aiRunner.later(() => {
+          if (!state || !state.lastCard || state.lastCard.at !== cardAt) return;
+          dismissCard();
+        }, 1900);
+        return;
+      }
+    }
+
     const delay = AI.delay(player.level, 1.15);
     const phase = state.phase;
 
